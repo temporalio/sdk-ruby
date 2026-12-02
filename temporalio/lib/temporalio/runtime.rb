@@ -318,6 +318,9 @@ module Temporalio
       end
     end
 
+    DEFAULT_METRIC_PREFIX = 'temporal_'
+    private_constant :DEFAULT_METRIC_PREFIX
+
     # Default runtime, lazily created upon first access. If needing a different default, make sure it is updated via
     # {default=} before this is called (either directly or as a parameter to something like {Client}).
     #
@@ -368,6 +371,7 @@ module Temporalio
         )
       )
       @metric_meter = Internal::Metric::Meter.create_from_runtime(self) || Metric::Meter.null
+      @metric_prefix = telemetry.metrics&.metric_prefix || DEFAULT_METRIC_PREFIX
       # We need a thread to run the command loop
       # TODO(cretz): Is this something users should be concerned about or need control over?
       Thread.new do
@@ -378,6 +382,11 @@ module Temporalio
     # @!visibility private
     def _core_runtime
       @core_runtime
+    end
+
+    # @!visibility private
+    def _metric_prefix
+      @metric_prefix
     end
   end
 end

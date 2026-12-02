@@ -9,7 +9,8 @@ class Temporalio::Client
       plugins: T::Array[Temporalio::Client::Plugin],
       interceptors: T::Array[Temporalio::Client::Interceptor],
       logger: ::Logger,
-      default_workflow_query_reject_condition: T.nilable(Integer)
+      default_workflow_query_reject_condition: T.nilable(Integer),
+      payload_cache: T.nilable(Temporalio::Converters::PayloadCache)
     ).void
   end
   def initialize(
@@ -19,7 +20,8 @@ class Temporalio::Client
     plugins: T.unsafe(nil),
     interceptors: T.unsafe(nil),
     logger: T.unsafe(nil),
-    default_workflow_query_reject_condition: T.unsafe(nil)
+    default_workflow_query_reject_condition: T.unsafe(nil),
+    payload_cache: T.unsafe(nil)
   )
   end
   sig { returns(Temporalio::Client::Options) }
@@ -413,6 +415,7 @@ class Temporalio::Client
         interceptors: T::Array[Temporalio::Client::Interceptor],
         logger: ::Logger,
         default_workflow_query_reject_condition: T.nilable(Integer),
+        payload_cache: T.nilable(Temporalio::Converters::PayloadCache),
         rpc_metadata: T::Hash[String, String],
         rpc_retry: Temporalio::Client::Connection::RPCRetryOptions,
         identity: String,
@@ -434,6 +437,7 @@ class Temporalio::Client
       interceptors: T.unsafe(nil),
       logger: T.unsafe(nil),
       default_workflow_query_reject_condition: T.unsafe(nil),
+      payload_cache: T.unsafe(nil),
       rpc_metadata: T.unsafe(nil),
       rpc_retry: T.unsafe(nil),
       identity: T.unsafe(nil),
@@ -469,6 +473,9 @@ class Temporalio::Client::Options < Data
 
   sig { returns(T.nilable(Integer)) }
   def default_workflow_query_reject_condition; end
+
+  sig { returns(T.nilable(Temporalio::Converters::PayloadCache)) }
+  def payload_cache; end
 
   sig { returns(T::Hash[Symbol, Object]) }
   def to_h; end

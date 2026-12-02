@@ -6,6 +6,7 @@ require 'temporalio/client'
 require 'temporalio/error'
 require 'temporalio/internal/bridge'
 require 'temporalio/internal/bridge/worker'
+require 'temporalio/internal/metrics_payload_cache'
 require 'temporalio/internal/proto_utils'
 require 'temporalio/internal/worker/activity_worker'
 require 'temporalio/internal/worker/multi_runner'
@@ -621,6 +622,13 @@ module Temporalio
       # Cancellation for the whole worker
       @worker_shutdown_cancellation = Cancellation.new
 
+      runtime = @options.client.connection.options.runtime
+      @payload_cache_metric_meter = runtime.metric_meter.with_additional_attributes(
+        { namespace: @options.client.namespace, task_queue: @options.task_queue }
+      )
+      @payload_cache_metric_prefix = runtime._metric_prefix
+      _apply_client_payload_cache(@options.client)
+
       # Create workers
       unless @options.activities.empty?
         @activity_worker = Internal::Worker::ActivityWorker.new(worker: self,
@@ -635,6 +643,7 @@ module Temporalio
           workflow_executor: @options.workflow_executor,
           logger: @options.logger,
           data_converter: @options.client.data_converter,
+          payload_cache: @payload_cache,
           metric_meter: @options.client.connection.options.runtime.metric_meter,
           workflow_interceptors: @workflow_interceptors,
           disable_eager_activity_execution: @options.disable_eager_activity_execution,
@@ -670,11 +679,15 @@ module Temporalio
     # new calls will be made on the new client (but existing calls will still complete on the previous one). This is
     # commonly used for providing a new client with updated authentication credentials.
     #
+    # Activities started after this use the new client's payload cache, if any. Workflows keep using the payload cache
+    # and data converter of the client the worker was created with.
+    #
     # @param new_client [Client] New client to use for new calls.
     def client=(new_client)
       @client_mutex.synchronize do
         @bridge_worker.replace_client(new_client.connection._core_client)
         @options = @options.with(client: new_client)
+        _apply_client_payload_cache(new_client)
         new_client
       end
     end
@@ -730,6 +743,27 @@ module Temporalio
     # @!visibility private
     def _activity_interceptors
       @activity_interceptors
+    end
+
+    # @!visibility private
+    def _activity_data_converter
+      @activity_data_converter
+    end
+
+    # @!visibility private
+    def _payload_cache
+      @payload_cache
+    end
+
+    # @!visibility private
+    def _apply_client_payload_cache(client)
+      cache = client.options.payload_cache
+      @payload_cache = if cache
+                         Internal::MetricsPayloadCache.new(
+                           cache, metric_meter: @payload_cache_metric_meter, metric_prefix: @payload_cache_metric_prefix
+                         )
+                       end
+      @activity_data_converter = client.data_converter._with_payload_cache(@payload_cache)
     end
 
     # @!visibility private

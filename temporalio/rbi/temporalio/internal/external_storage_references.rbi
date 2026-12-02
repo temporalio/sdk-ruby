@@ -5,6 +5,7 @@ module Temporalio::Internal::ExternalStorageReferences
 
   ENCODING = T.let(T.unsafe(nil), String)
   MESSAGE_TYPE = T.let(T.unsafe(nil), String)
+  CACHE_KEY_PREFIX = T.let(T.unsafe(nil), String)
 
   sig { params(payload: Temporalio::Api::Common::V1::Payload).returns(T::Boolean) }
   def self.reference?(payload); end
@@ -23,4 +24,7 @@ module Temporalio::Internal::ExternalStorageReferences
     ).returns(Temporalio::Api::Common::V1::Payload)
   end
   def self.create_reference_payload(driver_name:, claim_data:, original_size_bytes:); end
+
+  sig { params(driver_name: String, claim_data: T::Hash[String, String]).returns(String) }
+  def self.cache_key(driver_name:, claim_data:); end
 end

@@ -3,6 +3,7 @@
 require 'temporalio/api'
 require 'temporalio/converters/external_storage'
 require 'temporalio/converters/failure_converter'
+require 'temporalio/converters/payload_cache'
 require 'temporalio/converters/payload_codec'
 require 'temporalio/converters/payload_converter'
 require 'temporalio/internal/external_storage_runner'
@@ -51,7 +52,10 @@ module Temporalio
         # each call site. This is temporary. It will move to the call sites as a pass over each whole request, which
         # batches all of a request's payloads into one driver call and can tell drivers which execution they belong to.
         # Retrieving runs even without storage, so a reference is reported rather than decoded as an ordinary value.
-        @external_storage_runner = Internal::ExternalStorageRunner.new(external_storage, namespace: nil)
+        @payload_cache = nil
+        @external_storage_runner = Internal::ExternalStorageRunner.new(
+          external_storage, namespace: nil, payload_cache: nil
+        )
       end
 
       # Convert a Ruby value to a payload and encode it.
@@ -126,6 +130,24 @@ module Temporalio
       # @return [Exception] Decoded and converted Ruby error.
       def from_failure(failure)
         failure_converter.from_failure(failure, self)
+      end
+
+      # Get a copy of this converter whose external storage uses the given payload cache.
+      #
+      # @param payload_cache [PayloadCache, nil] Cache to use, or nil for no cache.
+      # @return [DataConverter] This converter if it already uses the given cache, otherwise a copy that does.
+      #
+      # @!visibility private
+      def _with_payload_cache(payload_cache)
+        return self if @payload_cache.equal?(payload_cache)
+
+        copy = dup
+        copy.instance_variable_set(:@payload_cache, payload_cache)
+        copy.instance_variable_set(
+          :@external_storage_runner,
+          Internal::ExternalStorageRunner.new(external_storage, namespace: nil, payload_cache:)
+        )
+        copy
       end
     end
   end

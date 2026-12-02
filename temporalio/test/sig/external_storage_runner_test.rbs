@@ -1,4 +1,5 @@
 class ExternalStorageRunnerTest < Test
+  def cache_key: (Temporalio::Api::Common::V1::Payload reference_payload) -> String
   def storage: (
     Temporalio::Converters::StorageDriver driver,
     ?payload_size_threshold: Integer
