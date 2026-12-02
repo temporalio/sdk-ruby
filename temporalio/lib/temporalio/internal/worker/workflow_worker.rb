@@ -4,6 +4,7 @@ require 'temporalio/api/payload_visitor'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/bridge/api'
+require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
 require 'temporalio/internal/proto_utils'
 require 'temporalio/internal/storage_operation_metrics'
@@ -363,10 +364,13 @@ module Temporalio
 
         def payload_decoding_visitor(metrics)
           payload_codec = @payload_codec
+          external_storage = @external_storage
           storage_runner = @storage_runner
           Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
             replace_payloads_on_visit(payload_or_payloads) do |payloads|
-              payloads = storage_runner.retrieve(payloads.to_a, metrics:)
+              payloads = payloads.to_a
+              payloads = ExternalStorageReferences.decode_references(payloads, payload_codec:) if external_storage
+              payloads = storage_runner.retrieve(payloads, metrics:)
               payloads = payload_codec.decode(payloads) if payload_codec
               payloads
             end
