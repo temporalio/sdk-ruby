@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require 'in_memory_storage_driver'
+require 'recording_payload_cache'
 require 'temporalio/converters/external_storage'
+require 'temporalio/converters/in_memory_payload_cache'
 require 'temporalio/converters/storage_driver_activity_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
@@ -50,7 +52,7 @@ class ExternalStorageRunnerTest < Test
     small = payload('a')
     at_threshold = payload('bb')
     threshold = at_threshold.to_proto.bytesize
-    runner = Runner.new(storage(driver, payload_size_threshold: threshold), namespace: nil)
+    runner = Runner.new(storage(driver, payload_size_threshold: threshold), namespace: nil, payload_cache: nil)
 
     stored = runner.store([small, at_threshold])
 
@@ -62,7 +64,7 @@ class ExternalStorageRunnerTest < Test
 
   def test_store_then_retrieve_returns_original_payloads_in_one_batch
     driver = InMemoryStorageDriver.new
-    runner = Runner.new(storage(driver), namespace: nil)
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: nil)
     originals = [payload('a'), payload('b'), payload('c')]
 
     stored = runner.store(originals)
@@ -80,7 +82,7 @@ class ExternalStorageRunnerTest < Test
                           drivers: [one, two],
                           driver_selector: ->(_context, payload) { payload.data == '"a"' ? one : two },
                           payload_size_threshold: 0
-                        ), namespace: nil)
+                        ), namespace: nil, payload_cache: nil)
 
     stored = runner.store([payload('a'), payload('b'), payload('c')])
 
@@ -99,7 +101,7 @@ class ExternalStorageRunnerTest < Test
                             driver
                           },
                           payload_size_threshold: 0
-                        ), namespace: 'my-namespace')
+                        ), namespace: 'my-namespace', payload_cache: nil)
 
     runner.store([payload('a')])
 
@@ -117,7 +119,7 @@ class ExternalStorageRunnerTest < Test
                             driver
                           },
                           payload_size_threshold: 0
-                        ), namespace: 'my-namespace')
+                        ), namespace: 'my-namespace', payload_cache: nil)
     workflow_target = Temporalio::Converters::StorageDriverWorkflowInfo.new(namespace: 'my-namespace', id: 'wf')
     activity_target = Temporalio::Converters::StorageDriverActivityInfo.new(namespace: 'my-namespace', id: 'act')
 
@@ -135,7 +137,7 @@ class ExternalStorageRunnerTest < Test
     driver = InMemoryStorageDriver.new
     runner = Runner.new(Temporalio::Converters::ExternalStorage.new(
                           drivers: [driver], driver_selector: ->(_context, _payload) {}, payload_size_threshold: 0
-                        ), namespace: nil)
+                        ), namespace: nil, payload_cache: nil)
     original = payload('a')
 
     assert_same original, runner.store([original]).first
@@ -148,7 +150,7 @@ class ExternalStorageRunnerTest < Test
                           drivers: [InMemoryStorageDriver.new],
                           driver_selector: ->(_context, _payload) { lookalike },
                           payload_size_threshold: 0
-                        ), namespace: nil)
+                        ), namespace: nil, payload_cache: nil)
 
     err = assert_raises(Temporalio::Error::ExternalStorageError) { runner.store([payload('a')]) }
     assert_includes err.message, 'not registered'
@@ -159,7 +161,7 @@ class ExternalStorageRunnerTest < Test
       driver_name: 'missing', claim_data: { 'key' => 'k' }, original_size_bytes: 1
     )
 
-    err = assert_raises(Temporalio::Error::ExternalStorageError) { Runner.new(storage(InMemoryStorageDriver.new), namespace: nil).retrieve([reference]) }
+    err = assert_raises(Temporalio::Error::ExternalStorageError) { Runner.new(storage(InMemoryStorageDriver.new), namespace: nil, payload_cache: nil).retrieve([reference]) }
     assert_includes err.message, "'missing'"
   end
 
@@ -167,7 +169,7 @@ class ExternalStorageRunnerTest < Test
     driver = InMemoryStorageDriver.new
     driver.define_singleton_method(:store) { |_context, _payloads| [] }
 
-    err = assert_raises(Temporalio::Error::ExternalStorageError) { Runner.new(storage(driver), namespace: nil).store([payload('a')]) }
+    err = assert_raises(Temporalio::Error::ExternalStorageError) { Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')]) }
     assert_includes err.message, 'given 1 item(s) but returned 0'
   end
 
@@ -176,7 +178,7 @@ class ExternalStorageRunnerTest < Test
     driver.define_singleton_method(:store) { |_context, _payloads| raise 'Intentional store failure' }
 
     err = assert_raises(Temporalio::Error::ExternalStorageError) do
-      Runner.new(storage(driver), namespace: nil).store([payload('a')])
+      Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
     end
     assert_equal "External storage driver 'mem' failed to store payloads: Intentional store failure", err.message
     assert_instance_of RuntimeError, err.cause
@@ -184,7 +186,7 @@ class ExternalStorageRunnerTest < Test
 
   def test_retrieve_wraps_driver_error_naming_the_driver
     driver = InMemoryStorageDriver.new
-    runner = Runner.new(storage(driver), namespace: nil)
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: nil)
     stored = runner.store([payload('a')])
     driver.define_singleton_method(:retrieve) { |_context, _claims| raise 'Intentional retrieve failure' }
 
@@ -200,7 +202,7 @@ class ExternalStorageRunnerTest < Test
       raise Temporalio::Error::CanceledError, 'Activity canceled'
     end
 
-    assert_raises(Temporalio::Error::CanceledError) { Runner.new(storage(driver), namespace: nil).store([payload('a')]) }
+    assert_raises(Temporalio::Error::CanceledError) { Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')]) }
   end
 
   def test_driver_storage_error_is_not_wrapped_again
@@ -210,7 +212,7 @@ class ExternalStorageRunnerTest < Test
     end
 
     err = assert_raises(Temporalio::Error::ExternalStorageError) do
-      Runner.new(storage(driver), namespace: nil).store([payload('a')])
+      Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
     end
     assert_equal 'Driver storage error', err.message
     assert_nil err.cause
@@ -221,7 +223,7 @@ class ExternalStorageRunnerTest < Test
                           drivers: [InMemoryStorageDriver.new],
                           driver_selector: ->(_context, _payload) { raise 'Intentional selector failure' },
                           payload_size_threshold: 0
-                        ), namespace: nil)
+                        ), namespace: nil, payload_cache: nil)
 
     err = assert_raises(Temporalio::Error::ExternalStorageError) { runner.store([payload('a')]) }
     assert_equal 'External storage driver selector failed: Intentional selector failure', err.message
@@ -233,7 +235,7 @@ class ExternalStorageRunnerTest < Test
     driver.define_singleton_method(:store) { |_context, _payloads| [{ 'key' => 'k' }] }
 
     err = assert_raises(Temporalio::Error::ExternalStorageError) do
-      Runner.new(storage(driver), namespace: nil).store([payload('a')])
+      Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
     end
     assert_includes err.message, 'instead of a Temporalio::Converters::StorageDriverClaim'
   end
@@ -243,14 +245,14 @@ class ExternalStorageRunnerTest < Test
     driver.define_singleton_method(:store) { |_context, _payloads| [nil] }
 
     err = assert_raises(Temporalio::Error::ExternalStorageError) do
-      Runner.new(storage(driver), namespace: nil).store([payload('a')])
+      Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
     end
     assert_includes err.message, 'returned nil instead of a Temporalio::Converters::StorageDriverClaim'
   end
 
   def test_retrieve_raises_when_driver_returns_something_other_than_payloads
     driver = InMemoryStorageDriver.new
-    runner = Runner.new(storage(driver), namespace: nil)
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: nil)
     stored = runner.store([payload('a')])
     driver.define_singleton_method(:retrieve) { |_context, _claims| ['not a payload'] }
 
@@ -265,14 +267,14 @@ class ExternalStorageRunnerTest < Test
     reference.data = 'not json'
 
     err = assert_raises(Temporalio::Error::ExternalStorageError) do
-      Runner.new(storage(InMemoryStorageDriver.new), namespace: nil).retrieve([reference])
+      Runner.new(storage(InMemoryStorageDriver.new), namespace: nil, payload_cache: nil).retrieve([reference])
     end
     assert_instance_of Google::Protobuf::ParseError, err.cause
   end
 
   def test_without_storage_store_and_retrieve_leave_payloads_unchanged
     original = payload('a')
-    runner = Runner.new(nil, namespace: nil)
+    runner = Runner.new(nil, namespace: nil, payload_cache: nil)
 
     assert_same original, runner.store([original]).first
     assert_same original, runner.retrieve([original]).first
@@ -283,7 +285,116 @@ class ExternalStorageRunnerTest < Test
       driver_name: 'mem', claim_data: { 'key' => 'k' }, original_size_bytes: 1
     )
 
-    assert_raises(Temporalio::Error::ExternalStorageNotConfiguredError) { Runner.new(nil, namespace: nil).retrieve([reference]) }
+    assert_raises(Temporalio::Error::ExternalStorageNotConfiguredError) { Runner.new(nil, namespace: nil, payload_cache: nil).retrieve([reference]) }
+  end
+
+  def test_store_writes_a_copy_of_each_stored_payload_to_the_cache
+    cache = RecordingPayloadCache.new
+    original = payload('a')
+
+    stored = Runner.new(storage(InMemoryStorageDriver.new), namespace: nil, payload_cache: cache).store([original])
+
+    key = cache_key(stored.first)
+    assert_equal [key], cache.stored_keys
+    kept = cache.entries.fetch(key)
+    assert_equal original, kept
+    refute_same original, kept
+    original.data = 'changed'
+    assert_equal payload('a'), cache.entries.fetch(key)
+  end
+
+  def test_retrieve_hit_skips_the_driver
+    driver = InMemoryStorageDriver.new
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: Temporalio::Converters::InMemoryPayloadCache.new)
+    stored = runner.store([payload('a')])
+
+    assert_equal [payload('a')], runner.retrieve(stored)
+    assert_empty driver.retrieve_calls
+  end
+
+  def test_retrieve_miss_downloads_and_writes_a_copy_to_the_cache
+    driver = InMemoryStorageDriver.new
+    stored = Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
+    cache = RecordingPayloadCache.new
+
+    retrieved = Runner.new(storage(driver), namespace: nil, payload_cache: cache).retrieve(stored)
+
+    assert_equal [payload('a')], retrieved
+    assert_equal [1], driver.retrieve_calls
+    key = cache_key(stored.first)
+    assert_equal [key], cache.looked_up_keys
+    assert_equal [key], cache.stored_keys
+    retrieved.first.data = 'changed'
+    assert_equal payload('a'), cache.entries.fetch(key)
+  end
+
+  def test_retrieve_partial_hit_downloads_only_misses
+    driver = InMemoryStorageDriver.new
+    stored = Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a'), payload('b')])
+    cache = Temporalio::Converters::InMemoryPayloadCache.new
+    cache.set(cache_key(stored[0]), payload('a'))
+
+    retrieved = Runner.new(storage(driver), namespace: nil, payload_cache: cache).retrieve(stored)
+
+    assert_equal [payload('a'), payload('b')], retrieved
+    assert_equal [1], driver.retrieve_calls
+  end
+
+  class LooseClaimStorageDriver < InMemoryStorageDriver
+    def store(context, payloads)
+      super.map do |claim|
+        Temporalio::Converters::StorageDriverClaim.new(
+          claim_data: { key: claim.claim_data.fetch('key'), 'note' => 'café'.encode('ISO-8859-1') } # steep:ignore
+        )
+      end
+    end
+  end
+
+  def test_store_and_retrieve_use_the_same_key_for_loosely_typed_claims
+    driver = LooseClaimStorageDriver.new
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: Temporalio::Converters::InMemoryPayloadCache.new)
+    block = proc do
+      stored = runner.store([payload('a')])
+
+      assert_equal [payload('a')], runner.retrieve(stored)
+      assert_empty driver.retrieve_calls
+    end
+    if defined?(SigApplicator)
+      SigApplicator.suppress_errors { block.call }
+    else
+      block.call
+    end
+  end
+
+  def test_failing_cache_does_not_fail_store_or_retrieve
+    driver = InMemoryStorageDriver.new
+    cache = RecordingPayloadCache.new(
+      get_error: RuntimeError.new('get failed'), set_error: RuntimeError.new('set failed')
+    )
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: cache)
+
+    stored = runner.store([payload('a')])
+
+    assert_equal [payload('a')], runner.retrieve(stored)
+    assert_equal [1], driver.retrieve_calls
+    assert_equal 2, cache.stored_keys.size
+    assert_equal 1, cache.looked_up_keys.size
+  end
+
+  def test_cache_does_not_swallow_cancellation_or_interrupts
+    driver = InMemoryStorageDriver.new
+    stored = Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
+    [Temporalio::Error::CanceledError.new('canceled'), Interrupt.new].each do |error|
+      assert_raises(error.class) do
+        Runner.new(storage(driver), namespace: nil, payload_cache: RecordingPayloadCache.new(get_error: error))
+              .retrieve(stored)
+      end
+      assert_raises(error.class) do
+        Runner.new(storage(driver), namespace: nil, payload_cache: RecordingPayloadCache.new(set_error: error))
+              .store([payload('a')])
+      end
+    end
+    assert_empty driver.retrieve_calls
   end
 
   def test_without_storage_retrieve_raises_on_marked_reference
@@ -292,7 +403,7 @@ class ExternalStorageRunnerTest < Test
       metadata: { 'encoding' => 'binary/encrypted', References::MARKER_KEY => 'true' }, data: 'encrypted'
     )
 
-    assert_raises(Temporalio::Error::ExternalStorageNotConfiguredError) { Runner.new(nil, namespace: nil).retrieve([marked]) }
+    assert_raises(Temporalio::Error::ExternalStorageNotConfiguredError) { Runner.new(nil, namespace: nil, payload_cache: nil).retrieve([marked]) }
   end
 
   def test_retrieve_raises_on_marked_payload_that_is_not_a_reference
@@ -302,7 +413,7 @@ class ExternalStorageRunnerTest < Test
     )
 
     err = assert_raises(Temporalio::Error::ExternalStorageReferenceDecodeError) do
-      Runner.new(storage(InMemoryStorageDriver.new), namespace: nil).retrieve([marked])
+      Runner.new(storage(InMemoryStorageDriver.new), namespace: nil, payload_cache: nil).retrieve([marked])
     end
     assert_includes err.message, 'TMPRL1106'
   end
@@ -315,7 +426,7 @@ class ExternalStorageRunnerTest < Test
                           drivers: [two, one],
                           driver_selector: ->(_context, payload) { payload.data == '"a"' ? one : two },
                           payload_size_threshold: 0
-                        ), namespace: nil, clock: -> { clock.now })
+                        ), namespace: nil, payload_cache: nil, clock: -> { clock.now })
     originals = [payload('a'), payload('b'), payload('c')]
     original_size = originals.sum { |p| p.to_proto.bytesize }
 
@@ -334,7 +445,9 @@ class ExternalStorageRunnerTest < Test
   end
 
   def test_metrics_are_unset_when_nothing_is_moved
-    runner = Runner.new(storage(InMemoryStorageDriver.new, payload_size_threshold: 1_000_000), namespace: nil)
+    runner = Runner.new(
+      storage(InMemoryStorageDriver.new, payload_size_threshold: 1_000_000), namespace: nil, payload_cache: nil
+    )
     metrics = Temporalio::Internal::StorageOperationMetrics.new
 
     runner.retrieve(runner.store([payload('a')], metrics:), metrics:)
@@ -353,6 +466,11 @@ class ExternalStorageRunnerTest < Test
   end
 
   private
+
+  def cache_key(reference_payload)
+    reference = References.parse_reference(reference_payload) || raise('Not a reference')
+    References.cache_key(driver_name: reference.driver_name, claim_data: reference.claim_data.to_h)
+  end
 
   def storage(driver, payload_size_threshold: 0)
     Temporalio::Converters::ExternalStorage.new(drivers: [driver], payload_size_threshold:)

@@ -1,4 +1,6 @@
 class ExternalStorageRunnerTest < Test
+  def cache_key: (Temporalio::Api::Common::V1::Payload reference_payload) -> String
+
   class FakeClock
     @now: Float
 

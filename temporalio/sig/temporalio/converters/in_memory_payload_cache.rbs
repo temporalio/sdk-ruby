@@ -1,0 +1,16 @@
+module Temporalio
+  module Converters
+    class InMemoryPayloadCache < PayloadCache
+      DEFAULT_MAX_TOTAL_BYTES: Integer
+      DEFAULT_MAX_ENTRIES: Integer
+
+      @max_total_bytes: Integer
+      @max_entries: Integer
+      @mutex: Mutex
+      @entries: Hash[String, String]
+      @total_bytes: Integer
+
+      def initialize: (?max_total_bytes: Integer, ?max_entries: Integer) -> void
+    end
+  end
+end

@@ -3,6 +3,7 @@
 require 'temporalio/api'
 require 'temporalio/converters/external_storage'
 require 'temporalio/converters/failure_converter'
+require 'temporalio/converters/payload_cache'
 require 'temporalio/converters/payload_codec'
 require 'temporalio/converters/payload_converter'
 require 'temporalio/internal/external_storage_references'
@@ -49,7 +50,10 @@ module Temporalio
         @payload_codec = payload_codec
         @external_storage = external_storage
         # Retrieving runs even without storage, so a reference is reported rather than decoded as an ordinary value.
-        @external_storage_runner = Internal::ExternalStorageRunner.new(external_storage, namespace: nil)
+        @payload_cache = nil
+        @external_storage_runner = Internal::ExternalStorageRunner.new(
+          external_storage, namespace: nil, payload_cache: nil
+        )
         @storage_target = nil
       end
 
@@ -173,6 +177,24 @@ module Temporalio
         failure_converter.from_failure(failure, self)
       end
 
+      # Get a copy of this converter whose external storage uses the given payload cache.
+      #
+      # @param payload_cache [PayloadCache, nil] Cache to use, or nil for no cache.
+      # @return [DataConverter] This converter if it already uses the given cache, otherwise a copy that does.
+      #
+      # @!visibility private
+      def _with_payload_cache(payload_cache)
+        return self if @payload_cache.equal?(payload_cache)
+
+        copy = dup
+        copy.instance_variable_set(:@payload_cache, payload_cache)
+        copy.instance_variable_set(
+          :@external_storage_runner,
+          Internal::ExternalStorageRunner.new(external_storage, namespace: nil, payload_cache:)
+        )
+        copy
+      end
+
       private
 
       def encode_references(payloads)
@@ -183,7 +205,9 @@ module Temporalio
 
       def set_storage(external_storage, namespace:, target:)
         @external_storage = external_storage
-        @external_storage_runner = Internal::ExternalStorageRunner.new(external_storage, namespace:)
+        @external_storage_runner = Internal::ExternalStorageRunner.new(
+          external_storage, namespace:, payload_cache: @payload_cache
+        )
         @storage_target = target
       end
     end

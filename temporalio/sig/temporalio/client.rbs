@@ -8,6 +8,7 @@ module Temporalio
       attr_reader interceptors: Array[Interceptor]
       attr_reader logger: Logger
       attr_reader default_workflow_query_reject_condition: WorkflowQueryRejectCondition::enum?
+      attr_reader payload_cache: Converters::PayloadCache?
 
       def initialize: (
         connection: Connection,
@@ -16,7 +17,8 @@ module Temporalio
         plugins: Array[Plugin],
         interceptors: Array[Interceptor],
         logger: Logger,
-        default_workflow_query_reject_condition: WorkflowQueryRejectCondition::enum?
+        default_workflow_query_reject_condition: WorkflowQueryRejectCondition::enum?,
+        payload_cache: Converters::PayloadCache?
       ) -> void
 
       def to_h: -> Hash[Symbol, untyped]
@@ -44,6 +46,7 @@ module Temporalio
       ?interceptors: Array[Interceptor],
       ?logger: Logger,
       ?default_workflow_query_reject_condition: WorkflowQueryRejectCondition::enum?,
+      ?payload_cache: Converters::PayloadCache?,
       ?rpc_metadata: Hash[String, String],
       ?rpc_retry: Connection::RPCRetryOptions,
       ?identity: String,
@@ -66,7 +69,8 @@ module Temporalio
       ?plugins: Array[Plugin],
       ?interceptors: Array[Interceptor],
       ?logger: Logger,
-      ?default_workflow_query_reject_condition: WorkflowQueryRejectCondition::enum?
+      ?default_workflow_query_reject_condition: WorkflowQueryRejectCondition::enum?,
+      ?payload_cache: Converters::PayloadCache?
     ) -> void
 
     def connection: -> Connection

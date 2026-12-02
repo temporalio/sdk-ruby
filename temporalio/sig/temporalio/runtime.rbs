@@ -124,6 +124,9 @@ module Temporalio
       ?disable_environment_info: bool
     ) -> void
 
+    DEFAULT_METRIC_PREFIX: String
+
     def _core_runtime: -> Internal::Bridge::Runtime
+    def _metric_prefix: -> String
   end
 end

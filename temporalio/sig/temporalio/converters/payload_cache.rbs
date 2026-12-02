@@ -1,0 +1,8 @@
+module Temporalio
+  module Converters
+    class PayloadCache
+      def get: (String key) -> Api::Common::V1::Payload?
+      def set: (String key, Api::Common::V1::Payload payload) -> bool
+    end
+  end
+end
