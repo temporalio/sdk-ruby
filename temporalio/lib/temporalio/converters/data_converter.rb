@@ -23,8 +23,6 @@ module Temporalio
       # @return [ExternalStorage, nil] Optional storage for offloading large payloads.
       #
       # @note WARNING: This API is experimental and may change in the future.
-      #
-      # @!visibility private
       attr_reader :external_storage
 
       # @return [DataConverter] Default data converter.
@@ -37,6 +35,8 @@ module Temporalio
       # @param payload_converter [PayloadConverter] Payload converter to use.
       # @param failure_converter [FailureConverter] Failure converter to use.
       # @param payload_codec [PayloadCodec, nil] Payload codec to use.
+      # @param external_storage [ExternalStorage, nil] External storage for offloading large payloads. WARNING: External
+      #   storage is experimental.
       def initialize(
         payload_converter: PayloadConverter.default,
         failure_converter: FailureConverter.default,
@@ -47,11 +47,32 @@ module Temporalio
         @failure_converter = failure_converter
         @payload_codec = payload_codec
         @external_storage = external_storage
-        # Storage is applied in the payload methods below so every client and activity call gets it without changes at
-        # each call site. This is temporary. It will move to the call sites as a pass over each whole request, which
-        # batches all of a request's payloads into one driver call and can tell drivers which execution they belong to.
         # Retrieving runs even without storage, so a reference is reported rather than decoded as an ordinary value.
         @external_storage_runner = Internal::ExternalStorageRunner.new(external_storage, namespace: nil)
+        @storage_target = nil
+      end
+
+      # Copy of this converter whose stores tell drivers the namespace and the execution the payloads belong to.
+      #
+      # @param namespace [String, nil] Namespace of the client or worker storing through the copy.
+      # @param target [StorageDriverWorkflowInfo, StorageDriverActivityInfo, nil] Execution the payloads are stored on
+      #   behalf of.
+      # @return [DataConverter] The copy.
+      #
+      # @!visibility private
+      def _with_storage_target(namespace:, target:)
+        return self unless external_storage
+
+        dup.tap { |converter| converter.send(:set_storage, external_storage, namespace:, target:) }
+      end
+
+      # Copy of this converter that never stores or retrieves payloads. Converters and codec are kept.
+      #
+      # @return [DataConverter] The copy.
+      #
+      # @!visibility private
+      def _without_storage
+        dup.tap { |converter| converter.send(:set_storage, nil, namespace: nil, target: nil) }
       end
 
       # Convert a Ruby value to a payload and encode it.
@@ -62,7 +83,7 @@ module Temporalio
       def to_payload(value, hint: nil)
         payload = payload_converter.to_payload(value, hint:)
         payload = payload_codec.encode([payload]).first if payload_codec
-        payload = @external_storage_runner.store([payload]).first if external_storage
+        payload = @external_storage_runner.store([payload], target: @storage_target).first if external_storage
         payload
       end
 
@@ -78,7 +99,7 @@ module Temporalio
         payloads = payload_converter.to_payloads(values, hints:)
         payloads.payloads.replace(payload_codec.encode(payloads.payloads)) if payload_codec && !payloads.payloads.empty?
         if external_storage && !payloads.payloads.empty?
-          payloads.payloads.replace(@external_storage_runner.store(payloads.payloads.to_a))
+          payloads.payloads.replace(@external_storage_runner.store(payloads.payloads.to_a, target: @storage_target))
         end
         payloads
       end
@@ -131,6 +152,14 @@ module Temporalio
       # @return [Exception] Decoded and converted Ruby error.
       def from_failure(failure)
         failure_converter.from_failure(failure, self)
+      end
+
+      private
+
+      def set_storage(external_storage, namespace:, target:)
+        @external_storage = external_storage
+        @external_storage_runner = Internal::ExternalStorageRunner.new(external_storage, namespace:)
+        @storage_target = target
       end
     end
   end

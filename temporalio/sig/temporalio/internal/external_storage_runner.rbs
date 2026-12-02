@@ -3,23 +3,30 @@ module Temporalio
     class ExternalStorageRunner
       @storage: Converters::ExternalStorage?
       @namespace: String?
+      @clock: ^() -> Float
 
-      def initialize: (Converters::ExternalStorage? storage, namespace: String?) -> void
+      MONOTONIC_CLOCK: ^() -> Float
 
-      def store: (Array[Api::Common::V1::Payload] payloads) -> Array[Api::Common::V1::Payload]
-      def retrieve: (Array[Api::Common::V1::Payload] payloads) -> Array[Api::Common::V1::Payload]
+      def initialize: (Converters::ExternalStorage? storage, namespace: String?, ?clock: ^() -> Float) -> void
 
-      private def check_result_count: (
+      def store: (
+        Array[Api::Common::V1::Payload] payloads,
+        ?target: Converters::storageDriverTargetInfo?,
+        ?metrics: StorageOperationMetrics?
+      ) -> Array[Api::Common::V1::Payload]
+      def retrieve: (
+        Array[Api::Common::V1::Payload] payloads,
+        ?metrics: StorageOperationMetrics?
+      ) -> Array[Api::Common::V1::Payload]
+
+      private def raise_as_storage_error: [T] (String failure_message) { () -> T } -> T
+      private def check_driver_result: (
         Converters::StorageDriver driver,
         String operation,
         Integer requested,
-        untyped returned
+        untyped returned,
+        Class expected_item_class
       ) -> void
-
-      class UnboundedLimiter < Converters::StorageDriverLimiter
-      end
-
-      UNBOUNDED_LIMITER: UnboundedLimiter
     end
   end
 end

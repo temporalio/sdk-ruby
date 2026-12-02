@@ -14,8 +14,6 @@ module Temporalio
     # pool instead of a fiber scheduler. {Temporalio::Worker::ThreadPool} can be used to bound that fan out.
     #
     # @note WARNING: This API is experimental and may change in the future.
-    #
-    # @!visibility private
     class StorageDriver
       # Name of this driver instance, unique among the drivers registered on one {ExternalStorage}. This is written
       # into history alongside every payload the driver stores and is used to route retrieval back to the same driver.
@@ -27,11 +25,12 @@ module Temporalio
       end
 
       # Identifier for this driver implementation, for example +aws.s3driver+. Unlike {#name}, this is identical across
-      # every instance of the same implementation and across SDK languages.
+      # every instance of the same implementation and across SDK languages. Reported in the worker heartbeat. Must be
+      # implemented.
       #
       # @return [String] Driver implementation identifier.
       def type
-        raise NotImplementedError
+        raise NotImplementedError, "#{self.class} must implement #type"
       end
 
       # Store the given payloads.
