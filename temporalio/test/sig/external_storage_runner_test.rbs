@@ -1,5 +1,20 @@
 class ExternalStorageRunnerTest < Test
   def cache_key: (Temporalio::Api::Common::V1::Payload reference_payload) -> String
+
+  class FakeClock
+    @now: Float
+
+    attr_reader now: Float
+    def advance: (Float seconds) -> Float
+  end
+
+  class ClockAdvancingDriver < InMemoryStorageDriver
+    @clock: FakeClock
+    @seconds: Float
+
+    def initialize: (clock: FakeClock, seconds: Float, name: String) -> void
+  end
+
   def storage: (
     Temporalio::Converters::StorageDriver driver,
     ?payload_size_threshold: Integer

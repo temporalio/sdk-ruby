@@ -4,29 +4,36 @@ module Temporalio
       @storage: Converters::ExternalStorage?
       @namespace: String?
       @payload_cache: Converters::PayloadCache?
+      @clock: ^() -> Float
+
+      MONOTONIC_CLOCK: ^() -> Float
 
       def initialize: (
         Converters::ExternalStorage? storage,
         namespace: String?,
-        payload_cache: Converters::PayloadCache?
+        payload_cache: Converters::PayloadCache?,
+        ?clock: ^() -> Float
       ) -> void
 
-      def store: (Array[Api::Common::V1::Payload] payloads) -> Array[Api::Common::V1::Payload]
-      def retrieve: (Array[Api::Common::V1::Payload] payloads) -> Array[Api::Common::V1::Payload]
+      def store: (
+        Array[Api::Common::V1::Payload] payloads,
+        ?target: Converters::storageDriverTargetInfo?,
+        ?metrics: StorageOperationMetrics?
+      ) -> Array[Api::Common::V1::Payload]
+      def retrieve: (
+        Array[Api::Common::V1::Payload] payloads,
+        ?metrics: StorageOperationMetrics?
+      ) -> Array[Api::Common::V1::Payload]
 
+      private def raise_as_storage_error: [T] (String failure_message) { () -> T } -> T
       private def ignoring_cache_errors: [T] () { () -> T } -> T?
-
-      private def check_result_count: (
+      private def check_driver_result: (
         Converters::StorageDriver driver,
         String operation,
         Integer requested,
-        untyped returned
+        untyped returned,
+        Class expected_item_class
       ) -> void
-
-      class UnboundedLimiter < Converters::StorageDriverLimiter
-      end
-
-      UNBOUNDED_LIMITER: UnboundedLimiter
     end
   end
 end

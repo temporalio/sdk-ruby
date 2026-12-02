@@ -291,7 +291,16 @@ class Temporalio::Error::ScheduleAlreadyRunningError < ::Temporalio::Error
   def initialize; end
 end
 
-class Temporalio::Error::ExternalStorageNotConfiguredError < ::Temporalio::Error
+class Temporalio::Error::ExternalStorageError < ::Temporalio::Error; end
+
+class Temporalio::Error::ExternalStorageNotConfiguredError < ::Temporalio::Error::ExternalStorageError
+  extend T::Sig
+
+  sig { params(message: String).void }
+  def initialize(message = T.unsafe(nil)); end
+end
+
+class Temporalio::Error::ExternalStorageReferenceDecodeError < ::Temporalio::Error
   extend T::Sig
 
   sig { params(message: String).void }

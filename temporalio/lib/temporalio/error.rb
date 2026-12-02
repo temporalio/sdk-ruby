@@ -116,18 +116,41 @@ module Temporalio
       end
     end
 
+    # Error that occurs when storing payloads in, or retrieving them from, external storage fails. This is the base
+    # for every external storage failure.
+    #
+    # @note WARNING: This API is experimental and may change in the future.
+    #
+    # @!visibility private
+    class ExternalStorageError < Error
+    end
+
     # Error that occurs when a payload stored in external storage is encountered but no external storage is
     # configured to retrieve it. This usually means the client or worker reading the payload is configured
     # differently from the one that wrote it.
     #
     # @note WARNING: This API is experimental and may change in the future.
-    #
-    # @!visibility private
-    class ExternalStorageNotConfiguredError < Error
+    class ExternalStorageNotConfiguredError < ExternalStorageError
       # @!visibility private
       def initialize(
         message = '[TMPRL1105] Encountered a reference to a payload in external storage, but no external storage ' \
                   'is configured to retrieve it. Configure external storage with a driver able to retrieve it.'
+      )
+        super
+      end
+    end
+
+    # Error that occurs when a payload marked as an encoded external storage reference does not decode to a reference.
+    # This usually means the payload codec configured to read it is not the one that wrote it.
+    #
+    # @note WARNING: This API is experimental and may change in the future.
+    #
+    # @!visibility private
+    class ExternalStorageReferenceDecodeError < Error
+      # @!visibility private
+      def initialize(
+        message = '[TMPRL1106] Encountered an encoded external storage reference that could not be decoded. ' \
+                  'Check that the payload codec used to write it is configured.'
       )
         super
       end

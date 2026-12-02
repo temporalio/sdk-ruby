@@ -1,9 +1,13 @@
 # frozen_string_literal: true
 
 require 'temporalio/api/payload_visitor'
+require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/bridge/api'
+require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
+require 'temporalio/internal/proto_utils'
+require 'temporalio/internal/storage_operation_metrics'
 require 'temporalio/internal/worker/workflow_instance'
 require 'temporalio/scoped_logger'
 require 'temporalio/workflow'
@@ -91,30 +95,24 @@ module Temporalio
                                  'storage and not using fibers'
           end
 
-          # If there is a payload codec or external storage, we need to build encoding and decoding visitors. Storage
-          # comes after the codec when encoding and before it when decoding. These may block, so they run in the
-          # background.
-          storage_runner = ExternalStorageRunner.new(external_storage, namespace:, payload_cache:)
+          # If there is a payload codec or external storage, payloads are encoded and decoded by visitors built per
+          # pass, so each pass can measure its own storage operations. Storage comes after the codec when encoding and
+          # before it when decoding. These may block, so they run in the background.
+          @payload_codec = payload_codec
+          @external_storage = external_storage
+          @storage_runner = ExternalStorageRunner.new(external_storage, namespace:, payload_cache:)
           @decode_in_background = !payload_codec.nil? || !external_storage.nil?
-          if @decode_in_background
-            @payload_encoding_visitor = Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
-              replace_payloads_on_visit(payload_or_payloads) do |payloads|
-                payloads = payload_codec.encode(payloads) if payload_codec
-                payloads = storage_runner.store(payloads.to_a) if external_storage
-                payloads
-              end
-            end
-            @payload_decoding_visitor = Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
-              replace_payloads_on_visit(payload_or_payloads) do |payloads|
-                payloads = storage_runner.retrieve(payloads.to_a)
-                payloads = payload_codec.decode(payloads) if payload_codec
-                payloads
-              end
-            end
-          else
+          # Download metrics by run ID, waiting for the completion of the activation that measured them. Core never has
+          # two activations of one run outstanding, so the run ID identifies the activation.
+          @pending_download_metrics = {}
+          @pending_download_metrics_mutex = Mutex.new
+          @pending_initial_targets = {}
+          @pending_initial_targets_mutex = Mutex.new
+          unless @decode_in_background
             # Without a codec or storage, decoding only rejects references that were never retrieved. That needs no
             # I/O, so it runs inline and existing workers need no thread pool.
-            @payload_decoding_visitor = Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
+            storage_runner = @storage_runner
+            @payload_rejecting_visitor = Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
               storage_runner.retrieve(
                 payload_or_payloads.is_a?(Api::Common::V1::Payload) ? [payload_or_payloads] : payload_or_payloads.to_a
               )
@@ -177,7 +175,7 @@ module Temporalio
         # Returns whether completion was submitted to the bridge
         # rubocop:disable-next Naming/PredicateMethod
         def handle_activation_complete(runner:, activation_completion:, encoded:, completion_complete_queue:)
-          if @payload_encoding_visitor && !encoded
+          if @decode_in_background && !encoded
             if Fiber.current_scheduler
               Fiber.schedule { encode_activation_completion(runner, activation_completion) }
             else
@@ -204,7 +202,18 @@ module Temporalio
         # activation as failed. Otherwise the run waits forever for a completion that never comes.
 
         def decode_activation(runner, activation)
-          @payload_decoding_visitor.run(activation)
+          if @decode_in_background
+            metrics = nil
+            if @external_storage
+              metrics = StorageOperationMetrics.new
+              # Stored before the visit, so the completion reports what was retrieved even if decoding then fails
+              @pending_download_metrics_mutex.synchronize { @pending_download_metrics[activation.run_id] = metrics }
+              remember_initial_target(activation)
+            end
+            payload_decoding_visitor(metrics).run(activation)
+          else
+            @payload_rejecting_visitor&.run(activation)
+          end
           runner.apply_workflow_activation_decoded(workflow_worker: self, activation:)
         rescue Exception => e # rubocop:disable Lint/RescueException
           activation_completion = WorkflowInstance.new_completion_with_failure(
@@ -213,23 +222,160 @@ module Temporalio
             failure_converter: @state.data_converter.failure_converter,
             payload_converter: @state.data_converter.payload_converter
           )
+          activation_completion.failed.force_cause = task_failed_cause(e)
           # Not yet encoded, so the failure goes through the codec and storage like any other completion
           runner.apply_workflow_activation_complete(workflow_worker: self, activation_completion:, encoded: false)
         end
 
         def encode_activation_completion(runner, activation_completion)
-          @payload_encoding_visitor.run(activation_completion)
-          runner.apply_workflow_activation_complete(workflow_worker: self, activation_completion:, encoded: true)
-        rescue Exception => e # rubocop:disable Lint/RescueException
-          # Only the message is sent, and it is marked encoded, because encoding a failure that carries payloads could
-          # fail the same way and retry forever
-          activation_completion = Bridge::Api::WorkflowCompletion::WorkflowActivationCompletion.new(
-            run_id: activation_completion.run_id,
-            failed: Bridge::Api::WorkflowCompletion::Failure.new(
-              failure: Api::Failure::V1::Failure.new(message: "Failed encoding completion: #{e.message}")
+          download_metrics = @pending_download_metrics_mutex.synchronize do
+            @pending_download_metrics.delete(activation_completion.run_id)
+          end
+          initial_target = @pending_initial_targets_mutex.synchronize do
+            @pending_initial_targets.delete(activation_completion.run_id)
+          end
+          upload_metrics = StorageOperationMetrics.new if @external_storage
+          begin
+            encode_completion_payloads(activation_completion, upload_metrics, initial_target)
+          rescue Exception => e # rubocop:disable Lint/RescueException
+            # Only the message is sent, and it is marked encoded, because encoding a failure that carries payloads
+            # could fail the same way and retry forever
+            activation_completion = Bridge::Api::WorkflowCompletion::WorkflowActivationCompletion.new(
+              run_id: activation_completion.run_id,
+              failed: Bridge::Api::WorkflowCompletion::Failure.new(
+                failure: Api::Failure::V1::Failure.new(message: "Failed encoding completion: #{e.message}"),
+                force_cause: encoding_failure_cause(e, activation_completion)
+              )
             )
+          end
+          # Reported even when a pass failed, since what it moved before failing still took time
+          activation_completion.payload_download_metrics = download_metrics&.to_proto
+          activation_completion.payload_upload_metrics = upload_metrics&.to_proto
+          runner.apply_workflow_activation_complete(workflow_worker: self, activation_completion:, encoded: true)
+        end
+
+        def task_failed_cause(error)
+          if error.is_a?(Error::ExternalStorageError)
+            :WORKFLOW_TASK_FAILED_CAUSE_EXTERNAL_STORAGE_FAILURE
+          else
+            :WORKFLOW_TASK_FAILED_CAUSE_UNSPECIFIED
+          end
+        end
+
+        def encoding_failure_cause(encoding_error, activation_completion)
+          if encoding_error.is_a?(Error::ExternalStorageError)
+            :WORKFLOW_TASK_FAILED_CAUSE_EXTERNAL_STORAGE_FAILURE
+          else
+            activation_completion.failed&.force_cause || :WORKFLOW_TASK_FAILED_CAUSE_UNSPECIFIED
+          end
+        end
+
+        def remember_initial_target(activation)
+          initialize_job = activation.jobs.find { |job| !job.initialize_workflow.nil? }&.initialize_workflow
+          return unless initialize_job
+
+          initial_target = Converters::StorageDriverWorkflowInfo.new(
+            namespace: @state.namespace, id: initialize_job.workflow_id, run_id: activation.run_id,
+            type: initialize_job.workflow_type
           )
-          runner.apply_workflow_activation_complete(workflow_worker: self, activation_completion:, encoded: false)
+          @pending_initial_targets_mutex.synchronize { @pending_initial_targets[activation.run_id] = initial_target }
+        end
+
+        def encode_completion_payloads(activation_completion, metrics, initial_target)
+          workflow_info = @state.running_workflow_info(activation_completion.run_id)
+          current_workflow_target = workflow_info ? storage_target_for_workflow(workflow_info) : initial_target
+          if activation_completion.has_successful?
+            activation_completion.successful.commands.each do |command|
+              command_target = storage_target_for_command(command, workflow_info, current_workflow_target)
+              payload_encoding_visitor(metrics, command_target).run(command)
+            end
+          end
+          return unless activation_completion.has_failed?
+
+          payload_encoding_visitor(metrics, current_workflow_target).run(activation_completion.failed)
+        end
+
+        def storage_target_for_workflow(workflow_info)
+          Converters::StorageDriverWorkflowInfo.new(
+            namespace: workflow_info.namespace, id: workflow_info.workflow_id, run_id: workflow_info.run_id,
+            type: workflow_info.workflow_type
+          )
+        end
+
+        def storage_target_for_command(command, workflow_info, current_workflow_target)
+          return current_workflow_target unless workflow_info
+
+          case command.variant
+          when :start_child_workflow_execution
+            child = command.start_child_workflow_execution
+            Converters::StorageDriverWorkflowInfo.new(
+              namespace: ProtoUtils.string_or(child.namespace, workflow_info.namespace), id: child.workflow_id,
+              type: child.workflow_type
+            )
+          when :signal_external_workflow_execution
+            storage_target_for_signaled_workflow(command.signal_external_workflow_execution, workflow_info)
+          when :continue_as_new_workflow_execution
+            Converters::StorageDriverWorkflowInfo.new(
+              namespace: workflow_info.namespace, id: workflow_info.workflow_id,
+              type: ProtoUtils.string_or(
+                command.continue_as_new_workflow_execution.workflow_type, workflow_info.workflow_type
+              )
+            )
+          when :complete_workflow_execution
+            storage_target_for_result(workflow_info, current_workflow_target)
+          else
+            current_workflow_target
+          end
+        end
+
+        def storage_target_for_signaled_workflow(signal, workflow_info)
+          case signal.target
+          when :workflow_execution
+            execution = signal.workflow_execution
+            Converters::StorageDriverWorkflowInfo.new(
+              namespace: ProtoUtils.string_or(execution.namespace, workflow_info.namespace), id: execution.workflow_id,
+              run_id: ProtoUtils.string_or(execution.run_id)
+            )
+          when :child_workflow_id
+            Converters::StorageDriverWorkflowInfo.new(namespace: workflow_info.namespace, id: signal.child_workflow_id)
+          end
+        end
+
+        def storage_target_for_result(workflow_info, current_workflow_target)
+          parent = workflow_info.parent
+          return current_workflow_target if parent.nil? || workflow_info.continued_run_id
+
+          Converters::StorageDriverWorkflowInfo.new(
+            namespace: parent.namespace, id: parent.workflow_id, run_id: parent.run_id
+          )
+        end
+
+        def payload_encoding_visitor(metrics, target)
+          payload_codec = @payload_codec
+          external_storage = @external_storage
+          storage_runner = @storage_runner
+          Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
+            replace_payloads_on_visit(payload_or_payloads) do |payloads|
+              payloads = payload_codec.encode(payloads) if payload_codec
+              payloads = storage_runner.store(payloads.to_a, target:, metrics:) if external_storage
+              payloads
+            end
+          end
+        end
+
+        def payload_decoding_visitor(metrics)
+          payload_codec = @payload_codec
+          external_storage = @external_storage
+          storage_runner = @storage_runner
+          Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
+            replace_payloads_on_visit(payload_or_payloads) do |payloads|
+              payloads = payloads.to_a
+              payloads = ExternalStorageReferences.decode_references(payloads, payload_codec:) if external_storage
+              payloads = storage_runner.retrieve(payloads, metrics:)
+              payloads = payload_codec.decode(payloads) if payload_codec
+              payloads
+            end
+          end
         end
 
         def replace_payloads_on_visit(payload_or_payloads, &)
@@ -290,6 +436,10 @@ module Temporalio
               @running_workflows_mutex.synchronize { @running_workflows[run_id] = instance }
             end
             instance
+          end
+
+          def running_workflow_info(run_id)
+            @running_workflows_mutex.synchronize { @running_workflows[run_id] }&.info
           end
 
           def evict_running_workflow(run_id, cache_remove_job)
