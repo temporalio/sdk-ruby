@@ -216,7 +216,28 @@ module Temporalio
           nondeterminism_as_workflow_fail:,
           nondeterminism_as_workflow_fail_for_types:
         )
-          # Create the bridge worker and the replayer
+          @workflow_worker = Internal::Worker::WorkflowWorker.new(
+            bridge_worker: -> { _bridge_worker },
+            namespace: options.namespace,
+            task_queue: options.task_queue,
+            workflow_definitions:,
+            workflow_executor: options.workflow_executor,
+            logger: options.logger,
+            data_converter: options.data_converter,
+            metric_meter: options.runtime.metric_meter,
+            workflow_interceptors: options.interceptors.grep(Interceptor::Workflow),
+            disable_eager_activity_execution: false,
+            illegal_workflow_calls: options.illegal_workflow_calls,
+            workflow_failure_exception_types: options.workflow_failure_exception_types,
+            workflow_payload_codec_thread_pool: options.workflow_payload_codec_thread_pool,
+            unsafe_workflow_io_enabled: options.unsafe_workflow_io_enabled,
+            patch_activation_callback: nil,
+            debug_mode: options.debug_mode,
+            on_eviction: proc { |_, remove_job| @last_workflow_remove_job = remove_job }, # steep:ignore
+            assert_valid_local_activity: ->(_) {}
+          )
+
+          # Defer native worker creation until Ruby workflow validation has succeeded.
           @bridge_replayer, @bridge_worker = Internal::Bridge::Worker::WorkflowReplayer.new(
             options.runtime._core_runtime,
             Internal::Bridge::Worker::Options.new(
@@ -250,28 +271,6 @@ module Temporalio
               plugins: options.plugins.map(&:name).uniq.sort,
               storage_drivers: (options.data_converter.external_storage&.drivers || []).map(&:type).uniq.sort
             )
-          )
-
-          # Create the workflow worker
-          @workflow_worker = Internal::Worker::WorkflowWorker.new(
-            bridge_worker: @bridge_worker,
-            namespace: options.namespace,
-            task_queue: options.task_queue,
-            workflow_definitions:,
-            workflow_executor: options.workflow_executor,
-            logger: options.logger,
-            data_converter: options.data_converter,
-            metric_meter: options.runtime.metric_meter,
-            workflow_interceptors: options.interceptors.grep(Interceptor::Workflow),
-            disable_eager_activity_execution: false,
-            illegal_workflow_calls: options.illegal_workflow_calls,
-            workflow_failure_exception_types: options.workflow_failure_exception_types,
-            workflow_payload_codec_thread_pool: options.workflow_payload_codec_thread_pool,
-            unsafe_workflow_io_enabled: options.unsafe_workflow_io_enabled,
-            patch_activation_callback: nil,
-            debug_mode: options.debug_mode,
-            on_eviction: proc { |_, remove_job| @last_workflow_remove_job = remove_job }, # steep:ignore
-            assert_valid_local_activity: ->(_) {}
           )
 
           # Create the runner

@@ -13,7 +13,7 @@ module Temporalio
         ) -> [bool, Array[String]]
 
         def initialize: (
-          bridge_worker: Bridge::Worker,
+          bridge_worker: ^() -> Bridge::Worker,
           namespace: String,
           task_queue: String,
           workflow_definitions: Hash[String?, Workflow::Definition::Info],
@@ -83,8 +83,10 @@ module Temporalio
         def replace_payloads_on_visit: (untyped payload_or_payloads) { (untyped) -> Enumerable[untyped] } -> void
 
         class State
+          @bridge_worker: ^() -> Bridge::Worker
+
           attr_reader workflow_definitions: Hash[String?, Workflow::Definition::Info]
-          attr_reader bridge_worker: Bridge::Worker
+          def bridge_worker: -> Bridge::Worker
           attr_reader logger: Logger
           attr_reader metric_meter: Temporalio::Metric::Meter
           attr_reader data_converter: Converters::DataConverter
@@ -103,7 +105,7 @@ module Temporalio
 
           def initialize: (
             workflow_definitions: Hash[String?, Workflow::Definition::Info],
-            bridge_worker: Bridge::Worker,
+            bridge_worker: ^() -> Bridge::Worker,
             logger: Logger,
             metric_meter: Temporalio::Metric::Meter,
             data_converter: Converters::DataConverter,

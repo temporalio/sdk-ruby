@@ -21,7 +21,7 @@ class Temporalio::Internal::Worker::WorkflowWorker
 
   sig do
     params(
-      bridge_worker: Temporalio::Internal::Bridge::Worker,
+      bridge_worker: T.proc.returns(Temporalio::Internal::Bridge::Worker),
       namespace: String,
       task_queue: String,
       workflow_definitions: T::Hash[T.nilable(String), Temporalio::Workflow::Definition::Info],
@@ -160,7 +160,7 @@ class Temporalio::Internal::Worker::WorkflowWorker::State
   attr_reader :workflow_definitions
 
   sig { returns(Temporalio::Internal::Bridge::Worker) }
-  attr_reader :bridge_worker
+  def bridge_worker; end
 
   sig { returns(Logger) }
   attr_reader :logger
@@ -207,7 +207,7 @@ class Temporalio::Internal::Worker::WorkflowWorker::State
   sig do
     params(
       workflow_definitions: T::Hash[T.nilable(String), Temporalio::Workflow::Definition::Info],
-      bridge_worker: Temporalio::Internal::Bridge::Worker,
+      bridge_worker: T.proc.returns(Temporalio::Internal::Bridge::Worker),
       logger: Logger,
       metric_meter: Temporalio::Metric::Meter,
       data_converter: Temporalio::Converters::DataConverter,

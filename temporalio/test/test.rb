@@ -63,6 +63,7 @@ class Test < Minitest::Test
     requires_cloud_provisioning: 'Requires a Cloud capability that the test harness cannot provision or a feature ' \
                                  'that is not yet available in Temporal Cloud',
     needs_cloud_adaptation: 'Requires setup or assertions adapted for the Temporal Cloud environment',
+    does_not_use_server: 'Tests behavior without connecting to a Temporal Server',
     requires_local_server: 'Inherently requires one or more local Temporal Server instances, such as a dev or ' \
                            'time-skipping server or custom server configuration'
   }.freeze

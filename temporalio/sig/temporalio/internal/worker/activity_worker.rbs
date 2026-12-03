@@ -4,12 +4,14 @@ module Temporalio
       class ActivityWorker
         LOG_TASKS: bool
 
+        @bridge_worker: ^() -> Bridge::Worker
+
         attr_reader worker: Temporalio::Worker
-        attr_reader bridge_worker: Bridge::Worker
+        def bridge_worker: -> Bridge::Worker
 
         def initialize: (
           worker: Temporalio::Worker,
-          bridge_worker: Bridge::Worker,
+          bridge_worker: ^() -> Bridge::Worker,
         ) -> void
 
         def set_running_activity: (String task_token, RunningActivity? activity) -> void
