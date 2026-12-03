@@ -75,6 +75,19 @@ module Temporalio
         dup.tap { |converter| converter.send(:set_storage, nil, namespace: nil, target: nil) }
       end
 
+      # Store payloads that are already encoded, as {to_payloads} does after encoding.
+      #
+      # @param payloads [Array<Api::Common::V1::Payload>] Encoded payloads. Not mutated.
+      # @return [Array<Api::Common::V1::Payload>] Payloads with every one at or over the threshold replaced by a
+      #   reference.
+      #
+      # @!visibility private
+      def _store_encoded(payloads)
+        return payloads unless external_storage && !payloads.empty?
+
+        @external_storage_runner.store(payloads, target: @storage_target)
+      end
+
       # Convert a Ruby value to a payload and encode it.
       #
       # @param value [Object] Ruby value.
