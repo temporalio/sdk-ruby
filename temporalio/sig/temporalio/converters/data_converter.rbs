@@ -25,6 +25,10 @@ module Temporalio
 
       def _without_storage: -> DataConverter
 
+      def _store_encoded: (
+        Array[Temporalio::Api::Common::V1::Payload] payloads
+      ) -> Array[Temporalio::Api::Common::V1::Payload]
+
       def to_payload: (Object? value, ?hint: Object?) -> Temporalio::Api::Common::V1::Payload
       def to_payloads: (
         Array[Object?] values,
