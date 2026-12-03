@@ -15,6 +15,8 @@ class WorkerTest < Test
     end
   end
 
+  exclude_from_cloud :does_not_use_server,
+                     'Uses an intentionally unreachable local endpoint to verify validation without connecting.'
   def test_invalid_activity_registration_does_not_connect
     client = Temporalio::Client.new(
       connection: Temporalio::Client::Connection.new(target_host: '127.0.0.1:1', lazy_connect: true),
@@ -29,6 +31,8 @@ class WorkerTest < Test
     refute client.connection.connected?
   end
 
+  exclude_from_cloud :does_not_use_server,
+                     'Uses an intentionally unreachable local endpoint to verify validation without connecting.'
   def test_missing_workflow_codec_thread_pool_does_not_connect
     skip 'Fibers do not require a payload codec thread pool' if Fiber.current_scheduler
 

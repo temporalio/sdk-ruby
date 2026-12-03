@@ -7,7 +7,7 @@ class Test < Minitest::Test
   include ExtraAssertions
   include WorkflowUtils
 
-  type cloud_test_exclusion_reason = :requires_cloud_provisioning | :needs_cloud_adaptation | :requires_local_server
+  type cloud_test_exclusion_reason = :requires_cloud_provisioning | :needs_cloud_adaptation | :does_not_use_server | :requires_local_server
 
   CLOUD_TEST_EXCLUSION_REASONS: Hash[cloud_test_exclusion_reason, String]
 
