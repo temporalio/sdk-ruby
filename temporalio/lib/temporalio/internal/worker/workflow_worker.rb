@@ -389,7 +389,7 @@ module Temporalio
         end
 
         class State
-          attr_reader :workflow_definitions, :bridge_worker, :logger, :metric_meter, :data_converter, :deadlock_timeout,
+          attr_reader :workflow_definitions, :logger, :metric_meter, :data_converter, :deadlock_timeout,
                       :illegal_calls, :namespace, :task_queue, :disable_eager_activity_execution,
                       :workflow_interceptors, :workflow_failure_exception_types, :unsafe_workflow_io_enabled,
                       :patch_activation_callback, :assert_valid_local_activity
@@ -420,6 +420,10 @@ module Temporalio
 
             @running_workflows = {}
             @running_workflows_mutex = Mutex.new
+          end
+
+          def bridge_worker
+            @bridge_worker.call
           end
 
           # This can never be called at the same time for the same run ID on the same state object

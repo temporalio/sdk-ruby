@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require 'minitest/mock'
 require 'temporalio/activity'
+require 'temporalio/converters/payload_codec'
 require 'temporalio/worker/workflow_replayer'
 require 'temporalio/workflow'
 require 'temporalio/workflow_history'
@@ -39,6 +41,24 @@ module Worker
         end
 
         result
+      end
+    end
+
+    def test_invalid_codec_configuration_does_not_create_native_replay_worker
+      replayer = Temporalio::Worker::WorkflowReplayer.new(
+        workflows: [SayHelloWorkflow],
+        data_converter: Temporalio::Converters::DataConverter.new(
+          payload_codec: Temporalio::Converters::PayloadCodec.new
+        ),
+        workflow_payload_codec_thread_pool: nil
+      )
+      Temporalio::Internal::Bridge::Worker::WorkflowReplayer.stub( # steep:ignore NoMethod
+        :new, ->(*) { flunk 'Invalid configuration must not allocate a native replay worker' }
+      ) do
+        error = assert_raises(ArgumentError) do
+          replayer.with_replay_worker { flunk 'Invalid configuration must not start replay' }
+        end
+        assert_includes error.message, 'Must have workflow payload codec thread pool'
       end
     end
 

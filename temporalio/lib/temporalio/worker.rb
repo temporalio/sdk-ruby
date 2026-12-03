@@ -581,7 +581,47 @@ module Temporalio
           workflow_definitions:
         )
 
-      # Create the bridge worker
+      # Collect interceptors from client and params
+      @activity_interceptors =
+        (@options.client.options.interceptors + @options.interceptors).grep(Interceptor::Activity)
+      @workflow_interceptors =
+        (@options.client.options.interceptors + @options.interceptors).grep(Interceptor::Workflow)
+
+      # Cancellation for the whole worker
+      @worker_shutdown_cancellation = Cancellation.new
+
+      # Create workers
+      unless @options.activities.empty?
+        @activity_worker = Internal::Worker::ActivityWorker.new(
+          worker: self, bridge_worker: -> { _bridge_worker }
+        )
+      end
+      unless @options.workflows.empty?
+        @workflow_worker = Internal::Worker::WorkflowWorker.new(
+          bridge_worker: -> { _bridge_worker },
+          namespace: @options.client.namespace,
+          task_queue: @options.task_queue,
+          workflow_definitions:,
+          workflow_executor: @options.workflow_executor,
+          logger: @options.logger,
+          data_converter: @options.client.data_converter,
+          metric_meter: @options.client.connection.options.runtime.metric_meter,
+          workflow_interceptors: @workflow_interceptors,
+          disable_eager_activity_execution: @options.disable_eager_activity_execution,
+          illegal_workflow_calls: @options.illegal_workflow_calls,
+          workflow_failure_exception_types: @options.workflow_failure_exception_types,
+          workflow_payload_codec_thread_pool: @options.workflow_payload_codec_thread_pool,
+          unsafe_workflow_io_enabled: @options.unsafe_workflow_io_enabled,
+          patch_activation_callback: @options.patch_activation_callback,
+          debug_mode: @options.debug_mode,
+          assert_valid_local_activity: ->(activity) { _assert_valid_local_activity(activity) }
+        )
+      end
+
+      # Mutex needed for accessing and replacing a client
+      @client_mutex = Mutex.new
+
+      # Failed Ruby initialization must not leave a native worker that needs polling to shut down.
       @bridge_worker = Internal::Bridge::Worker.new(
         @options.client.connection._core_client,
         Internal::Bridge::Worker::Options.new(
@@ -614,47 +654,8 @@ module Temporalio
         )
       )
 
-      # Collect interceptors from client and params
-      @activity_interceptors =
-        (@options.client.options.interceptors + @options.interceptors).grep(Interceptor::Activity)
-      @workflow_interceptors =
-        (@options.client.options.interceptors + @options.interceptors).grep(Interceptor::Workflow)
-
-      # Cancellation for the whole worker
-      @worker_shutdown_cancellation = Cancellation.new
-
-      # Create workers
-      unless @options.activities.empty?
-        @activity_worker = Internal::Worker::ActivityWorker.new(worker: self,
-                                                                bridge_worker: @bridge_worker)
-      end
-      unless @options.workflows.empty?
-        @workflow_worker = Internal::Worker::WorkflowWorker.new(
-          bridge_worker: @bridge_worker,
-          namespace: @options.client.namespace,
-          task_queue: @options.task_queue,
-          workflow_definitions:,
-          workflow_executor: @options.workflow_executor,
-          logger: @options.logger,
-          data_converter: @options.client.data_converter,
-          metric_meter: @options.client.connection.options.runtime.metric_meter,
-          workflow_interceptors: @workflow_interceptors,
-          disable_eager_activity_execution: @options.disable_eager_activity_execution,
-          illegal_workflow_calls: @options.illegal_workflow_calls,
-          workflow_failure_exception_types: @options.workflow_failure_exception_types,
-          workflow_payload_codec_thread_pool: @options.workflow_payload_codec_thread_pool,
-          unsafe_workflow_io_enabled: @options.unsafe_workflow_io_enabled,
-          patch_activation_callback: @options.patch_activation_callback,
-          debug_mode: @options.debug_mode,
-          assert_valid_local_activity: ->(activity) { _assert_valid_local_activity(activity) }
-        )
-      end
-
       # Validate worker
       @bridge_worker.validate
-
-      # Mutex needed for accessing and replacing a client
-      @client_mutex = Mutex.new
     end
 
     # @return [String] Task queue set on the worker options.

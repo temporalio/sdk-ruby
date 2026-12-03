@@ -20,7 +20,7 @@ module Temporalio
       class ActivityWorker
         LOG_TASKS = false
 
-        attr_reader :worker, :bridge_worker
+        attr_reader :worker
 
         def initialize(worker:, bridge_worker:)
           @worker = worker
@@ -56,6 +56,10 @@ module Temporalio
           @running_activities_mutex = Mutex.new
           @running_activities = {}
           @running_activities_empty_condvar = ConditionVariable.new
+        end
+
+        def bridge_worker
+          @bridge_worker.call
         end
 
         def set_running_activity(task_token, activity)
@@ -128,7 +132,7 @@ module Temporalio
           # We need to complete the activity task as failed, but this is on the
           # hot path for polling, so we want to complete it in the background
           begin
-            @bridge_worker.complete_activity_task_in_background(
+            bridge_worker.complete_activity_task_in_background(
               Bridge::Api::CoreInterface::ActivityTaskCompletion.new(
                 task_token:,
                 result: Bridge::Api::ActivityResult::ActivityExecutionResult.new(
@@ -256,7 +260,7 @@ module Temporalio
           # This means that the activity couldn't start or send completion (run
           # handles its own errors).
           begin
-            @bridge_worker.complete_activity_task(
+            bridge_worker.complete_activity_task(
               Bridge::Api::CoreInterface::ActivityTaskCompletion.new(
                 task_token:,
                 result: failed_result(e, storage_data_converter(start))
@@ -346,7 +350,7 @@ module Temporalio
           end
 
           @scoped_logger.debug("Sending activity completion: #{result}") if LOG_TASKS
-          @bridge_worker.complete_activity_task(
+          bridge_worker.complete_activity_task(
             Bridge::Api::CoreInterface::ActivityTaskCompletion.new(
               task_token: activity.info.task_token,
               result:

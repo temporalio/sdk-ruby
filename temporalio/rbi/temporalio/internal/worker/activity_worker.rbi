@@ -9,9 +9,9 @@ class Temporalio::Internal::Worker::ActivityWorker
   attr_reader :worker
 
   sig { returns(Temporalio::Internal::Bridge::Worker) }
-  attr_reader :bridge_worker
+  def bridge_worker; end
 
-  sig { params(worker: Temporalio::Worker, bridge_worker: Temporalio::Internal::Bridge::Worker).void }
+  sig { params(worker: Temporalio::Worker, bridge_worker: T.proc.returns(Temporalio::Internal::Bridge::Worker)).void }
   def initialize(worker:, bridge_worker:); end
 
   sig do

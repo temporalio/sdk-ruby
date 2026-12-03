@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'temporalio/client'
+require 'temporalio/converters/payload_codec'
 require 'temporalio/testing'
 require 'temporalio/worker'
 require 'test'
@@ -12,6 +13,40 @@ class WorkerTest < Test
     def execute(name)
       "Hello, #{name}!"
     end
+  end
+
+  def test_invalid_activity_registration_does_not_connect
+    client = Temporalio::Client.new(
+      connection: Temporalio::Client::Connection.new(target_host: '127.0.0.1:1', lazy_connect: true),
+      namespace: 'default'
+    )
+    error = assert_raises(ArgumentError) do
+      Temporalio::Worker.new(
+        client:, task_queue: SecureRandom.uuid, activities: [SimpleActivity, SimpleActivity]
+      )
+    end
+    assert_equal 'Multiple activities named SimpleActivity', error.message
+    refute client.connection.connected?
+  end
+
+  def test_missing_workflow_codec_thread_pool_does_not_connect
+    skip 'Fibers do not require a payload codec thread pool' if Fiber.current_scheduler
+
+    client = Temporalio::Client.new(
+      connection: Temporalio::Client::Connection.new(target_host: '127.0.0.1:1', lazy_connect: true),
+      namespace: 'default',
+      data_converter: Temporalio::Converters::DataConverter.new(
+        payload_codec: Temporalio::Converters::PayloadCodec.new
+      )
+    )
+    error = assert_raises(ArgumentError) do
+      Temporalio::Worker.new(
+        client:, task_queue: SecureRandom.uuid, workflows: [WaitOnSignalWorkflow],
+        workflow_payload_codec_thread_pool: nil
+      )
+    end
+    assert_includes error.message, 'Must have workflow payload codec thread pool'
+    refute client.connection.connected?
   end
 
   def test_max_eager_activity_reservations_per_workflow_task

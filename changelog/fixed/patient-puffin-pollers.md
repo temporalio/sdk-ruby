@@ -1,0 +1,1 @@
+Workers and workflow replay workers now validate Ruby-side configuration before creating their native workers.
