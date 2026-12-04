@@ -196,12 +196,14 @@ module Temporalio
             priority: Priority._from_proto(start.priority),
             raw_heartbeat_details: begin
               payloads = start.heartbeat_details.to_ary
-              data_converter = @worker.options.client.data_converter
+              data_converter = @worker._activity_data_converter
               codec = data_converter.payload_codec
               if data_converter.external_storage
                 payloads = ExternalStorageReferences.decode_references(payloads, payload_codec: codec)
               end
-              payloads = ExternalStorageRunner.new(data_converter.external_storage, namespace: nil).retrieve(payloads)
+              payloads = ExternalStorageRunner.new(
+                data_converter.external_storage, namespace: nil, payload_cache: @worker._payload_cache
+              ).retrieve(payloads)
               payloads = codec.decode(payloads) if codec
               payloads.map { |p| Temporalio::Converters::RawValue.new(p) }
             end,
@@ -224,24 +226,25 @@ module Temporalio
             # If the activity wants raw_args, we only decode we don't convert
             args: if defn.raw_args
                     payloads = start.input.to_ary
-                    data_converter = @worker.options.client.data_converter
+                    data_converter = @worker._activity_data_converter
                     codec = data_converter.payload_codec
                     if data_converter.external_storage
                       payloads = ExternalStorageReferences.decode_references(payloads, payload_codec: codec)
                     end
-                    payloads = ExternalStorageRunner.new(data_converter.external_storage, namespace: nil)
-                                                    .retrieve(payloads)
+                    payloads = ExternalStorageRunner.new(
+                      data_converter.external_storage, namespace: nil, payload_cache: @worker._payload_cache
+                    ).retrieve(payloads)
                     payloads = codec.decode(payloads) if codec
                     payloads.map { |p| Temporalio::Converters::RawValue.new(p) }
                   else
                     ProtoUtils.convert_from_payload_array(
-                      @worker.options.client.data_converter,
+                      @worker._activity_data_converter,
                       start.input.to_ary,
                       hints: defn.arg_hints
                     )
                   end,
             result_hint: defn.result_hint,
-            headers: ProtoUtils.headers_from_proto_map(start.header_fields, @worker.options.client.data_converter) || {}
+            headers: ProtoUtils.headers_from_proto_map(start.header_fields, @worker._activity_data_converter) || {}
           )
 
           # Run
@@ -250,7 +253,7 @@ module Temporalio
             info:,
             cancellation: Cancellation.new,
             worker_shutdown_cancellation: @worker._worker_shutdown_cancellation,
-            payload_converter: @worker.options.client.data_converter.payload_converter,
+            payload_converter: @worker._activity_data_converter.payload_converter,
             logger: @scoped_logger,
             runtime_metric_meter: @runtime_metric_meter
           )
@@ -377,7 +380,7 @@ module Temporalio
         end
 
         def storage_data_converter(start)
-          @worker.options.client.data_converter._with_storage_target(
+          @worker._activity_data_converter._with_storage_target(
             namespace: @worker.options.client.namespace, target: storage_target_for_task(start)
           )
         end

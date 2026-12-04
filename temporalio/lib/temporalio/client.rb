@@ -21,6 +21,8 @@ require 'temporalio/common_enums'
 require 'temporalio/converters'
 require 'temporalio/error'
 require 'temporalio/internal/client/implementation'
+require 'temporalio/internal/metrics_payload_cache'
+require 'temporalio/internal/namespaced_payload_cache'
 require 'temporalio/priority'
 require 'temporalio/retry_policy'
 require 'temporalio/runtime'
@@ -47,7 +49,8 @@ module Temporalio
       :plugins,
       :interceptors,
       :logger,
-      :default_workflow_query_reject_condition
+      :default_workflow_query_reject_condition,
+      :payload_cache
     )
 
     # Options as returned from {options} for +**to_h+ splat use in {initialize}. See {initialize} for details.
@@ -85,6 +88,11 @@ module Temporalio
     # @param default_workflow_query_reject_condition [WorkflowQueryRejectCondition, nil] Default rejection
     #   condition for workflow queries if not set during query. See {WorkflowHandle.query} for details on the
     #   rejection condition.
+    # @param payload_cache [Converters::PayloadCache, nil] Payload cache, or +nil+ (the default) for no cache. External
+    #   storage is currently its only user. The cache is fixed when the client is created. Calls made through this
+    #   client, including from activity code, record cache metrics tagged with the namespace. Workers made from this
+    #   client use it and record cache metrics tagged with the namespace and task queue. Lookups run one at a time.
+    #   WARNING: Payload caching is experimental.
     # @param rpc_metadata [Hash<String, String>] Headers to use for all calls to the server. Keys here can be overriden
     #   by per-call RPC metadata keys.
     # @param rpc_retry [Connection::RPCRetryOptions] Retry options for direct service calls (when opted in) or all
@@ -117,6 +125,7 @@ module Temporalio
       interceptors: [],
       logger: Logger.new($stdout, level: Logger::WARN),
       default_workflow_query_reject_condition: nil,
+      payload_cache: nil,
       rpc_metadata: {},
       rpc_retry: Connection::RPCRetryOptions.new,
       identity: "#{Process.pid}@#{Socket.gethostname}",
@@ -184,7 +193,8 @@ module Temporalio
         plugins:,
         interceptors:,
         logger:,
-        default_workflow_query_reject_condition:
+        default_workflow_query_reject_condition:,
+        payload_cache:
       )
     end
 
@@ -222,6 +232,11 @@ module Temporalio
     #   with warn level. Callers setting this logger are responsible for closing it.
     # @param default_workflow_query_reject_condition [WorkflowQueryRejectCondition, nil] Default rejection condition for
     #   workflow queries if not set during query. See {WorkflowHandle.query} for details on the rejection condition.
+    # @param payload_cache [Converters::PayloadCache, nil] Payload cache, or +nil+ (the default) for no cache. External
+    #   storage is currently its only user. The cache is fixed when the client is created. Calls made through this
+    #   client, including from activity code, record cache metrics tagged with the namespace. Workers made from this
+    #   client use it and record cache metrics tagged with the namespace and task queue. Lookups run one at a time.
+    #   WARNING: Payload caching is experimental.
     #
     # @see connect
     def initialize(
@@ -231,7 +246,8 @@ module Temporalio
       plugins: [],
       interceptors: [],
       logger: Logger.new($stdout, level: Logger::WARN),
-      default_workflow_query_reject_condition: nil
+      default_workflow_query_reject_condition: nil,
+      payload_cache: nil
     )
       @options = Options.new(
         connection:,
@@ -240,12 +256,31 @@ module Temporalio
         plugins:,
         interceptors:,
         logger:,
-        default_workflow_query_reject_condition:
+        default_workflow_query_reject_condition:,
+        payload_cache:
       ).freeze
 
       # Apply plugins
       Client._validate_plugins!(plugins)
       @options = plugins.reduce(@options) { |options, plugin| plugin.configure_client(options) }
+
+      payload_cache = @options.payload_cache
+      unless payload_cache.nil? || payload_cache.is_a?(Converters::PayloadCache)
+        raise ArgumentError, 'payload_cache must be a Converters::PayloadCache or nil'
+      end
+
+      if payload_cache
+        runtime = @options.connection.options.runtime
+        payload_cache = Internal::NamespacedPayloadCache.new(
+          cache: Internal::MetricsPayloadCache.new(
+            payload_cache,
+            metric_meter: runtime.metric_meter.with_additional_attributes({ namespace: @options.namespace }),
+            metric_prefix: runtime._metric_prefix
+          ),
+          namespace: @options.namespace
+        )
+      end
+      @options = @options.with(data_converter: @options.data_converter._with_payload_cache(payload_cache))
 
       # Initialize interceptors
       @impl = @options.interceptors.reverse_each.reduce(

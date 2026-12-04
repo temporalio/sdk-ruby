@@ -2,12 +2,14 @@
 
 require 'temporalio/api'
 require 'temporalio/cancellation'
+require 'temporalio/converters/payload_cache'
 require 'temporalio/converters/storage_driver_claim'
 require 'temporalio/converters/storage_driver_retrieve_context'
 require 'temporalio/converters/storage_driver_select_context'
 require 'temporalio/converters/storage_driver_store_context'
 require 'temporalio/error'
 require 'temporalio/internal/external_storage_references'
+require 'temporalio/internal/namespaced_payload_cache'
 require 'temporalio/internal/storage_operation_metrics'
 
 module Temporalio
@@ -21,6 +23,9 @@ module Temporalio
     # Each driver gets one batched request per call, and requests to different drivers run one after another.
     # Concurrency limits are not enforced. Drivers get the contexts' default limiter, which grants every permit.
     #
+    # With a payload cache, every stored and every downloaded payload is written to the cache, and retrieving only
+    # downloads payloads the cache misses. Cache lookups run one after another.
+    #
     # @!visibility private
     class ExternalStorageRunner
       MONOTONIC_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
@@ -30,10 +35,13 @@ module Temporalio
       #   retrieving raises if it finds a reference, so a reference is never mistaken for an ordinary payload.
       # @param namespace [String, nil] Namespace of the client or worker storing through this runner, or nil when it is
       #   not known.
+      # @param payload_cache [NamespacedPayloadCache, nil] Cache for stored payloads and the namespace its keys are
+      #   built for, or nil for no cache.
       # @param clock [Proc] Returns monotonic seconds, read around each driver call to time it.
-      def initialize(storage, namespace:, clock: MONOTONIC_CLOCK)
+      def initialize(storage, namespace:, payload_cache:, clock: MONOTONIC_CLOCK)
         @storage = storage
         @namespace = namespace
+        @payload_cache = payload_cache
         @clock = clock
       end
 
@@ -45,6 +53,8 @@ module Temporalio
       def store(payloads, target: nil, metrics: nil)
         storage = @storage
         return payloads unless storage
+
+        payload_cache = @payload_cache
 
         select_context = Converters::StorageDriverSelectContext.new(
           target:, cancellation: Cancellation.new, namespace: @namespace
@@ -96,6 +106,12 @@ module Temporalio
             result[index] = ExternalStorageReferences.create_reference_payload(
               driver_name: driver.name, claim_data: claim.claim_data, original_size_bytes: serialized.bytesize
             )
+            next unless payload_cache
+
+            cache_key = ExternalStorageReferences.cache_key(
+              namespace: payload_cache.namespace, driver_name: driver.name, claim_data: claim.claim_data
+            )
+            ignoring_cache_errors { payload_cache.cache.set(cache_key, Api::Common::V1::Payload.decode(serialized)) }
           end
         end
         result
@@ -108,8 +124,10 @@ module Temporalio
       # @raise [Error::ExternalStorageError] If a reference cannot be read or retrieved.
       def retrieve(payloads, metrics: nil)
         storage = @storage
-        # Driver => [[index, claim], ...] for each reference that driver stored. Every driver is looked up here, so an
-        # unregistered name fails before any request is made.
+        payload_cache = @payload_cache
+        result = payloads.dup
+        # Driver => [[index, claim, cache key], ...] for each reference that driver stored and the cache missed. Every
+        # driver is looked up here, so an unregistered name fails before any request is made.
         claims_by_driver = Hash.new { |hash, driver| hash[driver] = [] }
         payloads.each_with_index do |payload, index|
           reference = ExternalStorageReferences.parse_reference(payload)
@@ -123,18 +141,31 @@ module Temporalio
                   "No external storage driver registered with name '#{reference.driver_name}'"
           end
 
-          claims_by_driver[driver] << [index, Converters::StorageDriverClaim.new(claim_data: reference.claim_data.to_h)]
+          if payload_cache
+            cache_key = ExternalStorageReferences.cache_key(
+              namespace: payload_cache.namespace, driver_name: reference.driver_name,
+              claim_data: reference.claim_data.to_h
+            )
+            cached = ignoring_cache_errors { payload_cache.cache.get(cache_key) }
+          end
+          if cached
+            result[index] = cached
+          else
+            claim = Converters::StorageDriverClaim.new(claim_data: reference.claim_data.to_h)
+            claims_by_driver[driver] << [index, claim, cache_key]
+          end
         end
 
-        result = payloads.dup
-        claims_by_driver.each do |driver, indexes_and_claims|
+        claims_by_driver.each do |driver, indexes_claims_and_cache_keys|
           context = Converters::StorageDriverRetrieveContext.new(cancellation: Cancellation.new)
           start_time = @clock.call
           retrieved = raise_as_storage_error("External storage driver '#{driver.name}' failed to retrieve payloads") do
-            driver.retrieve(context, indexes_and_claims.map { |_index, claim| claim })
+            driver.retrieve(context, indexes_claims_and_cache_keys.map { |_index, claim, _cache_key| claim })
           end
           end_time = @clock.call
-          check_driver_result(driver, 'retrieve', indexes_and_claims.size, retrieved, Api::Common::V1::Payload)
+          check_driver_result(
+            driver, 'retrieve', indexes_claims_and_cache_keys.size, retrieved, Api::Common::V1::Payload
+          )
           metrics&.record(
             driver_name: driver.name,
             payload_count: retrieved.size,
@@ -143,7 +174,14 @@ module Temporalio
             end_time:
           )
 
-          indexes_and_claims.zip(retrieved) { |(index, _claim), payload| result[index] = payload }
+          indexes_claims_and_cache_keys.zip(retrieved) do |(index, _claim, cache_key), payload|
+            result[index] = payload
+            next unless payload_cache && cache_key
+
+            ignoring_cache_errors do
+              payload_cache.cache.set(cache_key, Api::Common::V1::Payload.decode(payload.to_proto))
+            end
+          end
         end
         result
       end
@@ -156,6 +194,15 @@ module Temporalio
         raise
       rescue StandardError => e
         raise Error::ExternalStorageError, "#{failure_message}: #{e.message}"
+      end
+
+      # Run a cache call, returning nil if it raises anything other than {Error::CanceledError}.
+      def ignoring_cache_errors
+        yield
+      rescue Error::CanceledError
+        raise
+      rescue StandardError
+        nil
       end
 
       def check_driver_result(driver, operation, requested, returned, expected_item_class)

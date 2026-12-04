@@ -3,11 +3,17 @@ module Temporalio
     class ExternalStorageRunner
       @storage: Converters::ExternalStorage?
       @namespace: String?
+      @payload_cache: NamespacedPayloadCache?
       @clock: ^() -> Float
 
       MONOTONIC_CLOCK: ^() -> Float
 
-      def initialize: (Converters::ExternalStorage? storage, namespace: String?, ?clock: ^() -> Float) -> void
+      def initialize: (
+        Converters::ExternalStorage? storage,
+        namespace: String?,
+        payload_cache: NamespacedPayloadCache?,
+        ?clock: ^() -> Float
+      ) -> void
 
       def store: (
         Array[Api::Common::V1::Payload] payloads,
@@ -20,6 +26,7 @@ module Temporalio
       ) -> Array[Api::Common::V1::Payload]
 
       private def raise_as_storage_error: [T] (String failure_message) { () -> T } -> T
+      private def ignoring_cache_errors: [T] () { () -> T } -> T?
       private def check_driver_result: (
         Converters::StorageDriver driver,
         String operation,

@@ -73,6 +73,7 @@ module Temporalio
           workflow_executor:,
           logger:,
           data_converter:,
+          payload_cache:,
           metric_meter:,
           workflow_interceptors:,
           disable_eager_activity_execution:,
@@ -99,7 +100,7 @@ module Temporalio
           # before it when decoding. These may block, so they run in the background.
           @payload_codec = payload_codec
           @external_storage = external_storage
-          @storage_runner = ExternalStorageRunner.new(external_storage, namespace:)
+          @storage_runner = ExternalStorageRunner.new(external_storage, namespace:, payload_cache:)
           @decode_in_background = !payload_codec.nil? || !external_storage.nil?
           # Download metrics by run ID, waiting for the completion of the activation that measured them. Core never has
           # two activations of one run outstanding, so the run ID identifies the activation.

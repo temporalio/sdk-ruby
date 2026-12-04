@@ -121,6 +121,33 @@ class WorkerExternalStorageTest < Test
     def change: (untyped input) -> untyped
   end
 
+  class ActivityEchoWorkflow < Temporalio::Workflow::Definition
+    def execute: (String input) -> untyped
+  end
+
+  class ActivityClientCacheActivity < Temporalio::Activity::Definition
+    def execute: (String input) -> untyped
+  end
+
+  class ActivityClientCacheWorkflow < Temporalio::Workflow::Definition
+    def execute: (String input) -> untyped
+  end
+
+  def storage_data_converter: (Temporalio::Converters::StorageDriver driver) -> Temporalio::Converters::DataConverter
+  def client_with_cache: (
+    Temporalio::Converters::StorageDriver driver,
+    Temporalio::Converters::PayloadCache payload_cache,
+    ?runtime: Temporalio::Runtime?
+  ) -> Temporalio::Client
+  def buffer_runtime: (Temporalio::Runtime::MetricBuffer buffer, ?metric_prefix: String?) -> Temporalio::Runtime
+  def assert_cache_metric: (
+    Array[Temporalio::Runtime::MetricBuffer::Update] updates,
+    String name,
+    client: Temporalio::Client,
+    task_queue: String?,
+    ?value: Integer?
+  ) -> Array[Temporalio::Runtime::MetricBuffer::Update]
+
   WorkflowTarget: singleton(Temporalio::Converters::StorageDriverWorkflowInfo)
   ActivityTarget: singleton(Temporalio::Converters::StorageDriverActivityInfo)
 

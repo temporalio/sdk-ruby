@@ -1,0 +1,4 @@
+class PayloadCacheTest < Test
+  def cache_key: (String driver_name, Hash[String, String] claim_data) -> String
+  def payload: (String value) -> Temporalio::Api::Common::V1::Payload
+end

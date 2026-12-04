@@ -261,6 +261,7 @@ module Temporalio
             workflow_executor: options.workflow_executor,
             logger: options.logger,
             data_converter: options.data_converter,
+            payload_cache: nil,
             metric_meter: options.runtime.metric_meter,
             workflow_interceptors: options.interceptors.grep(Interceptor::Workflow),
             disable_eager_activity_execution: false,

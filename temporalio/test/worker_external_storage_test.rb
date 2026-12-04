@@ -2,14 +2,17 @@
 
 require 'base64_codec'
 require 'in_memory_storage_driver'
+require 'recording_payload_cache'
 require 'securerandom'
 require 'temporalio/client'
 require 'temporalio/converters/external_storage'
+require 'temporalio/converters/in_memory_payload_cache'
 require 'temporalio/converters/storage_driver_activity_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
+require 'temporalio/testing'
 require 'temporalio/worker'
 require 'temporalio/workflow'
 require 'test'
@@ -803,6 +806,278 @@ class WorkerExternalStorageTest < Test
     end
   end
 
+  def test_client_and_its_options_share_the_data_converter_without_a_cache
+    data_converter = storage_data_converter(InMemoryStorageDriver.new)
+    client = Temporalio::Client.new(**env.client.options.with(data_converter:).to_h)
+
+    assert_nil client.options.payload_cache
+    assert_same data_converter, client.data_converter
+    assert_same client.options.data_converter, client.data_converter
+  end
+
+  def test_client_and_its_options_share_the_cache_bound_data_converter
+    cache = RecordingPayloadCache.new
+    client = client_with_cache(InMemoryStorageDriver.new, cache)
+
+    assert_same cache, client.options.payload_cache
+    assert_same client.options.data_converter, client.data_converter
+    client.data_converter.to_payload('value')
+    assert_equal 1, cache.stored_keys.size
+
+    copy = Temporalio::Client.new(**client.options.to_h)
+    assert_same cache, copy.options.payload_cache
+    assert_same copy.options.data_converter, copy.data_converter
+    copy.data_converter.to_payload('value')
+    assert_equal 2, cache.stored_keys.size
+  end
+
+  def test_client_rejects_a_payload_cache_that_is_not_a_cache_or_nil
+    block = proc do
+      [false, Object.new].each do |payload_cache|
+        err = assert_raises(ArgumentError) do
+          Temporalio::Client.new(**env.client.options.with(payload_cache:).to_h)
+        end
+        assert_includes err.message, 'payload_cache'
+      end
+    end
+    if defined?(SigApplicator)
+      SigApplicator.suppress_errors { block.call }
+    else
+      block.call
+    end
+  end
+
+  def test_testing_environment_honors_an_explicit_cache
+    cache = RecordingPayloadCache.new
+    test_env = Temporalio::Testing::WorkflowEnvironment.new(client_with_cache(InMemoryStorageDriver.new, cache))
+
+    test_env.client.data_converter.to_payload('value')
+
+    assert_equal 1, cache.stored_keys.size
+  end
+
+  def test_worker_records_cache_hits_for_workflow_tasks
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new, Temporalio::Converters::InMemoryPayloadCache.new, runtime: buffer_runtime(buffer)
+    )
+    task_queue = "tq-#{SecureRandom.uuid}"
+
+    assert_equal 'start-input done', execute_workflow(
+      EchoWorkflow, 'start-input',
+      client:, task_queue:, workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+
+    updates = buffer.retrieve_updates
+    assert_cache_metric(updates, 'temporal_payload_cache_lookup_hit', client:, task_queue:, value: 1)
+    hit_bytes = assert_cache_metric(updates, 'temporal_payload_cache_lookup_hit_bytes', client:, task_queue:)
+    assert_equal 'By', hit_bytes.first&.metric&.unit
+  end
+
+  class ActivityEchoWorkflow < Temporalio::Workflow::Definition
+    def execute(input)
+      Temporalio::Workflow.execute_activity(StorageActivity, input, start_to_close_timeout: 10)
+    end
+  end
+
+  def test_worker_records_cache_hits_for_activity_tasks
+    driver = InMemoryStorageDriver.new
+    cache = Temporalio::Converters::InMemoryPayloadCache.new
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    workflow_client = client_with_cache(driver, cache)
+    activity_client = client_with_cache(driver, cache, runtime: buffer_runtime(buffer))
+    task_queue = "tq-#{SecureRandom.uuid}"
+    workflow_worker = Temporalio::Worker.new(
+      client: workflow_client, task_queue:, workflows: [ActivityEchoWorkflow],
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+    activity_worker = Temporalio::Worker.new(client: activity_client, task_queue:, activities: [StorageActivity])
+
+    result = Temporalio::Worker.run_all(workflow_worker, activity_worker) do
+      workflow_client.execute_workflow(
+        ActivityEchoWorkflow, 'activity-input', id: "wf-#{SecureRandom.uuid}", task_queue:
+      )
+    end
+
+    assert_equal 'activity got activity-input', result
+    assert_cache_metric(
+      buffer.retrieve_updates, 'temporal_payload_cache_lookup_hit', client: activity_client, task_queue:, value: 1
+    )
+  end
+
+  def test_worker_cache_metrics_use_the_runtime_metric_prefix
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new, Temporalio::Converters::InMemoryPayloadCache.new,
+      runtime: buffer_runtime(buffer, metric_prefix: 'custom_')
+    )
+    task_queue = "tq-#{SecureRandom.uuid}"
+
+    execute_workflow(
+      EchoWorkflow, 'start-input',
+      client:, task_queue:, workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+
+    names = buffer.retrieve_updates.map { |update| update.metric.name }.select { |name| name.include?('payload_cache') }
+    assert_equal %w[custom_payload_cache_lookup_hit custom_payload_cache_lookup_hit_bytes], names.uniq.sort
+  end
+
+  def test_worker_records_declined_cache_writes
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new, Temporalio::Converters::InMemoryPayloadCache.new(max_entries: 0),
+      runtime: buffer_runtime(buffer)
+    )
+    task_queue = "tq-#{SecureRandom.uuid}"
+
+    assert_equal 'start-input done', execute_workflow(
+      EchoWorkflow, 'start-input',
+      client:, task_queue:, workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+
+    updates = assert_cache_metric(buffer.retrieve_updates, 'temporal_payload_cache_rejection', client:, task_queue:)
+    assert_equal(['declined'], updates.map { |update| update.attributes['reason'] }.uniq)
+  end
+
+  def test_failing_cache_records_errors_without_failing_the_workflow
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new,
+      RecordingPayloadCache.new(get_error: RuntimeError.new('get failed'), set_error: RuntimeError.new('set failed')),
+      runtime: buffer_runtime(buffer)
+    )
+    task_queue = "tq-#{SecureRandom.uuid}"
+
+    assert_equal 'start-input done', execute_workflow(
+      EchoWorkflow, 'start-input',
+      client:, task_queue:, workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+
+    updates = buffer.retrieve_updates
+    rejections = assert_cache_metric(updates, 'temporal_payload_cache_rejection', client:, task_queue:)
+    assert_equal(['error'], rejections.map { |update| update.attributes['reason'] }.uniq)
+    assert_empty(updates.select { |update| update.metric.name == 'temporal_payload_cache_lookup_hit' })
+  end
+
+  def test_client_calls_record_cache_hits_tagged_with_the_namespace
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new, Temporalio::Converters::InMemoryPayloadCache.new, runtime: buffer_runtime(buffer)
+    )
+
+    stored = client.data_converter.to_payloads(%w[a b])
+    assert_equal %w[a b], client.data_converter.from_payloads(stored)
+
+    updates = buffer.retrieve_updates
+    assert_cache_metric(updates, 'temporal_payload_cache_lookup_hit', client:, task_queue: nil, value: 2)
+    hit_bytes = assert_cache_metric(updates, 'temporal_payload_cache_lookup_hit_bytes', client:, task_queue: nil)
+    assert_equal 'By', hit_bytes.first&.metric&.unit
+  end
+
+  def test_client_calls_record_declined_cache_writes
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new, Temporalio::Converters::InMemoryPayloadCache.new(max_entries: 0),
+      runtime: buffer_runtime(buffer)
+    )
+
+    client.data_converter.to_payload('value')
+
+    updates = assert_cache_metric(
+      buffer.retrieve_updates, 'temporal_payload_cache_rejection', client:, task_queue: nil, value: 1
+    )
+    assert_equal(['declined'], updates.map { |update| update.attributes['reason'] })
+  end
+
+  def test_client_cache_metrics_use_the_runtime_metric_prefix
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new, Temporalio::Converters::InMemoryPayloadCache.new,
+      runtime: buffer_runtime(buffer, metric_prefix: 'custom_')
+    )
+
+    client.data_converter.from_payload(client.data_converter.to_payload('value'))
+
+    names = buffer.retrieve_updates.map { |update| update.metric.name }.select { |name| name.include?('payload_cache') }
+    assert_equal %w[custom_payload_cache_lookup_hit custom_payload_cache_lookup_hit_bytes], names.uniq.sort
+  end
+
+  def test_copied_client_counts_each_cache_hit_once
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    client = client_with_cache(
+      InMemoryStorageDriver.new, Temporalio::Converters::InMemoryPayloadCache.new, runtime: buffer_runtime(buffer)
+    )
+    copy = Temporalio::Client.new(**client.options.to_h)
+
+    copy.data_converter.from_payload(copy.data_converter.to_payload('value'))
+
+    assert_cache_metric(
+      buffer.retrieve_updates, 'temporal_payload_cache_lookup_hit', client: copy, task_queue: nil, value: 1
+    )
+  end
+
+  class ActivityClientCacheActivity < Temporalio::Activity::Definition
+    def execute(input)
+      data_converter = Temporalio::Activity::Context.current.client.data_converter
+      data_converter.from_payload(data_converter.to_payload("activity got #{input}"))
+    end
+  end
+
+  class ActivityClientCacheWorkflow < Temporalio::Workflow::Definition
+    def execute(input)
+      Temporalio::Workflow.execute_activity(ActivityClientCacheActivity, input, start_to_close_timeout: 10)
+    end
+  end
+
+  def test_activity_client_calls_record_cache_hits_tagged_with_the_namespace
+    driver = InMemoryStorageDriver.new
+    cache = Temporalio::Converters::InMemoryPayloadCache.new
+    buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
+    starter_client = client_with_cache(driver, cache)
+    worker_client = client_with_cache(driver, cache, runtime: buffer_runtime(buffer))
+    task_queue = "tq-#{SecureRandom.uuid}"
+    worker = Temporalio::Worker.new(
+      client: worker_client, task_queue:,
+      workflows: [ActivityClientCacheWorkflow], activities: [ActivityClientCacheActivity],
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+
+    result = worker.run do
+      starter_client.execute_workflow(
+        ActivityClientCacheWorkflow, 'activity-input', id: "wf-#{SecureRandom.uuid}", task_queue:
+      )
+    end
+
+    assert_equal 'activity got activity-input', result
+    updates = buffer.retrieve_updates
+    assert_cache_metric(updates, 'temporal_payload_cache_lookup_hit', client: worker_client, task_queue: nil, value: 1)
+    assert_cache_metric(updates, 'temporal_payload_cache_lookup_hit', client: worker_client, task_queue:)
+  end
+
+  def test_replayer_does_not_use_the_cache
+    driver = InMemoryStorageDriver.new
+    cache = RecordingPayloadCache.new
+    client = client_with_cache(driver, cache)
+    history = execute_workflow(
+      EchoWorkflow, 'start-input',
+      client:, workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      handle.result
+      handle.fetch_history
+    end
+    lookups_before = cache.looked_up_keys.size
+    retrieves_before = driver.retrieve_calls.size
+
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [EchoWorkflow],
+      data_converter: client.data_converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ).replay_workflow(history)
+
+    assert_equal lookups_before, cache.looked_up_keys.size
+    assert_operator driver.retrieve_calls.size, :>, retrieves_before
+  end
+
   def test_workflow_task_completions_report_storage_metrics
     driver = InMemoryStorageDriver.new
     completions = run_echo_workflow_capturing_completions(driver)
@@ -1229,6 +1504,39 @@ class WorkerExternalStorageTest < Test
 
   private
 
+  def storage_data_converter(driver)
+    Temporalio::Converters::DataConverter.new(
+      external_storage: Temporalio::Converters::ExternalStorage.new(drivers: [driver], payload_size_threshold: 0)
+    )
+  end
+
+  def client_with_cache(driver, payload_cache, runtime: nil)
+    options = env.client.options.with(data_converter: storage_data_converter(driver), payload_cache:)
+    if runtime
+      connection_options = env.client.connection.options.with(runtime:)
+      options = options.with(connection: Temporalio::Client::Connection.new(**connection_options.to_h))
+    end
+    Temporalio::Client.new(**options.to_h)
+  end
+
+  def buffer_runtime(buffer, metric_prefix: nil)
+    Temporalio::Runtime.new(
+      telemetry: Temporalio::Runtime::TelemetryOptions.new(
+        metrics: Temporalio::Runtime::MetricsOptions.new(buffer:, metric_prefix:)
+      )
+    )
+  end
+
+  def assert_cache_metric(updates, name, client:, task_queue:, value: nil)
+    matching = updates.select do |update|
+      update.metric.name == name && update.attributes['task_queue'] == task_queue
+    end
+    refute_empty matching, "No #{name} metric recorded"
+    matching.each { |update| assert_equal client.namespace, update.attributes['namespace'] }
+    assert_equal value, matching.sum(&:value) if value
+    matching
+  end
+
   def run_echo_workflow_capturing_completions(driver)
     client = client_with_storage(driver)
     worker = Temporalio::Worker.new(
@@ -1305,7 +1613,8 @@ class WorkerExternalStorageTest < Test
     codec = Base64Codec.new
     storage = Temporalio::Converters::ExternalStorage.new(drivers: [driver], payload_size_threshold: 0)
     stored = Temporalio::Converters::DataConverter.new(payload_codec: codec).to_payload(value)
-    reference = Temporalio::Internal::ExternalStorageRunner.new(storage, namespace: nil).store([stored]).first
+    reference = Temporalio::Internal::ExternalStorageRunner.new(storage, namespace: nil, payload_cache: nil)
+                                                           .store([stored]).first
     encoded = codec.encode([reference]).first
     encoded.metadata[References::MARKER_KEY] = 'true'
     encoded.external_payloads.push(*reference.external_payloads.map(&:dup))

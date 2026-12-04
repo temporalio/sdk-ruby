@@ -4,6 +4,7 @@ module Temporalio
       ENCODING: String
       MESSAGE_TYPE: String
       MARKER_KEY: String
+      CACHE_KEY_PREFIX: String
 
       def self.reference?: (Api::Common::V1::Payload payload) -> bool
       def self.marked_reference?: (Api::Common::V1::Payload payload) -> bool
@@ -19,6 +20,9 @@ module Temporalio
         claim_data: Hash[String, String],
         original_size_bytes: Integer
       ) -> Api::Common::V1::Payload
+      def self.cache_key: (namespace: String, driver_name: String, claim_data: Hash[String, String]) -> String
+      def self.utf8: (String value) -> String
+      def self.length_prefixed: (String value) -> String
     end
   end
 end
