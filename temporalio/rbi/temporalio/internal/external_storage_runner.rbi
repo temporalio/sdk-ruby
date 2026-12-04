@@ -7,7 +7,7 @@ class Temporalio::Internal::ExternalStorageRunner
     params(
       storage: T.nilable(Temporalio::Converters::ExternalStorage),
       namespace: T.nilable(String),
-      payload_cache: T.nilable(Temporalio::Converters::PayloadCache),
+      payload_cache: T.nilable(Temporalio::Internal::NamespacedPayloadCache),
       clock: T.proc.returns(Float)
     ).void
   end

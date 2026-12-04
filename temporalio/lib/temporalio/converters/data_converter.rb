@@ -160,7 +160,8 @@ module Temporalio
 
       # Get a copy of this converter whose external storage uses the given payload cache.
       #
-      # @param payload_cache [PayloadCache, nil] Cache to use, or nil for no cache.
+      # @param payload_cache [Internal::NamespacedPayloadCache, nil] Cache to use and the namespace its keys are built
+      #   for, or nil for no cache.
       # @return [DataConverter] This converter if it already uses the given cache, otherwise a copy that does.
       #
       # @!visibility private

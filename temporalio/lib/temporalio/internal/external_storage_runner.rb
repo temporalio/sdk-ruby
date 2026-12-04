@@ -9,6 +9,7 @@ require 'temporalio/converters/storage_driver_select_context'
 require 'temporalio/converters/storage_driver_store_context'
 require 'temporalio/error'
 require 'temporalio/internal/external_storage_references'
+require 'temporalio/internal/namespaced_payload_cache'
 require 'temporalio/internal/storage_operation_metrics'
 
 module Temporalio
@@ -34,7 +35,8 @@ module Temporalio
       #   retrieving raises if it finds a reference, so a reference is never mistaken for an ordinary payload.
       # @param namespace [String, nil] Namespace of the client or worker storing through this runner, or nil when it is
       #   not known.
-      # @param payload_cache [Converters::PayloadCache, nil] Cache for stored payloads, or nil for no cache.
+      # @param payload_cache [NamespacedPayloadCache, nil] Cache for stored payloads and the namespace its keys are
+      #   built for, or nil for no cache.
       # @param clock [Proc] Returns monotonic seconds, read around each driver call to time it.
       def initialize(storage, namespace:, payload_cache:, clock: MONOTONIC_CLOCK)
         @storage = storage
@@ -106,8 +108,10 @@ module Temporalio
             )
             next unless payload_cache
 
-            cache_key = ExternalStorageReferences.cache_key(driver_name: driver.name, claim_data: claim.claim_data)
-            ignoring_cache_errors { payload_cache.set(cache_key, Api::Common::V1::Payload.decode(serialized)) }
+            cache_key = ExternalStorageReferences.cache_key(
+              namespace: payload_cache.namespace, driver_name: driver.name, claim_data: claim.claim_data
+            )
+            ignoring_cache_errors { payload_cache.cache.set(cache_key, Api::Common::V1::Payload.decode(serialized)) }
           end
         end
         result
@@ -139,9 +143,10 @@ module Temporalio
 
           if payload_cache
             cache_key = ExternalStorageReferences.cache_key(
-              driver_name: reference.driver_name, claim_data: reference.claim_data.to_h
+              namespace: payload_cache.namespace, driver_name: reference.driver_name,
+              claim_data: reference.claim_data.to_h
             )
-            cached = ignoring_cache_errors { payload_cache.get(cache_key) }
+            cached = ignoring_cache_errors { payload_cache.cache.get(cache_key) }
           end
           if cached
             result[index] = cached
@@ -173,7 +178,9 @@ module Temporalio
             result[index] = payload
             next unless payload_cache && cache_key
 
-            ignoring_cache_errors { payload_cache.set(cache_key, Api::Common::V1::Payload.decode(payload.to_proto)) }
+            ignoring_cache_errors do
+              payload_cache.cache.set(cache_key, Api::Common::V1::Payload.decode(payload.to_proto))
+            end
           end
         end
         result

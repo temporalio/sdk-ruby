@@ -16,7 +16,7 @@ module Temporalio
       ENCODING = 'json/protobuf'
       MESSAGE_TYPE = 'temporal.api.sdk.v1.ExternalStorageReference'
       MARKER_KEY = '__temporal_external_storage_reference'
-      # Prefix of every payload cache key. Identical in every SDK.
+      # Prefix of every payload cache key.
       CACHE_KEY_PREFIX = 'v0/temporal/extstore/'
 
       class << self
@@ -95,12 +95,13 @@ module Temporalio
         # Build the payload cache key for a stored payload. Keys and values are converted to UTF-8 Strings, as they are
         # when written into a reference.
         #
+        # @param namespace [String] Namespace of the client or worker that attached the cache.
         # @param driver_name [String] Name of the driver that stored the payload.
         # @param claim_data [Hash<String, String>] Driver data identifying the stored payload.
         # @return [String] Payload cache key.
-        def cache_key(driver_name:, claim_data:)
+        def cache_key(namespace:, driver_name:, claim_data:)
           utf8_claim_data = claim_data.to_h { |claim_key, value| [utf8(claim_key), utf8(value)] }
-          key = "#{CACHE_KEY_PREFIX}#{length_prefixed(utf8(driver_name))}"
+          key = "#{CACHE_KEY_PREFIX}#{length_prefixed(utf8(namespace))}#{length_prefixed(utf8(driver_name))}"
           utf8_claim_data.keys.sort.each do |claim_key|
             key << length_prefixed(claim_key) << length_prefixed(utf8_claim_data.fetch(claim_key))
           end

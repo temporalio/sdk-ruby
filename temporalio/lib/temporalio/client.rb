@@ -22,6 +22,7 @@ require 'temporalio/converters'
 require 'temporalio/error'
 require 'temporalio/internal/client/implementation'
 require 'temporalio/internal/metrics_payload_cache'
+require 'temporalio/internal/namespaced_payload_cache'
 require 'temporalio/priority'
 require 'temporalio/retry_policy'
 require 'temporalio/runtime'
@@ -270,10 +271,13 @@ module Temporalio
 
       if payload_cache
         runtime = @options.connection.options.runtime
-        payload_cache = Internal::MetricsPayloadCache.new(
-          payload_cache,
-          metric_meter: runtime.metric_meter.with_additional_attributes({ namespace: @options.namespace }),
-          metric_prefix: runtime._metric_prefix
+        payload_cache = Internal::NamespacedPayloadCache.new(
+          cache: Internal::MetricsPayloadCache.new(
+            payload_cache,
+            metric_meter: runtime.metric_meter.with_additional_attributes({ namespace: @options.namespace }),
+            metric_prefix: runtime._metric_prefix
+          ),
+          namespace: @options.namespace
         )
       end
       @options = @options.with(data_converter: @options.data_converter._with_payload_cache(payload_cache))

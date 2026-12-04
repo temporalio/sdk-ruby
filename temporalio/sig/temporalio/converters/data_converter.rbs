@@ -7,7 +7,7 @@ module Temporalio
       attr_reader external_storage: ExternalStorage?
 
       @external_storage_runner: Internal::ExternalStorageRunner
-      @payload_cache: PayloadCache?
+      @payload_cache: Internal::NamespacedPayloadCache?
       @storage_target: storageDriverTargetInfo?
 
       def self.default: -> DataConverter
@@ -26,7 +26,7 @@ module Temporalio
 
       def _without_storage: -> DataConverter
 
-      def _with_payload_cache: (PayloadCache? payload_cache) -> DataConverter
+      def _with_payload_cache: (Internal::NamespacedPayloadCache? payload_cache) -> DataConverter
 
       def to_payload: (Object? value, ?hint: Object?) -> Temporalio::Api::Common::V1::Payload
       def to_payloads: (

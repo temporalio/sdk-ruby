@@ -37,6 +37,6 @@ module Temporalio::Internal::ExternalStorageReferences
   end
   def self.create_reference_payload(driver_name:, claim_data:, original_size_bytes:); end
 
-  sig { params(driver_name: String, claim_data: T::Hash[String, String]).returns(String) }
-  def self.cache_key(driver_name:, claim_data:); end
+  sig { params(namespace: String, driver_name: String, claim_data: T::Hash[String, String]).returns(String) }
+  def self.cache_key(namespace:, driver_name:, claim_data:); end
 end

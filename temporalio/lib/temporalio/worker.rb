@@ -7,6 +7,7 @@ require 'temporalio/error'
 require 'temporalio/internal/bridge'
 require 'temporalio/internal/bridge/worker'
 require 'temporalio/internal/metrics_payload_cache'
+require 'temporalio/internal/namespaced_payload_cache'
 require 'temporalio/internal/proto_utils'
 require 'temporalio/internal/worker/activity_worker'
 require 'temporalio/internal/worker/multi_runner'
@@ -761,8 +762,13 @@ module Temporalio
     def _apply_client_payload_cache(client)
       cache = client.options.payload_cache
       @payload_cache = if cache
-                         Internal::MetricsPayloadCache.new(
-                           cache, metric_meter: @payload_cache_metric_meter, metric_prefix: @payload_cache_metric_prefix
+                         Internal::NamespacedPayloadCache.new(
+                           cache: Internal::MetricsPayloadCache.new(
+                             cache,
+                             metric_meter: @payload_cache_metric_meter,
+                             metric_prefix: @payload_cache_metric_prefix
+                           ),
+                           namespace: client.namespace
                          )
                        end
       @activity_data_converter = client.data_converter._with_payload_cache(@payload_cache)

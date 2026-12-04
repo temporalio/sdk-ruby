@@ -20,7 +20,7 @@ module Temporalio
           workflow_executor: Temporalio::Worker::WorkflowExecutor,
           logger: Logger,
           data_converter: Converters::DataConverter,
-          payload_cache: Converters::PayloadCache?,
+          payload_cache: Internal::NamespacedPayloadCache?,
           metric_meter: Temporalio::Metric::Meter,
           workflow_interceptors: Array[Temporalio::Worker::Interceptor::Workflow],
           disable_eager_activity_execution: bool,
