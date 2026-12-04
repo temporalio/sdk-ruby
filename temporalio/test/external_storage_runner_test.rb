@@ -9,12 +9,14 @@ require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
+require 'temporalio/internal/namespaced_payload_cache'
 require 'temporalio/internal/storage_operation_metrics'
 require 'test'
 
 class ExternalStorageRunnerTest < Test
   Runner = Temporalio::Internal::ExternalStorageRunner
   References = Temporalio::Internal::ExternalStorageReferences
+  NAMESPACE = 'my-namespace'
 
   class FakeClock
     attr_reader :now
@@ -292,7 +294,8 @@ class ExternalStorageRunnerTest < Test
     cache = RecordingPayloadCache.new
     original = payload('a')
 
-    stored = Runner.new(storage(InMemoryStorageDriver.new), namespace: nil, payload_cache: cache).store([original])
+    stored = Runner.new(storage(InMemoryStorageDriver.new), namespace: nil, payload_cache: namespaced(cache))
+                   .store([original])
 
     key = cache_key(stored.first)
     assert_equal [key], cache.stored_keys
@@ -305,7 +308,7 @@ class ExternalStorageRunnerTest < Test
 
   def test_retrieve_hit_skips_the_driver
     driver = InMemoryStorageDriver.new
-    runner = Runner.new(storage(driver), namespace: nil, payload_cache: Temporalio::Converters::InMemoryPayloadCache.new)
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: namespaced(Temporalio::Converters::InMemoryPayloadCache.new))
     stored = runner.store([payload('a')])
 
     assert_equal [payload('a')], runner.retrieve(stored)
@@ -317,7 +320,7 @@ class ExternalStorageRunnerTest < Test
     stored = Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
     cache = RecordingPayloadCache.new
 
-    retrieved = Runner.new(storage(driver), namespace: nil, payload_cache: cache).retrieve(stored)
+    retrieved = Runner.new(storage(driver), namespace: nil, payload_cache: namespaced(cache)).retrieve(stored)
 
     assert_equal [payload('a')], retrieved
     assert_equal [1], driver.retrieve_calls
@@ -334,9 +337,22 @@ class ExternalStorageRunnerTest < Test
     cache = Temporalio::Converters::InMemoryPayloadCache.new
     cache.set(cache_key(stored[0]), payload('a'))
 
-    retrieved = Runner.new(storage(driver), namespace: nil, payload_cache: cache).retrieve(stored)
+    retrieved = Runner.new(storage(driver), namespace: nil, payload_cache: namespaced(cache)).retrieve(stored)
 
     assert_equal [payload('a'), payload('b')], retrieved
+    assert_equal [1], driver.retrieve_calls
+  end
+
+  def test_cache_entry_from_one_namespace_is_not_found_from_another
+    driver = InMemoryStorageDriver.new
+    cache = Temporalio::Converters::InMemoryPayloadCache.new
+    stored = Runner.new(storage(driver), namespace: nil, payload_cache: namespaced(cache, namespace: 'ns-a'))
+                   .store([payload('a')])
+
+    retrieved = Runner.new(storage(driver), namespace: nil, payload_cache: namespaced(cache, namespace: 'ns-b'))
+                      .retrieve(stored)
+
+    assert_equal [payload('a')], retrieved
     assert_equal [1], driver.retrieve_calls
   end
 
@@ -352,7 +368,7 @@ class ExternalStorageRunnerTest < Test
 
   def test_store_and_retrieve_use_the_same_key_for_loosely_typed_claims
     driver = LooseClaimStorageDriver.new
-    runner = Runner.new(storage(driver), namespace: nil, payload_cache: Temporalio::Converters::InMemoryPayloadCache.new)
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: namespaced(Temporalio::Converters::InMemoryPayloadCache.new))
     block = proc do
       stored = runner.store([payload('a')])
 
@@ -371,7 +387,7 @@ class ExternalStorageRunnerTest < Test
     cache = RecordingPayloadCache.new(
       get_error: RuntimeError.new('get failed'), set_error: RuntimeError.new('set failed')
     )
-    runner = Runner.new(storage(driver), namespace: nil, payload_cache: cache)
+    runner = Runner.new(storage(driver), namespace: nil, payload_cache: namespaced(cache))
 
     stored = runner.store([payload('a')])
 
@@ -386,12 +402,12 @@ class ExternalStorageRunnerTest < Test
     stored = Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])
     [Temporalio::Error::CanceledError.new('canceled'), Interrupt.new].each do |error|
       assert_raises(error.class) do
-        Runner.new(storage(driver), namespace: nil, payload_cache: RecordingPayloadCache.new(get_error: error))
-              .retrieve(stored)
+        cache = namespaced(RecordingPayloadCache.new(get_error: error))
+        Runner.new(storage(driver), namespace: nil, payload_cache: cache).retrieve(stored)
       end
       assert_raises(error.class) do
-        Runner.new(storage(driver), namespace: nil, payload_cache: RecordingPayloadCache.new(set_error: error))
-              .store([payload('a')])
+        cache = namespaced(RecordingPayloadCache.new(set_error: error))
+        Runner.new(storage(driver), namespace: nil, payload_cache: cache).store([payload('a')])
       end
     end
     assert_empty driver.retrieve_calls
@@ -469,7 +485,13 @@ class ExternalStorageRunnerTest < Test
 
   def cache_key(reference_payload)
     reference = References.parse_reference(reference_payload) || raise('Not a reference')
-    References.cache_key(driver_name: reference.driver_name, claim_data: reference.claim_data.to_h)
+    References.cache_key(
+      namespace: NAMESPACE, driver_name: reference.driver_name, claim_data: reference.claim_data.to_h
+    )
+  end
+
+  def namespaced(cache, namespace: NAMESPACE)
+    Temporalio::Internal::NamespacedPayloadCache.new(cache:, namespace:)
   end
 
   def storage(driver, payload_size_threshold: 0)

@@ -3,7 +3,7 @@ module Temporalio
     class ExternalStorageRunner
       @storage: Converters::ExternalStorage?
       @namespace: String?
-      @payload_cache: Converters::PayloadCache?
+      @payload_cache: NamespacedPayloadCache?
       @clock: ^() -> Float
 
       MONOTONIC_CLOCK: ^() -> Float
@@ -11,7 +11,7 @@ module Temporalio
       def initialize: (
         Converters::ExternalStorage? storage,
         namespace: String?,
-        payload_cache: Converters::PayloadCache?,
+        payload_cache: NamespacedPayloadCache?,
         ?clock: ^() -> Float
       ) -> void
 

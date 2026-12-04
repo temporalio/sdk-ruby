@@ -121,11 +121,11 @@ class PayloadCacheTest < Test
     assert_equal payload('a'), cache.get('last')
   end
 
-  def test_cache_key_matches_other_sdks
-    assert_equal 'v0/temporal/extstore/6:aws-s36:bucket3:abc3:key1:1',
+  def test_cache_key_format
+    assert_equal 'v0/temporal/extstore/5:my-ns6:aws-s36:bucket3:abc3:key1:1',
                  cache_key('aws-s3', { 'bucket' => 'abc', 'key' => '1' })
-    assert_equal 'v0/temporal/extstore/1:d1:k2:é', cache_key('d', { 'k' => 'é' })
-    assert_equal "v0/temporal/extstore/1:d3:！1:a4:\u{1D11E}1:b",
+    assert_equal 'v0/temporal/extstore/5:my-ns1:d1:k2:é', cache_key('d', { 'k' => 'é' })
+    assert_equal "v0/temporal/extstore/5:my-ns1:d3:！1:a4:\u{1D11E}1:b",
                  cache_key('d', { "\u{1D11E}" => 'b', '！' => 'a' })
   end
 
@@ -138,10 +138,15 @@ class PayloadCacheTest < Test
     refute_equal cache_key('s3', { 'a' => '1:b1:2' }), cache_key('s3', { 'a' => '1', 'b' => '2' })
   end
 
+  def test_cache_key_depends_on_namespace
+    refute_equal References.cache_key(namespace: 'ns-a', driver_name: 's3', claim_data: { 'key' => '1' }),
+                 References.cache_key(namespace: 'ns-b', driver_name: 's3', claim_data: { 'key' => '1' })
+  end
+
   private
 
   def cache_key(driver_name, claim_data)
-    References.cache_key(driver_name:, claim_data:)
+    References.cache_key(namespace: 'my-ns', driver_name:, claim_data:)
   end
 
   def payload(value)

@@ -28,7 +28,7 @@ class Temporalio::Internal::Worker::WorkflowWorker
       workflow_executor: Temporalio::Worker::WorkflowExecutor,
       logger: Logger,
       data_converter: Temporalio::Converters::DataConverter,
-      payload_cache: T.nilable(Temporalio::Converters::PayloadCache),
+      payload_cache: T.nilable(Temporalio::Internal::NamespacedPayloadCache),
       metric_meter: Temporalio::Metric::Meter,
       workflow_interceptors: T::Array[Temporalio::Worker::Interceptor::Workflow],
       disable_eager_activity_execution: T::Boolean,
