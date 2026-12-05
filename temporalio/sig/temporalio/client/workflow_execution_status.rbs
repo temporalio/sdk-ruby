@@ -11,6 +11,7 @@ module Temporalio
       TERMINATED: enum
       CONTINUED_AS_NEW: enum
       TIMED_OUT: enum
+      PAUSED: enum
     end
   end
 end
