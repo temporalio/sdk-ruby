@@ -344,7 +344,9 @@ module Temporalio
                           Internal::ProtoUtils.headers_to_proto(headers, workflow_data_converter)
                         end,
                 priority: priority._to_proto,
-                user_metadata: _user_metadata_to_proto(workflow_data_converter, described)
+                user_metadata: _user_metadata_to_proto(workflow_data_converter, described),
+                # There is no member for this, so keep what an update started from
+                versioning_override: raw_info&.versioning_override
               )
             )
           end
