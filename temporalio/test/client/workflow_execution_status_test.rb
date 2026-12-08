@@ -6,7 +6,8 @@ require 'test'
 class WorkflowExecutionStatusTest < Test
   # Describe/list return the raw proto value, so a status without a constant here cannot be compared against.
   def test_every_proto_status_has_constant
-    Temporalio::Api::Enums::V1::WorkflowExecutionStatus.descriptor.each do |name, value|
+    Temporalio::Api::Enums::V1::WorkflowExecutionStatus.constants(false).each do |name|
+      value = Temporalio::Api::Enums::V1::WorkflowExecutionStatus.resolve(name)
       next if value.zero?
 
       const = name.to_s.delete_prefix('WORKFLOW_EXECUTION_STATUS_')
