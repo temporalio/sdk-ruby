@@ -772,8 +772,7 @@ module Temporalio
       Policy = Data.define(
         :overlap,
         :catchup_window,
-        :pause_on_failure,
-        :keep_original_workflow_id
+        :pause_on_failure
       )
 
       # Policies of a schedule.
@@ -786,8 +785,6 @@ module Temporalio
       # @!attribute pause_on_failure
       #   @return [Boolean] Whether to pause the schedule if an action fails or times out. Note: For workflows, this
       #     only applies after all retries have been exhausted.
-      # @!attribute keep_original_workflow_id
-      #   @return [Boolean] Whether to use the action's workflow ID as-is instead of appending a timestamp to it.
       class Policy
         # @!visibility private
         def self._from_proto(raw_policies)
@@ -796,8 +793,7 @@ module Temporalio
                                                       raw_policies.overlap_policy,
                                                       zero_means_nil: true),
             catchup_window: Internal::ProtoUtils.duration_to_seconds(raw_policies.catchup_window),
-            pause_on_failure: raw_policies.pause_on_failure,
-            keep_original_workflow_id: raw_policies.keep_original_workflow_id
+            pause_on_failure: raw_policies.pause_on_failure
           )
         end
 
@@ -808,13 +804,10 @@ module Temporalio
         #   execute missed actions. If nil, the server-configured default applies. An explicit zero is sent.
         # @param pause_on_failure [Boolean] Whether to pause the schedule if an action fails or times out. Note: For
         #   workflows, this only applies after all retries have been exhausted.
-        # @param keep_original_workflow_id [Boolean] Whether to use the action's workflow ID as-is instead of appending
-        #   a timestamp to it.
         def initialize(
           overlap: OverlapPolicy::SKIP,
           catchup_window: nil,
-          pause_on_failure: false,
-          keep_original_workflow_id: false
+          pause_on_failure: false
         )
           super
         end
@@ -824,8 +817,7 @@ module Temporalio
           Api::Schedule::V1::SchedulePolicies.new(
             overlap_policy: overlap,
             catchup_window: Internal::ProtoUtils.seconds_to_duration(catchup_window),
-            pause_on_failure:,
-            keep_original_workflow_id:
+            pause_on_failure:
           )
         end
       end
