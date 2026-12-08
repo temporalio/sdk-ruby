@@ -14,8 +14,4 @@ class WorkflowExecutionStatusTest < Test
       assert_equal value, Temporalio::Client::WorkflowExecutionStatus.const_get(const)
     end
   end
-
-  def test_paused
-    assert_equal 8, Temporalio::Client::WorkflowExecutionStatus::PAUSED
-  end
 end
