@@ -353,6 +353,45 @@ class ClientScheduleTest < Test
     delete_schedules(handle.id) if handle
   end
 
+  def test_update_keeps_original_workflow_id_policy
+    handle = env.client.create_schedule(
+      "sched-#{SecureRandom.uuid}",
+      Temporalio::Client::Schedule.new(
+        action: Temporalio::Client::Schedule::Action::StartWorkflow.new(
+          'kitchen_sink', id: "wf-#{SecureRandom.uuid}", task_queue: "tq-#{SecureRandom.uuid}"
+        ),
+        spec: Temporalio::Client::Schedule::Spec.new,
+        state: Temporalio::Client::Schedule::State.new(paused: true)
+      )
+    )
+
+    # Set the policy on the raw proto, the way another client would
+    raw_schedule = handle.describe.raw_description.schedule
+    raw_schedule.policies.keep_original_workflow_id = true
+    env.client.workflow_service.update_schedule(
+      Temporalio::Api::WorkflowService::V1::UpdateScheduleRequest.new(
+        namespace: env.client.namespace,
+        schedule_id: handle.id,
+        schedule: raw_schedule,
+        request_id: SecureRandom.uuid
+      )
+    )
+    assert handle.describe.raw_description.schedule.policies.keep_original_workflow_id
+
+    handle.update do |input|
+      schedule = input.description.schedule
+      Temporalio::Client::Schedule::Update.new(
+        schedule: schedule.with(policy: schedule.policy.with(pause_on_failure: true))
+      )
+    end
+
+    desc = handle.describe
+    assert desc.raw_description.schedule.policies.pause_on_failure
+    assert desc.raw_description.schedule.policies.keep_original_workflow_id
+  ensure
+    delete_schedules(handle.id) if handle
+  end
+
   def test_policy_catchup_window_proto
     default_policy = Temporalio::Client::Schedule::Policy.new
     assert_nil default_policy.catchup_window
