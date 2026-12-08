@@ -26,7 +26,7 @@ module Temporalio
           def clear_is_autoscaling: () -> void
 
           # Number of pollers this poller pool is currently targeting, which may differ from current_pollers.
-          # 0 if unknown, such as a poller pool of fixed size.
+          # 0 if the SDK does not report a target. See is_autoscaling for whether the target can change.
           attr_reader target_pollers(): ::Integer
           attr_writer target_pollers(): ::Integer | ::Float
           def clear_target_pollers: () -> void
@@ -326,6 +326,13 @@ module Temporalio
           def has_environment?: () -> bool
           def clear_environment: () -> void
 
+          # The worker's session options, as sent on its polls. Lets the server recognize a multi-session worker that has
+          # stopped, so it can move the workflows bound to it to other workers. Unset for a worker without sessions.
+          # Not used in the case of single-session workers.
+          attr_accessor session_options(): ::Temporalio::Api::Session::V1::WorkerSessionOptions?
+          def has_session_options?: () -> bool
+          def clear_session_options: () -> void
+
           type init_map = {
             worker_instance_key: (::String | ::Symbol)?,
             "worker_instance_key" => (::String | ::Symbol)?,
@@ -377,6 +384,8 @@ module Temporalio
             "drivers" => ::Array[::Temporalio::Api::Worker::V1::StorageDriverInfo]?,
             environment: (::Temporalio::Api::Worker::V1::EnvironmentInfo | ::Temporalio::Api::Worker::V1::EnvironmentInfo::init_map)?,
             "environment" => (::Temporalio::Api::Worker::V1::EnvironmentInfo | ::Temporalio::Api::Worker::V1::EnvironmentInfo::init_map)?,
+            session_options: (::Temporalio::Api::Session::V1::WorkerSessionOptions | ::Temporalio::Api::Session::V1::WorkerSessionOptions::init_map)?,
+            "session_options" => (::Temporalio::Api::Session::V1::WorkerSessionOptions | ::Temporalio::Api::Session::V1::WorkerSessionOptions::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -407,6 +416,7 @@ module Temporalio
             | ("plugins" name) -> ::Google::Protobuf::RepeatedField
             | ("drivers" name) -> ::Google::Protobuf::RepeatedField
             | ("environment" name) -> ::Temporalio::Api::Worker::V1::EnvironmentInfo?
+            | ("session_options" name) -> ::Temporalio::Api::Session::V1::WorkerSessionOptions?
 
           def []=:
               ("worker_instance_key" name, (::String | ::Symbol) value) -> void
@@ -434,6 +444,7 @@ module Temporalio
             | ("plugins" name, ::Google::Protobuf::RepeatedField value) -> void
             | ("drivers" name, ::Google::Protobuf::RepeatedField value) -> void
             | ("environment" name, ::Temporalio::Api::Worker::V1::EnvironmentInfo? value) -> void
+            | ("session_options" name, ::Temporalio::Api::Session::V1::WorkerSessionOptions? value) -> void
         end
 
         # Detailed worker information.
@@ -1056,22 +1067,60 @@ module Temporalio
           def has_cancel_activity?: () -> bool
           def clear_cancel_activity: () -> void
 
-          attr_reader type(): ::Temporalio::Api::Worker::V1::CancelActivityCommand?
+          # Experimental. Request an early heartbeat of a running Workflow Task.
+          attr_accessor workflow_heartbeat_notification(): ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand?
+          def has_workflow_heartbeat_notification?: () -> bool
+          def clear_workflow_heartbeat_notification: () -> void
+
+          attr_reader type(): (::Temporalio::Api::Worker::V1::CancelActivityCommand | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand)?
           def has_type?: () -> bool
           def clear_type: () -> void
 
           type init_map = {
             cancel_activity: (::Temporalio::Api::Worker::V1::CancelActivityCommand | ::Temporalio::Api::Worker::V1::CancelActivityCommand::init_map)?,
             "cancel_activity" => (::Temporalio::Api::Worker::V1::CancelActivityCommand | ::Temporalio::Api::Worker::V1::CancelActivityCommand::init_map)?,
+            workflow_heartbeat_notification: (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand::init_map)?,
+            "workflow_heartbeat_notification" => (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
 
           def []:
               ("cancel_activity" name) -> ::Temporalio::Api::Worker::V1::CancelActivityCommand?
+            | ("workflow_heartbeat_notification" name) -> ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand?
 
           def []=:
               ("cancel_activity" name, ::Temporalio::Api::Worker::V1::CancelActivityCommand? value) -> void
+            | ("workflow_heartbeat_notification" name, ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand? value) -> void
+        end
+
+        # Experimental. Request an early heartbeat of the current Workflow Task.
+        class WorkflowHeartbeatNotificationCommand < ::Google::Protobuf::AbstractMessage
+
+          # The token of the Workflow Task returned to the worker.
+          attr_accessor task_token(): ::String
+          def clear_task_token: () -> void
+
+          attr_accessor execution(): ::Temporalio::Api::Common::V1::WorkflowExecution?
+          def has_execution?: () -> bool
+          def clear_execution: () -> void
+
+          type init_map = {
+            task_token: ::String?,
+            "task_token" => ::String?,
+            execution: (::Temporalio::Api::Common::V1::WorkflowExecution | ::Temporalio::Api::Common::V1::WorkflowExecution::init_map)?,
+            "execution" => (::Temporalio::Api::Common::V1::WorkflowExecution | ::Temporalio::Api::Common::V1::WorkflowExecution::init_map)?,
+          }
+
+          def initialize: (?init_map initial_value) -> void
+
+          def []:
+              ("task_token" name) -> ::String
+            | ("execution" name) -> ::Temporalio::Api::Common::V1::WorkflowExecution?
+
+          def []=:
+              ("task_token" name, ::String value) -> void
+            | ("execution" name, ::Temporalio::Api::Common::V1::WorkflowExecution? value) -> void
         end
 
         # Cancel an activity if it is still running. Otherwise, do nothing.
@@ -1101,22 +1150,86 @@ module Temporalio
           def has_cancel_activity?: () -> bool
           def clear_cancel_activity: () -> void
 
-          attr_reader type(): ::Temporalio::Api::Worker::V1::CancelActivityResult?
+          # Experimental. Result of a Workflow heartbeat notification.
+          attr_accessor workflow_heartbeat_notification(): ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult?
+          def has_workflow_heartbeat_notification?: () -> bool
+          def clear_workflow_heartbeat_notification: () -> void
+
+          attr_reader type(): (::Temporalio::Api::Worker::V1::CancelActivityResult | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult)?
           def has_type?: () -> bool
           def clear_type: () -> void
 
           type init_map = {
             cancel_activity: (::Temporalio::Api::Worker::V1::CancelActivityResult | ::Temporalio::Api::Worker::V1::CancelActivityResult::init_map)?,
             "cancel_activity" => (::Temporalio::Api::Worker::V1::CancelActivityResult | ::Temporalio::Api::Worker::V1::CancelActivityResult::init_map)?,
+            workflow_heartbeat_notification: (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::init_map)?,
+            "workflow_heartbeat_notification" => (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
 
           def []:
               ("cancel_activity" name) -> ::Temporalio::Api::Worker::V1::CancelActivityResult?
+            | ("workflow_heartbeat_notification" name) -> ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult?
 
           def []=:
               ("cancel_activity" name, ::Temporalio::Api::Worker::V1::CancelActivityResult? value) -> void
+            | ("workflow_heartbeat_notification" name, ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult? value) -> void
+        end
+
+        # Experimental. Result of a WorkflowHeartbeatNotificationCommand.
+        # A successful result acknowledges the notification, not completion of a Workflow Task heartbeat.
+        class WorkflowHeartbeatNotificationResult < ::Google::Protobuf::AbstractMessage
+          module Outcome
+
+            OUTCOME_UNSPECIFIED: 0
+
+            # The notification was accepted for the matching Workflow Task.
+            OUTCOME_ACCEPTED: 1
+
+            # This notification is rejected because its token does not match the current Workflow Task or there is no current Workflow Task.
+            OUTCOME_TASK_TOKEN_MISMATCH: 2
+
+            def self.lookup: (::Integer number) -> ::Symbol
+
+
+            def self.resolve: (::Symbol name) -> ::Integer
+
+
+            type names = :OUTCOME_UNSPECIFIED | :OUTCOME_ACCEPTED | :OUTCOME_TASK_TOKEN_MISMATCH
+
+            type strings = "OUTCOME_UNSPECIFIED" | "OUTCOME_ACCEPTED" | "OUTCOME_TASK_TOKEN_MISMATCH"
+
+            type numbers = 0 | 1 | 2
+          end
+
+          # The SDK's result for this notification.
+          attr_reader outcome(): ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::names | ::Integer
+          attr_writer outcome(): ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::names | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::strings | ::Integer | ::Float
+          attr_reader outcome_const(): ::Integer
+          def clear_outcome: () -> void
+
+          # The token of the Workflow Task currently held for the command's Workflow Execution, if any.
+          # This field may be empty when outcome is OUTCOME_ACCEPTED.
+          attr_accessor current_task_token(): ::String
+          def clear_current_task_token: () -> void
+
+          type init_map = {
+            outcome: (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::names | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::strings | ::Integer | ::Float)?,
+            "outcome" => (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::names | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::strings | ::Integer | ::Float)?,
+            current_task_token: ::String?,
+            "current_task_token" => ::String?,
+          }
+
+          def initialize: (?init_map initial_value) -> void
+
+          def []:
+              ("outcome" name) -> (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::names | ::Integer)
+            | ("current_task_token" name) -> ::String
+
+          def []=:
+              ("outcome" name, (::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::names | ::Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome::strings | ::Integer | ::Float) value) -> void
+            | ("current_task_token" name, ::String value) -> void
         end
 
         # Result of a CancelActivityCommand.

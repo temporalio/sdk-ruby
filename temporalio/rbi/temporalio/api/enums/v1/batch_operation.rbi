@@ -22,6 +22,9 @@ module Temporalio::Api::Enums::V1::BatchOperationType
   self::BATCH_OPERATION_TYPE_TERMINATE_ACTIVITY = T.let(10, Integer)
   self::BATCH_OPERATION_TYPE_CANCEL_ACTIVITY = T.let(11, Integer)
   self::BATCH_OPERATION_TYPE_DELETE_ACTIVITY = T.let(12, Integer)
+  self::BATCH_OPERATION_TYPE_TERMINATE_NEXUS_OPERATION = T.let(19, Integer)
+  self::BATCH_OPERATION_TYPE_CANCEL_NEXUS_OPERATION = T.let(20, Integer)
+  self::BATCH_OPERATION_TYPE_DELETE_NEXUS_OPERATION = T.let(21, Integer)
 
   sig { params(value: Integer).returns(T.nilable(Symbol)) }
   def self.lookup(value)

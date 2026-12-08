@@ -2,6 +2,87 @@
 # source: temporal/sdk/core/common/common.proto
 # typed: strict
 
+# Identifies one local activity in its workflow run, over all its attempts. A timer-backed backoff
+# schedules the next attempt as a new local activity, but that attempt keeps this origin.
+class Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      seq: T.nilable(Integer),
+      activity_id: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    seq: 0,
+    activity_id: ""
+  )
+  end
+
+  # The `seq` of the command that scheduled the first attempt.
+  sig { returns(Integer) }
+  def seq
+  end
+
+  # The `seq` of the command that scheduled the first attempt.
+  sig { params(value: Integer).void }
+  def seq=(value)
+  end
+
+  # The `seq` of the command that scheduled the first attempt.
+  sig { void }
+  def clear_seq
+  end
+
+  # The activity id of the first attempt.
+  sig { returns(String) }
+  def activity_id
+  end
+
+  # The activity id of the first attempt.
+  sig { params(value: String).void }
+  def activity_id=(value)
+  end
+
+  # The activity id of the first attempt.
+  sig { void }
+  def clear_activity_id
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
 # Identifying information about a particular workflow execution, including namespace
 class Temporalio::Internal::Bridge::Api::Common::NamespacedWorkflowExecution
   include ::Google::Protobuf::MessageExts

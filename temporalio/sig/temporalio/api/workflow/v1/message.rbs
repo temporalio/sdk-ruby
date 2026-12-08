@@ -824,6 +824,7 @@ module Temporalio
           def has_last_heartbeat_time?: () -> bool
           def clear_last_heartbeat_time: () -> void
 
+          # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
           attr_reader last_started_time(): ::Google::Protobuf::Timestamp?
           attr_writer last_started_time(): (::Google::Protobuf::Timestamp | ::Time)?
           def has_last_started_time?: () -> bool
@@ -1879,10 +1880,9 @@ module Temporalio
 
           # Experimental.
           # The time-skipping configuration for this workflow execution.
-          # When `fast_forward` is set, time will be fast-forwarded to a future point relative
-          # to the current workflow timestamp. Each call takes effect, even if
-          # `fast_forward` is set to the same duration, since the target time is recalculated
-          # from the current timestamp on every call.
+          # When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+          # relative to the current workflow virtual time. Each update that applies time_skipping_config
+          # recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
           # This field must be updated as a whole; updating individual sub-fields is not supported.
           # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`, 
           # `BatchOperationUpdateWorkflowExecutionOptions`, etc., use a mask that covers the entire field.

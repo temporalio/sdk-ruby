@@ -222,6 +222,12 @@ module Temporalio
             def has_original_schedule_time?: () -> bool
             def clear_original_schedule_time: () -> void
 
+            # The origin of this local activity. Lang must pass it to the retry that it schedules after
+            # the backoff, so all attempts keep the same origin.
+            attr_accessor local_activity_origin(): ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin?
+            def has_local_activity_origin?: () -> bool
+            def clear_local_activity_origin: () -> void
+
             type init_map = {
               attempt: (::Integer | ::Float)?,
               "attempt" => (::Integer | ::Float)?,
@@ -229,6 +235,8 @@ module Temporalio
               "backoff_duration" => (::Google::Protobuf::Duration | ::Google::Protobuf::Duration)?,
               original_schedule_time: (::Google::Protobuf::Timestamp | ::Google::Protobuf::Timestamp)?,
               "original_schedule_time" => (::Google::Protobuf::Timestamp | ::Google::Protobuf::Timestamp)?,
+              local_activity_origin: (::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin | ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin::init_map)?,
+              "local_activity_origin" => (::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin | ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin::init_map)?,
             }
 
             def initialize: (?init_map initial_value) -> void
@@ -237,11 +245,13 @@ module Temporalio
                 ("attempt" name) -> ::Integer
               | ("backoff_duration" name) -> ::Google::Protobuf::Duration?
               | ("original_schedule_time" name) -> ::Google::Protobuf::Timestamp?
+              | ("local_activity_origin" name) -> ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin?
 
             def []=:
                 ("attempt" name, (::Integer | ::Float) value) -> void
               | ("backoff_duration" name, ((::Google::Protobuf::Duration | ::int)?) value) -> void
               | ("original_schedule_time" name, ((::Google::Protobuf::Timestamp | ::Time)?) value) -> void
+              | ("local_activity_origin" name, ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin? value) -> void
           end
         end
       end
