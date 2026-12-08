@@ -146,7 +146,7 @@ module Temporalio
     # @note WARNING: This API is experimental and may change in the future.
     #
     # @!visibility private
-    class ExternalStorageReferenceDecodeError < Error
+    class ExternalStorageReferenceDecodeError < ExternalStorageError
       # @!visibility private
       def initialize(
         message = '[TMPRL1106] Encountered an encoded external storage reference that could not be decoded. ' \
