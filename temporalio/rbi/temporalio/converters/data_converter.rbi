@@ -49,6 +49,12 @@ class Temporalio::Converters::DataConverter
   sig { returns(Temporalio::Converters::DataConverter) }
   def _without_storage; end
 
+  sig do
+    params(payloads: T::Array[Temporalio::Api::Common::V1::Payload])
+      .returns(T::Array[Temporalio::Api::Common::V1::Payload])
+  end
+  def _store_encoded(payloads); end
+
   sig { params(value: T.nilable(Object), hint: T.nilable(Object)).returns(Temporalio::Api::Common::V1::Payload) }
   def to_payload(value, hint: T.unsafe(nil)); end
 
