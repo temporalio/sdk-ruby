@@ -1626,14 +1626,17 @@ class Temporalio::Api::Workflow::V1::PendingActivityInfo
   def clear_last_heartbeat_time
   end
 
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { returns(T.nilable(Google::Protobuf::Timestamp)) }
   def last_started_time
   end
 
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { params(value: T.nilable(Google::Protobuf::Timestamp)).void }
   def last_started_time=(value)
   end
 
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { void }
   def clear_last_started_time
   end
@@ -3567,10 +3570,9 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionOptions
 
   # Experimental.
 # The time-skipping configuration for this workflow execution.
-# When `fast_forward` is set, time will be fast-forwarded to a future point relative
-# to the current workflow timestamp. Each call takes effect, even if
-# `fast_forward` is set to the same duration, since the target time is recalculated
-# from the current timestamp on every call.
+# When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+# relative to the current workflow virtual time. Each update that applies time_skipping_config
+# recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
 #
 # This field must be updated as a whole; updating individual sub-fields is not supported.
 # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`,
@@ -3581,10 +3583,9 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionOptions
 
   # Experimental.
 # The time-skipping configuration for this workflow execution.
-# When `fast_forward` is set, time will be fast-forwarded to a future point relative
-# to the current workflow timestamp. Each call takes effect, even if
-# `fast_forward` is set to the same duration, since the target time is recalculated
-# from the current timestamp on every call.
+# When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+# relative to the current workflow virtual time. Each update that applies time_skipping_config
+# recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
 #
 # This field must be updated as a whole; updating individual sub-fields is not supported.
 # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`,
@@ -3595,10 +3596,9 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionOptions
 
   # Experimental.
 # The time-skipping configuration for this workflow execution.
-# When `fast_forward` is set, time will be fast-forwarded to a future point relative
-# to the current workflow timestamp. Each call takes effect, even if
-# `fast_forward` is set to the same duration, since the target time is recalculated
-# from the current timestamp on every call.
+# When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+# relative to the current workflow virtual time. Each update that applies time_skipping_config
+# recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
 #
 # This field must be updated as a whole; updating individual sub-fields is not supported.
 # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`,

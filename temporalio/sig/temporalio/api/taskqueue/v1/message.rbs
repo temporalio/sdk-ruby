@@ -78,7 +78,7 @@ module Temporalio
         class PollerPoolInfo < ::Google::Protobuf::AbstractMessage
 
           # Number of pollers this worker is targeting for this task queue and task type.
-          # 0 if unknown, such as a poller pool of fixed size.
+          # 0 if the SDK does not report a target.
           attr_reader target_pollers(): ::Integer
           attr_writer target_pollers(): ::Integer | ::Float
           def clear_target_pollers: () -> void
@@ -857,6 +857,9 @@ module Temporalio
           attr_writer id(): ::String | ::Symbol
           def clear_id: () -> void
 
+          # Weight for the worker to use to allocate polls. If using poller groups,
+          # the worker should keep at least one pending poll per advertised poller group
+          # (even if a poller's weight is 0), then allocate remaining pollers based upon weight.
           attr_reader weight(): ::Float
           attr_writer weight(): ::Float | ::Integer
           def clear_weight: () -> void

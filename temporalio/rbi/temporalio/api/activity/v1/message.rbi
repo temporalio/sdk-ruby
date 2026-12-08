@@ -668,17 +668,17 @@ class Temporalio::Api::Activity::V1::ActivityExecutionInfo
   def clear_last_heartbeat_time
   end
 
-  # Time the last attempt was started.
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { returns(T.nilable(Google::Protobuf::Timestamp)) }
   def last_started_time
   end
 
-  # Time the last attempt was started.
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { params(value: T.nilable(Google::Protobuf::Timestamp)).void }
   def last_started_time=(value)
   end
 
-  # Time the last attempt was started.
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { void }
   def clear_last_started_time
   end

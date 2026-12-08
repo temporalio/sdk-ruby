@@ -127,7 +127,8 @@ module Temporalio
                     cancellation_type: input.cancellation_type,
                     local_retry_threshold: ProtoUtils.seconds_to_duration(input.local_retry_threshold),
                     attempt: do_backoff&.attempt || 0,
-                    original_schedule_time: do_backoff&.original_schedule_time
+                    original_schedule_time: do_backoff&.original_schedule_time,
+                    local_activity_origin: do_backoff&.local_activity_origin
                   ),
                   user_metadata: ProtoUtils.to_user_metadata(input.summary, nil, @instance.payload_converter),
                   event_group_markers:

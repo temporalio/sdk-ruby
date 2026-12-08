@@ -20,7 +20,8 @@ class Temporalio::Api::Command::V1::ScheduleActivityTaskCommandAttributes
       retry_policy: T.nilable(Temporalio::Api::Common::V1::RetryPolicy),
       request_eager_execution: T.nilable(T::Boolean),
       use_workflow_build_id: T.nilable(T::Boolean),
-      priority: T.nilable(Temporalio::Api::Common::V1::Priority)
+      priority: T.nilable(Temporalio::Api::Common::V1::Priority),
+      session_options: T.nilable(Temporalio::Api::Session::V1::ActivitySessionOptions)
     ).void
   end
   def initialize(
@@ -36,7 +37,8 @@ class Temporalio::Api::Command::V1::ScheduleActivityTaskCommandAttributes
     retry_policy: nil,
     request_eager_execution: false,
     use_workflow_build_id: false,
-    priority: nil
+    priority: nil,
+    session_options: nil
   )
   end
 
@@ -290,6 +292,18 @@ class Temporalio::Api::Command::V1::ScheduleActivityTaskCommandAttributes
 # present, they inherit the values from the workflow.
   sig { void }
   def clear_priority
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Session::V1::ActivitySessionOptions)) }
+  def session_options
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Session::V1::ActivitySessionOptions)).void }
+  def session_options=(value)
+  end
+
+  sig { void }
+  def clear_session_options
   end
 
   sig { params(field: String).returns(T.untyped) }

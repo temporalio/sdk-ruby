@@ -65,19 +65,19 @@ class Temporalio::Api::Worker::V1::WorkerPollerInfo
   end
 
   # Number of pollers this poller pool is currently targeting, which may differ from current_pollers.
-# 0 if unknown, such as a poller pool of fixed size.
+# 0 if the SDK does not report a target. See is_autoscaling for whether the target can change.
   sig { returns(Integer) }
   def target_pollers
   end
 
   # Number of pollers this poller pool is currently targeting, which may differ from current_pollers.
-# 0 if unknown, such as a poller pool of fixed size.
+# 0 if the SDK does not report a target. See is_autoscaling for whether the target can change.
   sig { params(value: Integer).void }
   def target_pollers=(value)
   end
 
   # Number of pollers this poller pool is currently targeting, which may differ from current_pollers.
-# 0 if unknown, such as a poller pool of fixed size.
+# 0 if the SDK does not report a target. See is_autoscaling for whether the target can change.
   sig { void }
   def clear_target_pollers
   end
@@ -474,7 +474,8 @@ class Temporalio::Api::Worker::V1::WorkerHeartbeat
       current_sticky_cache_size: T.nilable(Integer),
       plugins: T.nilable(T::Array[T.nilable(Temporalio::Api::Worker::V1::PluginInfo)]),
       drivers: T.nilable(T::Array[T.nilable(Temporalio::Api::Worker::V1::StorageDriverInfo)]),
-      environment: T.nilable(Temporalio::Api::Worker::V1::EnvironmentInfo)
+      environment: T.nilable(Temporalio::Api::Worker::V1::EnvironmentInfo),
+      session_options: T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)
     ).void
   end
   def initialize(
@@ -502,7 +503,8 @@ class Temporalio::Api::Worker::V1::WorkerHeartbeat
     current_sticky_cache_size: 0,
     plugins: [],
     drivers: [],
-    environment: nil
+    environment: nil,
+    session_options: nil
   )
   end
 
@@ -858,6 +860,27 @@ class Temporalio::Api::Worker::V1::WorkerHeartbeat
   # Information about the environment this SDK is running in.
   sig { void }
   def clear_environment
+  end
+
+  # The worker's session options, as sent on its polls. Lets the server recognize a multi-session worker that has
+# stopped, so it can move the workflows bound to it to other workers. Unset for a worker without sessions.
+# Not used in the case of single-session workers.
+  sig { returns(T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)) }
+  def session_options
+  end
+
+  # The worker's session options, as sent on its polls. Lets the server recognize a multi-session worker that has
+# stopped, so it can move the workflows bound to it to other workers. Unset for a worker without sessions.
+# Not used in the case of single-session workers.
+  sig { params(value: T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)).void }
+  def session_options=(value)
+  end
+
+  # The worker's session options, as sent on its polls. Lets the server recognize a multi-session worker that has
+# stopped, so it can move the workflows bound to it to other workers. Unset for a worker without sessions.
+# Not used in the case of single-session workers.
+  sig { void }
+  def clear_session_options
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -1474,11 +1497,13 @@ class Temporalio::Api::Worker::V1::WorkerCommand
 
   sig do
     params(
-      cancel_activity: T.nilable(Temporalio::Api::Worker::V1::CancelActivityCommand)
+      cancel_activity: T.nilable(Temporalio::Api::Worker::V1::CancelActivityCommand),
+      workflow_heartbeat_notification: T.nilable(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand)
     ).void
   end
   def initialize(
-    cancel_activity: nil
+    cancel_activity: nil,
+    workflow_heartbeat_notification: nil
   )
   end
 
@@ -1492,6 +1517,21 @@ class Temporalio::Api::Worker::V1::WorkerCommand
 
   sig { void }
   def clear_cancel_activity
+  end
+
+  # Experimental. Request an early heartbeat of a running Workflow Task.
+  sig { returns(T.nilable(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand)) }
+  def workflow_heartbeat_notification
+  end
+
+  # Experimental. Request an early heartbeat of a running Workflow Task.
+  sig { params(value: T.nilable(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand)).void }
+  def workflow_heartbeat_notification=(value)
+  end
+
+  # Experimental. Request an early heartbeat of a running Workflow Task.
+  sig { void }
+  def clear_workflow_heartbeat_notification
   end
 
   sig { returns(T.nilable(Symbol)) }
@@ -1523,6 +1563,83 @@ class Temporalio::Api::Worker::V1::WorkerCommand
   end
 
   sig { params(msg: Temporalio::Api::Worker::V1::WorkerCommand, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+# Experimental. Request an early heartbeat of the current Workflow Task.
+class Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      task_token: T.nilable(String),
+      execution: T.nilable(Temporalio::Api::Common::V1::WorkflowExecution)
+    ).void
+  end
+  def initialize(
+    task_token: "",
+    execution: nil
+  )
+  end
+
+  # The token of the Workflow Task returned to the worker.
+  sig { returns(String) }
+  def task_token
+  end
+
+  # The token of the Workflow Task returned to the worker.
+  sig { params(value: String).void }
+  def task_token=(value)
+  end
+
+  # The token of the Workflow Task returned to the worker.
+  sig { void }
+  def clear_task_token
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Common::V1::WorkflowExecution)) }
+  def execution
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Common::V1::WorkflowExecution)).void }
+  def execution=(value)
+  end
+
+  sig { void }
+  def clear_execution
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationCommand, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 
@@ -1598,11 +1715,13 @@ class Temporalio::Api::Worker::V1::WorkerCommandResult
 
   sig do
     params(
-      cancel_activity: T.nilable(Temporalio::Api::Worker::V1::CancelActivityResult)
+      cancel_activity: T.nilable(Temporalio::Api::Worker::V1::CancelActivityResult),
+      workflow_heartbeat_notification: T.nilable(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult)
     ).void
   end
   def initialize(
-    cancel_activity: nil
+    cancel_activity: nil,
+    workflow_heartbeat_notification: nil
   )
   end
 
@@ -1616,6 +1735,21 @@ class Temporalio::Api::Worker::V1::WorkerCommandResult
 
   sig { void }
   def clear_cancel_activity
+  end
+
+  # Experimental. Result of a Workflow heartbeat notification.
+  sig { returns(T.nilable(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult)) }
+  def workflow_heartbeat_notification
+  end
+
+  # Experimental. Result of a Workflow heartbeat notification.
+  sig { params(value: T.nilable(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult)).void }
+  def workflow_heartbeat_notification=(value)
+  end
+
+  # Experimental. Result of a Workflow heartbeat notification.
+  sig { void }
+  def clear_workflow_heartbeat_notification
   end
 
   sig { returns(T.nilable(Symbol)) }
@@ -1647,6 +1781,90 @@ class Temporalio::Api::Worker::V1::WorkerCommandResult
   end
 
   sig { params(msg: Temporalio::Api::Worker::V1::WorkerCommandResult, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+# Experimental. Result of a WorkflowHeartbeatNotificationCommand.
+# A successful result acknowledges the notification, not completion of a Workflow Task heartbeat.
+class Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      outcome: T.nilable(T.any(Symbol, String, Integer)),
+      current_task_token: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    outcome: :OUTCOME_UNSPECIFIED,
+    current_task_token: ""
+  )
+  end
+
+  # The SDK's result for this notification.
+  sig { returns(T.any(Symbol, Integer)) }
+  def outcome
+  end
+
+  # The SDK's result for this notification.
+  sig { params(value: T.any(Symbol, String, Integer)).void }
+  def outcome=(value)
+  end
+
+  # The SDK's result for this notification.
+  sig { void }
+  def clear_outcome
+  end
+
+  # The token of the Workflow Task currently held for the command's Workflow Execution, if any.
+# This field may be empty when outcome is OUTCOME_ACCEPTED.
+  sig { returns(String) }
+  def current_task_token
+  end
+
+  # The token of the Workflow Task currently held for the command's Workflow Execution, if any.
+# This field may be empty when outcome is OUTCOME_ACCEPTED.
+  sig { params(value: String).void }
+  def current_task_token=(value)
+  end
+
+  # The token of the Workflow Task currently held for the command's Workflow Execution, if any.
+# This field may be empty when outcome is OUTCOME_ACCEPTED.
+  sig { void }
+  def clear_current_task_token
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 
@@ -2312,6 +2530,24 @@ module Temporalio::Api::Worker::V1::EnvironmentInfo::WindowsPlatform::Crt
   self::CRT_MSVCRT = T.let(2, Integer)
   self::CRT_MINGW = T.let(3, Integer)
   self::CRT_CYGWIN = T.let(4, Integer)
+
+  sig { params(value: Integer).returns(T.nilable(Symbol)) }
+  def self.lookup(value)
+  end
+
+  sig { params(value: Symbol).returns(T.nilable(Integer)) }
+  def self.resolve(value)
+  end
+
+  sig { returns(::Google::Protobuf::EnumDescriptor) }
+  def self.descriptor
+  end
+end
+
+module Temporalio::Api::Worker::V1::WorkflowHeartbeatNotificationResult::Outcome
+  self::OUTCOME_UNSPECIFIED = T.let(0, Integer)
+  self::OUTCOME_ACCEPTED = T.let(1, Integer)
+  self::OUTCOME_TASK_TOKEN_MISMATCH = T.let(2, Integer)
 
   sig { params(value: Integer).returns(T.nilable(Symbol)) }
   def self.lookup(value)

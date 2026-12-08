@@ -136,6 +136,38 @@ module Temporalio
             | ("reason" name, (::String | ::Symbol) value) -> void
         end
 
+        # BatchOperationTerminateNexusOperations sends terminate requests to a batch of Nexus operations.
+        # Keep the parameter in sync with temporal.api.workflowservice.v1.TerminateNexusOperationExecutionRequest.
+        class BatchOperationTerminateNexusOperations < ::Google::Protobuf::AbstractMessage
+
+          # The identity of the worker/client.
+          attr_reader identity(): ::String
+          attr_writer identity(): ::String | ::Symbol
+          def clear_identity: () -> void
+
+          # Reason for requesting the termination, recorded in the operation's result failure outcome.
+          attr_reader reason(): ::String
+          attr_writer reason(): ::String | ::Symbol
+          def clear_reason: () -> void
+
+          type init_map = {
+            identity: (::String | ::Symbol)?,
+            "identity" => (::String | ::Symbol)?,
+            reason: (::String | ::Symbol)?,
+            "reason" => (::String | ::Symbol)?,
+          }
+
+          def initialize: (?init_map initial_value) -> void
+
+          def []:
+              ("identity" name) -> ::String
+            | ("reason" name) -> ::String
+
+          def []=:
+              ("identity" name, (::String | ::Symbol) value) -> void
+            | ("reason" name, (::String | ::Symbol) value) -> void
+        end
+
         # BatchOperationSignal sends signals to batch workflows.
         # Keep the parameter in sync with temporal.api.workflowservice.v1.SignalWorkflowExecutionRequest.
         class BatchOperationSignal < ::Google::Protobuf::AbstractMessage
@@ -244,6 +276,38 @@ module Temporalio
             | ("reason" name, (::String | ::Symbol) value) -> void
         end
 
+        # BatchOperationCancelNexusOperations sends cancel requests to a batch of Nexus operations.
+        # Keep the parameter in sync with temporal.api.workflowservice.v1.RequestCancelNexusOperationExecutionRequest.
+        class BatchOperationCancelNexusOperations < ::Google::Protobuf::AbstractMessage
+
+          # The identity of the worker/client.
+          attr_reader identity(): ::String
+          attr_writer identity(): ::String | ::Symbol
+          def clear_identity: () -> void
+
+          # Reason for requesting the cancellation, recorded and available via the DescribeNexusOperationExecution API.
+          attr_reader reason(): ::String
+          attr_writer reason(): ::String | ::Symbol
+          def clear_reason: () -> void
+
+          type init_map = {
+            identity: (::String | ::Symbol)?,
+            "identity" => (::String | ::Symbol)?,
+            reason: (::String | ::Symbol)?,
+            "reason" => (::String | ::Symbol)?,
+          }
+
+          def initialize: (?init_map initial_value) -> void
+
+          def []:
+              ("identity" name) -> ::String
+            | ("reason" name) -> ::String
+
+          def []=:
+              ("identity" name, (::String | ::Symbol) value) -> void
+            | ("reason" name, (::String | ::Symbol) value) -> void
+        end
+
         # BatchOperationDeletion sends deletion requests to batch workflows.
         # Keep the parameter in sync with temporal.api.workflowservice.v1.DeleteWorkflowExecutionRequest.
         class BatchOperationDeletion < ::Google::Protobuf::AbstractMessage
@@ -270,6 +334,16 @@ module Temporalio
         # BatchOperationDeleteActivities sends deletion requests to a batch of activities.
         # Keep the parameter in sync with temporal.api.workflowservice.v1.DeleteActivityExecutionRequest.
         class BatchOperationDeleteActivities < ::Google::Protobuf::AbstractMessage
+
+          type init_map = {
+          }
+
+          def initialize: (?init_map initial_value) -> void
+        end
+
+        # BatchOperationDeleteNexusOperations sends deletion requests to a batch of Nexus operations.
+        # Keep the parameter in sync with temporal.api.workflowservice.v1.DeleteNexusOperationExecutionRequest.
+        class BatchOperationDeleteNexusOperations < ::Google::Protobuf::AbstractMessage
 
           type init_map = {
           }
