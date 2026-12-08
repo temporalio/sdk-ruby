@@ -56,7 +56,7 @@ module Temporalio
       def initialize: (?String message) -> void
     end
 
-    class ExternalStorageReferenceDecodeError < Error
+    class ExternalStorageReferenceDecodeError < ExternalStorageError
       def initialize: (?String message) -> void
     end
 

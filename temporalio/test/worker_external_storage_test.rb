@@ -258,7 +258,12 @@ class WorkerExternalStorageTest < Test
       start_workflow_client: env.client,
       workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
     ) do |handle|
-      assert_eventually_task_fail(handle:, message_contains: 'TMPRL1106')
+      assert_eventually do
+        failure = handle.fetch_history_events.filter_map(&:workflow_task_failed_event_attributes).first
+        refute_nil failure
+        assert_includes failure.failure.message, 'TMPRL1106'
+        assert_equal :WORKFLOW_TASK_FAILED_CAUSE_EXTERNAL_STORAGE_FAILURE, failure.cause
+      end
     end
   end
 
