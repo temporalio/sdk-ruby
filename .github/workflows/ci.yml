@@ -10,13 +10,111 @@ permissions:
   contents: read
 
 jobs:
+  build-bridge:
+    # Build each Ruby ABI on the same runner so Cargo can reuse AWS-LC and Core.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        fips: [false, true]
+        exclude:
+          - os: macos-latest
+            fips: true
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      TEMPORALIO_FIPS: ${{ matrix.fips && '1' || '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          submodules: recursive
+
+      - name: Setup Ruby 3.3 and Rust
+        uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          cargo-cache: true
+          cache-version: ci-bridge-${{ matrix.fips }}
+          working-directory: ./temporalio
+
+      - name: Setup development tools
+        uses: ./.github/actions/setup-tools
+
+      - name: Lint Rust
+        working-directory: ./temporalio
+        timeout-minutes: 30
+        run: bundle exec rake rust_lint
+
+      - name: Assert FIPS build links the validated aws-lc-rs module and not ring
+        if: ${{ matrix.fips }}
+        working-directory: ./temporalio
+        run: |
+          fips_tree() {
+            cargo tree --locked -p temporalio_bridge --no-default-features --features fips -i "$1" 2>/dev/null
+          }
+
+          # The FIPS 140-3 validated module must actually be linked.
+          if [ -z "$(fips_tree aws-lc-fips-sys)" ]; then
+            echo "::error::aws-lc-fips-sys is absent from the FIPS dependency tree — the FIPS-validated module is not linked"
+            exit 1
+          fi
+          echo "aws-lc-fips-sys is present in the FIPS dependency tree"
+
+          # ring (non-FIPS) must not be linked.
+          if [ -n "$(fips_tree ring)" ]; then
+            echo "::error::ring is present in the FIPS dependency tree — TLS is not fully aws-lc-rs backed"
+            exit 1
+          fi
+          echo "ring is absent from the FIPS dependency tree"
+
+      - name: Compile Ruby 3.3 bridge
+        working-directory: ./temporalio
+        timeout-minutes: 45
+        run: |
+          bundle exec rake compile
+          bundle exec ruby -Ilib -rtemporalio/internal/bridge -e \
+            'abort "Incorrect bridge crypto backend" unless Temporalio::Internal::Bridge::FIPS == (ENV["TEMPORALIO_FIPS"] == "1")'
+          mkdir -p tmp/ci-bridge/3.3
+          cp lib/temporalio/internal/bridge/temporalio_bridge.* tmp/ci-bridge/3.3/
+
+      - name: Setup Ruby 4.0
+        uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+          cargo-cache: false
+          working-directory: ./temporalio
+
+      - name: Compile Ruby 4.0 bridge
+        working-directory: ./temporalio
+        timeout-minutes: 45
+        run: |
+          bundle exec rake compile
+          bundle exec ruby -Ilib -rtemporalio/internal/bridge -e \
+            'abort "Incorrect bridge crypto backend" unless Temporalio::Internal::Bridge::FIPS == (ENV["TEMPORALIO_FIPS"] == "1")'
+          mkdir -p tmp/ci-bridge/4.0
+          cp lib/temporalio/internal/bridge/temporalio_bridge.* tmp/ci-bridge/4.0/
+
+      - name: Upload Ruby bridges
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bridge-${{ matrix.os }}-fips-${{ matrix.fips }}
+          path: temporalio/tmp/ci-bridge/
+          if-no-files-found: error
+          retention-days: 7
+
   build-lint-test:
+    needs: build-bridge
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         # TODO(cretz): Enable ubuntu-24.04-arm when setup-ruby-and-rust supports it, see
         # https://github.com/oxidize-rb/actions/issues/53
-        # 
+        #
         # TODO(cretz): Enable x64-mingw-ucrt if we can figure out Windows issue, see
         # https://github.com/temporalio/sdk-ruby/issues/172
         os: [ubuntu-latest, macos-latest]
@@ -46,15 +144,25 @@ jobs:
         with:
           ruby-version: ${{ matrix.rubyVersion }}
           bundler-cache: true
-          cargo-cache: true
+          cargo-cache: false
           working-directory: ./temporalio
 
       - name: Setup development tools
         uses: ./.github/actions/setup-tools
 
-      - name: Install bundle
+      - name: Download Ruby bridges
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: bridge-${{ matrix.os }}-fips-${{ matrix.fips }}
+          path: temporalio/lib/temporalio/internal/bridge
+
+      - name: Verify Ruby bridge
         working-directory: ./temporalio
-        run: bundle install
+        env:
+          TEMPORALIO_FIPS: ${{ matrix.fips && '1' || '' }}
+        run: |
+          bundle exec ruby -Ilib -rtemporalio/internal/bridge -e \
+            'abort "Incorrect bridge crypto backend" unless Temporalio::Internal::Bridge::FIPS == (ENV["TEMPORALIO_FIPS"] == "1")'
 
       - name: Check generated protos
         if: ${{ matrix.checkTarget }}
@@ -62,43 +170,17 @@ jobs:
         run: |
           bundle exec rake proto:check_generated
 
-      - name: Assert FIPS build links the validated aws-lc-rs module and not ring
-        if: ${{ matrix.fips }}
-        working-directory: ./temporalio
-        run: |
-          fips_tree() {
-            cargo tree -p temporalio_bridge --no-default-features --features fips -i "$1" 2>/dev/null
-          }
-
-          # The FIPS 140-3 validated module must actually be linked.
-          if [ -z "$(fips_tree aws-lc-fips-sys)" ]; then
-            echo "::error::aws-lc-fips-sys is absent from the FIPS dependency tree — the FIPS-validated module is not linked"
-            exit 1
-          fi
-          echo "aws-lc-fips-sys is present in the FIPS dependency tree"
-
-          # ring (non-FIPS) must not be linked.
-          if [ -n "$(fips_tree ring)" ]; then
-            echo "::error::ring is present in the FIPS dependency tree — TLS is not fully aws-lc-rs backed"
-            exit 1
-          fi
-          echo "ring is absent from the FIPS dependency tree"
-
-      - name: Lint, compile, test Ruby
+      - name: Lint and test Ruby
         working-directory: ./temporalio
         # Timeout just in case there's a hanging part in rake
-        timeout-minutes: 20
-        env:
-          # Selects the FIPS-mode aws-lc-rs crypto backend for the `fips: true` matrix legs.
-          TEMPORALIO_FIPS: ${{ matrix.fips && '1' || '' }}
-
-        run: bundle exec rake TESTOPTS="--verbose"
+        timeout-minutes: 30
+        run: bundle exec rake rubocop yard rbs:install_collection steep test TESTOPTS="--verbose"
 
       - name: Test Ruby with Sorbet runtime assertions
         if: ${{ matrix.os == 'ubuntu-latest' }}
         working-directory: ./temporalio
         # Timeout just in case there's a hanging part in rake
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           # Enable Sorbet runtime type checking to verify RBI accuracy.
           TEMPORAL_SORBET_RUNTIME_CHECK: "1"
@@ -106,10 +188,11 @@ jobs:
         run: bundle exec rake test TESTOPTS="--verbose"
 
   cloud-test:
+    needs: build-bridge
     # Secrets are unavailable to workflows from forks.
     if: ${{ (github.event.pull_request.head.repo.full_name == '' || github.event.pull_request.head.repo.full_name == 'temporalio/sdk-ruby') && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       TEMPORAL_TEST_ENV_CONFIG_SERVER: "1"
       TEMPORAL_CLIENT_CLOUD_API_VERSION: v0.19.1
@@ -124,19 +207,17 @@ jobs:
         with:
           ruby-version: "4.0"
           bundler-cache: true
-          cargo-cache: true
+          cargo-cache: false
           working-directory: ./temporalio
 
       - name: Setup development tools
         uses: ./.github/actions/setup-tools
 
-      - name: Install bundle
-        working-directory: ./temporalio
-        run: bundle install
-
-      - name: Compile Ruby bridge
-        working-directory: ./temporalio
-        run: bundle exec rake compile
+      - name: Download Ruby bridges
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: bridge-ubuntu-latest-fips-false
+          path: temporalio/lib/temporalio/internal/bridge
 
       - name: Generate Cloud test certificates
         run: |
@@ -173,7 +254,7 @@ jobs:
 
       - name: Test Ruby against Temporal Cloud
         working-directory: ./temporalio
-        timeout-minutes: 15
+        timeout-minutes: 25
         env:
           TEMPORAL_ADDRESS: ${{ steps.create-cloud-namespace.outputs.address }}
           TEMPORAL_NAMESPACE: ${{ steps.create-cloud-namespace.outputs.namespace }}
@@ -236,6 +317,7 @@ jobs:
     # treats a skipped required check as passing.
     if: ${{ always() && github.event_name == 'pull_request' }}
     needs:
+      - build-bridge
       - build-lint-test
       - cloud-test
     runs-on: ubuntu-latest
