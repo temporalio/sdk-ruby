@@ -244,13 +244,14 @@ module Temporalio
               return if cancellation.canceled?
 
               # Client plugins propagate first, but worker-local plugins run later; enforcement must remain last.
-              worker = Worker.new(
+              invocation_worker = Worker.new(
                 **worker_options,
                 client: connected_client, task_queue:, activities: options.activities, workflows: options.workflows,
                 plugins: worker_plugins + [enforcement]
               )
+              worker = invocation_worker
 
-              worker.run(cancellation:, shutdown_signals: [])
+              invocation_worker.run(cancellation:, shutdown_signals: [])
               nil
             ensure
               _cleanup(logger, 'worker cleanup') { worker&._close }
