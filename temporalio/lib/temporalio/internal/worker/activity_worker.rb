@@ -7,6 +7,7 @@ require 'temporalio/converters/raw_value'
 require 'temporalio/converters/storage_driver_activity_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/internal/bridge/api'
+require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
 require 'temporalio/internal/proto_utils'
 require 'temporalio/scoped_logger'
@@ -196,8 +197,11 @@ module Temporalio
             raw_heartbeat_details: begin
               payloads = start.heartbeat_details.to_ary
               data_converter = @worker.options.client.data_converter
-              payloads = ExternalStorageRunner.new(data_converter.external_storage, namespace: nil).retrieve(payloads)
               codec = data_converter.payload_codec
+              if data_converter.external_storage
+                payloads = ExternalStorageReferences.decode_references(payloads, payload_codec: codec)
+              end
+              payloads = ExternalStorageRunner.new(data_converter.external_storage, namespace: nil).retrieve(payloads)
               payloads = codec.decode(payloads) if codec
               payloads.map { |p| Temporalio::Converters::RawValue.new(p) }
             end,
@@ -221,9 +225,12 @@ module Temporalio
             args: if defn.raw_args
                     payloads = start.input.to_ary
                     data_converter = @worker.options.client.data_converter
+                    codec = data_converter.payload_codec
+                    if data_converter.external_storage
+                      payloads = ExternalStorageReferences.decode_references(payloads, payload_codec: codec)
+                    end
                     payloads = ExternalStorageRunner.new(data_converter.external_storage, namespace: nil)
                                                     .retrieve(payloads)
-                    codec = data_converter.payload_codec
                     payloads = codec.decode(payloads) if codec
                     payloads.map { |p| Temporalio::Converters::RawValue.new(p) }
                   else

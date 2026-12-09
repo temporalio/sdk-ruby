@@ -702,7 +702,9 @@ class Temporalio::Api::Namespace::V1::NamespaceInfo::Capabilities
       workflow_task_completion_pagination: T.nilable(T::Boolean),
       standalone_activity_start_delay: T.nilable(T::Boolean),
       standalone_activity_batch_operations: T.nilable(T::Boolean),
-      standalone_activity_operator_commands: T.nilable(T::Boolean)
+      standalone_activity_operator_commands: T.nilable(T::Boolean),
+      standalone_nexus_operation_batch_operations: T.nilable(T::Boolean),
+      standalone_nexus_operation_nexus_handler_callbacks: T.nilable(T::Boolean)
     ).void
   end
   def initialize(
@@ -722,7 +724,9 @@ class Temporalio::Api::Namespace::V1::NamespaceInfo::Capabilities
     workflow_task_completion_pagination: false,
     standalone_activity_start_delay: false,
     standalone_activity_batch_operations: false,
-    standalone_activity_operator_commands: false
+    standalone_activity_operator_commands: false,
+    standalone_nexus_operation_batch_operations: false,
+    standalone_nexus_operation_nexus_handler_callbacks: false
   )
   end
 
@@ -991,6 +995,39 @@ class Temporalio::Api::Namespace::V1::NamespaceInfo::Capabilities
   # True if the namespace supports standalone activity operator commands.
   sig { void }
   def clear_standalone_activity_operator_commands
+  end
+
+  # True if the namespace supports batch operations on standalone Nexus operations.
+  sig { returns(T::Boolean) }
+  def standalone_nexus_operation_batch_operations
+  end
+
+  # True if the namespace supports batch operations on standalone Nexus operations.
+  sig { params(value: T::Boolean).void }
+  def standalone_nexus_operation_batch_operations=(value)
+  end
+
+  # True if the namespace supports batch operations on standalone Nexus operations.
+  sig { void }
+  def clear_standalone_nexus_operation_batch_operations
+  end
+
+  # True if the namespace supports attaching NexusHandler-variant callbacks
+# to standalone Nexus operations.
+  sig { returns(T::Boolean) }
+  def standalone_nexus_operation_nexus_handler_callbacks
+  end
+
+  # True if the namespace supports attaching NexusHandler-variant callbacks
+# to standalone Nexus operations.
+  sig { params(value: T::Boolean).void }
+  def standalone_nexus_operation_nexus_handler_callbacks=(value)
+  end
+
+  # True if the namespace supports attaching NexusHandler-variant callbacks
+# to standalone Nexus operations.
+  sig { void }
+  def clear_standalone_nexus_operation_nexus_handler_callbacks
   end
 
   sig { params(field: String).returns(T.untyped) }

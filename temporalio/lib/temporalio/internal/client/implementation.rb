@@ -864,11 +864,16 @@ module Temporalio
                   'Expected result of update block to be a Schedule::Update'
           end
 
+          raw_schedule = update.schedule._to_proto(@client.data_converter, @client.namespace, described_action)
+          # Preserve this field without exposing it until server support is established.
+          raw_schedule.policies.keep_original_workflow_id =
+            description.raw_description.schedule.policies.keep_original_workflow_id
+
           @client.workflow_service.update_schedule(
             Api::WorkflowService::V1::UpdateScheduleRequest.new(
               namespace: @client.namespace,
               schedule_id: input.id,
-              schedule: update.schedule._to_proto(@client.data_converter, @client.namespace, described_action),
+              schedule: raw_schedule,
               search_attributes: update.search_attributes&._to_proto,
               identity: @client.connection.identity,
               request_id: SecureRandom.uuid

@@ -166,6 +166,18 @@ module Temporalio
             def has_workflow_task?: () -> bool
             def clear_workflow_task: () -> void
 
+            # For an activity that a workflow scheduled, the event id of its ActivityTaskScheduled event.
+            # 0 for a local activity, for a standalone activity, and when Core can't read it.
+            attr_reader scheduled_event_id(): ::Integer
+            attr_writer scheduled_event_id(): ::Integer | ::Float
+            def clear_scheduled_event_id: () -> void
+
+            # For a local activity, its origin. All its attempts have the same origin, also attempts that
+            # Lang schedules again after a timer-backed backoff. Unset for other activities.
+            attr_accessor local_activity_origin(): ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin?
+            def has_local_activity_origin?: () -> bool
+            def clear_local_activity_origin: () -> void
+
             type init_map = {
               workflow_namespace: (::String | ::Symbol)?,
               "workflow_namespace" => (::String | ::Symbol)?,
@@ -209,6 +221,10 @@ module Temporalio
               "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
               workflow_task: (::Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt | ::Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt::init_map)?,
               "workflow_task" => (::Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt | ::Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt::init_map)?,
+              scheduled_event_id: (::Integer | ::Float)?,
+              "scheduled_event_id" => (::Integer | ::Float)?,
+              local_activity_origin: (::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin | ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin::init_map)?,
+              "local_activity_origin" => (::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin | ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin::init_map)?,
             }
 
             def initialize: (?init_map initial_value) -> void
@@ -235,6 +251,8 @@ module Temporalio
               | ("run_id" name) -> ::String
               | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
               | ("workflow_task" name) -> ::Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt?
+              | ("scheduled_event_id" name) -> ::Integer
+              | ("local_activity_origin" name) -> ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin?
 
             def []=:
                 ("workflow_namespace" name, (::String | ::Symbol) value) -> void
@@ -258,6 +276,8 @@ module Temporalio
               | ("run_id" name, (::String | ::Symbol) value) -> void
               | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
               | ("workflow_task" name, ::Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt? value) -> void
+              | ("scheduled_event_id" name, (::Integer | ::Float) value) -> void
+              | ("local_activity_origin" name, ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin? value) -> void
           end
 
           # One attempt of a workflow task, from the poll response and the history of that attempt.

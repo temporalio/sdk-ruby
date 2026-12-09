@@ -242,7 +242,7 @@ module Temporalio
           def has_last_heartbeat_time?: () -> bool
           def clear_last_heartbeat_time: () -> void
 
-          # Time the last attempt was started.
+          # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
           attr_reader last_started_time(): ::Google::Protobuf::Timestamp?
           attr_writer last_started_time(): (::Google::Protobuf::Timestamp | ::Time)?
           def has_last_started_time?: () -> bool

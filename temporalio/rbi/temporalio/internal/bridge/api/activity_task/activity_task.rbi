@@ -129,7 +129,9 @@ class Temporalio::Internal::Bridge::Api::ActivityTask::Start
       is_local: T.nilable(T::Boolean),
       run_id: T.nilable(String),
       propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext),
-      workflow_task: T.nilable(Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt)
+      workflow_task: T.nilable(Temporalio::Internal::Bridge::Api::ActivityTask::WorkflowTaskAttempt),
+      scheduled_event_id: T.nilable(Integer),
+      local_activity_origin: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)
     ).void
   end
   def initialize(
@@ -153,7 +155,9 @@ class Temporalio::Internal::Bridge::Api::ActivityTask::Start
     is_local: false,
     run_id: "",
     propagated_nexus_serialization_context: nil,
-    workflow_task: nil
+    workflow_task: nil,
+    scheduled_event_id: 0,
+    local_activity_origin: nil
   )
   end
 
@@ -482,6 +486,42 @@ class Temporalio::Internal::Bridge::Api::ActivityTask::Start
 # Core runs locally keep the value. Unset for other activities.
   sig { void }
   def clear_workflow_task
+  end
+
+  # For an activity that a workflow scheduled, the event id of its ActivityTaskScheduled event.
+# 0 for a local activity, for a standalone activity, and when Core can't read it.
+  sig { returns(Integer) }
+  def scheduled_event_id
+  end
+
+  # For an activity that a workflow scheduled, the event id of its ActivityTaskScheduled event.
+# 0 for a local activity, for a standalone activity, and when Core can't read it.
+  sig { params(value: Integer).void }
+  def scheduled_event_id=(value)
+  end
+
+  # For an activity that a workflow scheduled, the event id of its ActivityTaskScheduled event.
+# 0 for a local activity, for a standalone activity, and when Core can't read it.
+  sig { void }
+  def clear_scheduled_event_id
+  end
+
+  # For a local activity, its origin. All its attempts have the same origin, also attempts that
+# Lang schedules again after a timer-backed backoff. Unset for other activities.
+  sig { returns(T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)) }
+  def local_activity_origin
+  end
+
+  # For a local activity, its origin. All its attempts have the same origin, also attempts that
+# Lang schedules again after a timer-backed backoff. Unset for other activities.
+  sig { params(value: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)).void }
+  def local_activity_origin=(value)
+  end
+
+  # For a local activity, its origin. All its attempts have the same origin, also attempts that
+# Lang schedules again after a timer-backed backoff. Unset for other activities.
+  sig { void }
+  def clear_local_activity_origin
   end
 
   sig { params(field: String).returns(T.untyped) }

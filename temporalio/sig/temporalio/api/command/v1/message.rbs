@@ -94,6 +94,10 @@ module Temporalio
           def has_priority?: () -> bool
           def clear_priority: () -> void
 
+          attr_accessor session_options(): ::Temporalio::Api::Session::V1::ActivitySessionOptions?
+          def has_session_options?: () -> bool
+          def clear_session_options: () -> void
+
           type init_map = {
             activity_id: (::String | ::Symbol)?,
             "activity_id" => (::String | ::Symbol)?,
@@ -121,6 +125,8 @@ module Temporalio
             "use_workflow_build_id" => bool?,
             priority: (::Temporalio::Api::Common::V1::Priority | ::Temporalio::Api::Common::V1::Priority::init_map)?,
             "priority" => (::Temporalio::Api::Common::V1::Priority | ::Temporalio::Api::Common::V1::Priority::init_map)?,
+            session_options: (::Temporalio::Api::Session::V1::ActivitySessionOptions | ::Temporalio::Api::Session::V1::ActivitySessionOptions::init_map)?,
+            "session_options" => (::Temporalio::Api::Session::V1::ActivitySessionOptions | ::Temporalio::Api::Session::V1::ActivitySessionOptions::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -139,6 +145,7 @@ module Temporalio
             | ("request_eager_execution" name) -> bool
             | ("use_workflow_build_id" name) -> bool
             | ("priority" name) -> ::Temporalio::Api::Common::V1::Priority?
+            | ("session_options" name) -> ::Temporalio::Api::Session::V1::ActivitySessionOptions?
 
           def []=:
               ("activity_id" name, (::String | ::Symbol) value) -> void
@@ -154,6 +161,7 @@ module Temporalio
             | ("request_eager_execution" name, bool value) -> void
             | ("use_workflow_build_id" name, bool value) -> void
             | ("priority" name, ::Temporalio::Api::Common::V1::Priority? value) -> void
+            | ("session_options" name, ::Temporalio::Api::Session::V1::ActivitySessionOptions? value) -> void
         end
 
         class RequestCancelActivityTaskCommandAttributes < ::Google::Protobuf::AbstractMessage

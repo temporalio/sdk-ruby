@@ -15,7 +15,8 @@ class Temporalio::Internal::Bridge::Api::ExternalData::LocalActivityMarkerData
       complete_time: T.nilable(Google::Protobuf::Timestamp),
       backoff: T.nilable(Google::Protobuf::Duration),
       original_schedule_time: T.nilable(Google::Protobuf::Timestamp),
-      activation_index: T.nilable(Integer)
+      activation_index: T.nilable(Integer),
+      local_activity_origin: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)
     ).void
   end
   def initialize(
@@ -26,7 +27,8 @@ class Temporalio::Internal::Bridge::Api::ExternalData::LocalActivityMarkerData
     complete_time: nil,
     backoff: nil,
     original_schedule_time: nil,
-    activation_index: 0
+    activation_index: 0,
+    local_activity_origin: nil
   )
   end
 
@@ -167,6 +169,21 @@ class Temporalio::Internal::Bridge::Api::ExternalData::LocalActivityMarkerData
 
   sig { returns(T::Boolean) }
   def has_activation_index?
+  end
+
+  # Replay of a backoff must give the retry its original scheduling identity.
+  sig { returns(T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)) }
+  def local_activity_origin
+  end
+
+  # Replay of a backoff must give the retry its original scheduling identity.
+  sig { params(value: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)).void }
+  def local_activity_origin=(value)
+  end
+
+  # Replay of a backoff must give the retry its original scheduling identity.
+  sig { void }
+  def clear_local_activity_origin
   end
 
   sig { params(field: String).returns(T.untyped) }
