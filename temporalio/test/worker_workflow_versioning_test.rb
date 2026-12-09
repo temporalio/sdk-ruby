@@ -761,10 +761,13 @@ class WorkerWorkflowVersioningTest < Test
           assert_nil child.describe.raw_description.workflow_execution_info.versioning_info.versioning_override
         end
       end
-      first_task = child.fetch_history.events.find do |event|
-        event.event_type == :EVENT_TYPE_WORKFLOW_TASK_COMPLETED
+      first_task = assert_eventually do
+        event = child.fetch_history.events.find do |history_event|
+          history_event.event_type == :EVENT_TYPE_WORKFLOW_TASK_COMPLETED
+        end
+        assert event
+        event
       end
-      assert first_task
       assert_equal first_build_id, first_task.workflow_task_completed_event_attributes.deployment_version.build_id
 
       if override_type == 'auto_upgrade'
