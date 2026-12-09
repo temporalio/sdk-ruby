@@ -8,6 +8,11 @@ module Temporalio
           def invoked_function_arn: -> String
         end
 
+        interface _ShutdownTimer
+          def kill: -> void
+          def join: -> void
+        end
+
         type activity = Activity::Definition | singleton(Activity::Definition) | Activity::Definition::Info
         type workflow = singleton(Workflow::Definition) | Workflow::Definition::Info
         type plugin = Client::Plugin | Worker::Plugin
@@ -45,18 +50,21 @@ module Temporalio
 
         def self.define: (WorkerDeploymentVersion, ?options: Options) ?{ (Options, _Context) -> Options } -> handler
         def self._define: (
-          WorkerDeploymentVersion, options: Options, dependencies: Hash[Symbol, untyped]
+          WorkerDeploymentVersion, options: Options,
+          ?clock: ^() -> Float,
+          ?start_shutdown_timer: ^(Float) { () -> void } -> _ShutdownTimer?
         ) ?{ (Options, _Context) -> Options } -> handler
-        def self._immutable_copy: (untyped) -> untyped
         %a{implicitly-returns-nil}
         def self._invoke: (
-          WorkerDeploymentVersion, Options, _Context, dependencies: Hash[Symbol, untyped]
+          WorkerDeploymentVersion, Options, _Context,
+          clock: ^() -> Float,
+          start_shutdown_timer: ^(Float) { () -> void } -> _ShutdownTimer?
         ) ?{ (Options, _Context) -> Options } -> void
         def self._plugins: (Array[plugin]) -> [Array[Client::Plugin], Array[Worker::Plugin]]
-        def self._client_options: (Options, dependencies: Hash[Symbol, untyped]) -> [[String, String], Hash[Symbol, untyped]]
+        def self._client_options: (Options) -> [[String, String], Hash[Symbol, untyped]]
         def self._worker_options: (Options) -> Hash[Symbol, untyped]
         def self._cleanup: (Logger, String) { () -> untyped } -> untyped
-        def self._default_dependencies: -> Hash[Symbol, untyped]
+        def self._start_shutdown_timer: (Float) { () -> void } -> Thread
       end
     end
   end

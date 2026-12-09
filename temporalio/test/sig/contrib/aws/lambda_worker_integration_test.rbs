@@ -37,7 +37,10 @@ module Contrib
         ?shutdown_hooks: Array[^(Float) -> void]
       ) -> void
       def wait_deployment: (Temporalio::WorkerDeploymentVersion) -> void
-      def invoke: (untyped, Thread::Queue[untyped]) { (?Numeric) -> untyped } -> void
+      def invoke: (
+        untyped, Thread::Queue[untyped],
+        ?clients: Array[Temporalio::Client], ?workers: Array[Temporalio::Worker]
+      ) { (?Numeric) -> untyped } -> void
     end
   end
 end

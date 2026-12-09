@@ -10,7 +10,11 @@ module Contrib
       @delays: Array[Float]
       @cancel: untyped
       @getenv: Hash[String, String]
-      @dependencies: Hash[Symbol, untyped]
+      @profile: Temporalio::EnvConfig::ClientConfigProfile
+      @load_profile: ^(**untyped) -> Temporalio::EnvConfig::ClientConfigProfile
+      @connect_client: ^(*untyped, **untyped) -> Client
+      @create_worker: ^(**untyped) -> Worker
+      @start_shutdown_timer: ^(Float) { () -> void } -> Temporalio::Contrib::Aws::LambdaWorker::_ShutdownTimer?
       def handler: (**untyped) ?{ (Temporalio::Contrib::Aws::LambdaWorker::Options, Context) -> Temporalio::Contrib::Aws::LambdaWorker::Options } -> untyped
       def context: (?String, ?remaining: Numeric) -> Context
 

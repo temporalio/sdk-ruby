@@ -5,8 +5,8 @@ require 'rake'
 Rake.application.init
 Rake.application.load_rakefile
 
-# rake-compiler can normalize linux-gnu to linux and omit the native task. Cross mode replaces the gem's
-# compilation prerequisites so packaging does not try to link an ARM extension with the host's x86 compiler.
+# The dock image disables host native tasks, but rake-compiler's cross task still requires one to rewire.
+# Cross mode also keeps gem packaging from compiling for the host after building the target extension.
 Rake::Task.define_task(:native)
 Rake::Task[:cross].invoke
 Rake::Task["native:#{ENV.fetch('RUBY_TARGET')}"].invoke

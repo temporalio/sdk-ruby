@@ -25,6 +25,10 @@ The custom builder matches the release build's protoc pin; the base cross-compil
 not include the required compiler. The build script also keeps gem packaging in cross-compilation mode
 instead of recompiling for the builder's host Ruby.
 
+The dock image sets `RAKE_EXTENSION_TASK_NO_NATIVE=true`, but rake-compiler's `cross` task still
+expects a `native` task to exist. The helper supplies that task before entering cross mode.
+These are native-gem build-tool interactions, not Lambda runtime requirements.
+
 The generated gem is written to `temporalio/pkg/` (repository-relative). Supply that gem to the
 application sample; do not substitute a macOS extension or an uncompiled source gem.
 

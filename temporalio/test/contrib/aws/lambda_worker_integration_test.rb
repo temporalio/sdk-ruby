@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'minitest/mock'
 require 'opentelemetry/sdk'
 require 'temporalio/contrib/aws/lambda_worker'
 require 'temporalio/contrib/open_telemetry'
@@ -144,34 +145,24 @@ module Contrib
         workers = []
         task_queue = "lambda-#{SecureRandom.uuid}"
         version = Temporalio::WorkerDeploymentVersion.new(deployment_name: task_queue, build_id: 'v1')
-        defaults = LambdaWorker.send(:_default_dependencies)
         handler = LambdaWorker.send(
           :_define, version,
           options: LambdaWorker::Options.new(
             task_queue:, workflows: [WaitingWorkflow], activities: [GreetingActivity],
             default_versioning_behavior: behavior,
             plugins: [OverridePlugin.new] + plugins, shutdown_hooks:,
+            client_options: env.client.connection.options.to_h.except(:payload_limits).merge(
+              namespace: env.client.namespace
+            ),
             worker_options: { graceful_shutdown_period: 0, plugins: [WorkerOnlyPlugin.new] }
           ),
-          dependencies: defaults.merge(
-            load_client_options: lambda do |_path|
-              [[env.client.connection.target_host, env.client.namespace],
-               env.client.connection.options.to_h.except(:target_host, :payload_limits)]
-            end,
-            connect_client: lambda do |*args, **kwargs|
-              defaults.fetch(:connect_client).call(*args, **kwargs).tap { |client| clients << client }
-            end,
-            create_worker: lambda do |**kwargs|
-              defaults.fetch(:create_worker).call(**kwargs).tap { |worker| workers << worker }
-            end,
-            start_shutdown_timer: lambda do |_delay, &cancel|
-              timers << cancel
-              nil
-            end
-          )
+          start_shutdown_timer: lambda do |_delay, &cancel|
+            timers << cancel
+            nil
+          end
         )
         handle = env.client.workflow_handle(SecureRandom.uuid)
-        invoke(handler, timers) do
+        invoke(handler, timers, clients:, workers:) do
           wait_deployment(version)
           env.client.start_workflow(
             WaitingWorkflow, 'Ruby', id: handle.id, task_queue:,
@@ -182,7 +173,7 @@ module Contrib
         assert workers.first._bridge_worker.finalized?
         refute clients.first.connection.connected?
         handle.signal(:finish)
-        invoke(handler, timers) { assert_equal 'Hello, Ruby!', handle.result }
+        invoke(handler, timers, clients:, workers:) { assert_equal 'Hello, Ruby!', handle.result }
         assert_equal 2, workers.length
         refute_equal clients[0].connection.identity, clients[1].connection.identity
         workers.each do |worker|
@@ -240,23 +231,19 @@ module Contrib
         attempts = Queue.new
         task_queue = SecureRandom.uuid
         version = Temporalio::WorkerDeploymentVersion.new(deployment_name: task_queue, build_id: 'v1')
-        defaults = LambdaWorker.send(:_default_dependencies)
         handler = LambdaWorker.send(
           :_define, version,
           options: LambdaWorker::Options.new(
             task_queue:, workflows: [RetryingWorkflow], activities: [RetryingActivity.new(attempts)],
+            client_options: env.client.connection.options.to_h.except(:payload_limits).merge(
+              namespace: env.client.namespace
+            ),
             worker_options: { graceful_shutdown_period: 0 }
           ),
-          dependencies: defaults.merge(
-            load_client_options: lambda do |_path|
-              [[env.client.connection.target_host, env.client.namespace],
-               env.client.connection.options.to_h.except(:target_host, :payload_limits)]
-            end,
-            start_shutdown_timer: lambda do |_delay, &cancel|
-              timers << cancel
-              nil
-            end
-          )
+          start_shutdown_timer: lambda do |_delay, &cancel|
+            timers << cancel
+            nil
+          end
         )
         handle = env.client.workflow_handle(SecureRandom.uuid)
         invoke(handler, timers) do
@@ -299,13 +286,21 @@ module Contrib
         end
       end
 
-      def invoke(handler, timers, &)
-        invocation = Thread.new { handler.call({}, Context.new(SecureRandom.uuid, 'arn:local')) }
-        cancel = Timeout.timeout(30) { timers.pop }
-        Timeout.timeout(30, &)
-      ensure
-        cancel&.call
-        Timeout.timeout(30) { invocation&.value }
+      def invoke(handler, timers, clients: [], workers: [], &)
+        connect = Temporalio::Client.method(:connect)
+        create_worker = Temporalio::Worker.method(:new)
+        connect_and_record = ->(*args, **kwargs) { connect.call(*args, **kwargs).tap { |c| clients << c } }
+        create_and_record = ->(**kwargs) { create_worker.call(**kwargs).tap { |w| workers << w } }
+        Temporalio::Client.stub(:connect, connect_and_record) do # steep:ignore NoMethod
+          Temporalio::Worker.stub(:new, create_and_record) do # steep:ignore NoMethod
+            invocation = Thread.new { handler.call({}, Context.new(SecureRandom.uuid, 'arn:local')) }
+            cancel = Timeout.timeout(30) { timers.pop }
+            Timeout.timeout(30, &)
+          ensure
+            cancel&.call
+            Timeout.timeout(30) { invocation&.value }
+          end
+        end
       end
     end
   end

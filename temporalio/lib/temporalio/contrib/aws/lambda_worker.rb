@@ -45,7 +45,7 @@ module Temporalio
           :default_versioning_behavior, :shutdown_buffer, :shutdown_hooks, :plugins
         )
 
-        # Immutable handler configuration. SDK objects in the collections are shared, not cloned.
+        # Handler configuration. Nested values and SDK objects are shared, not cloned.
         class Options
           # Create options for a Lambda worker.
           #
@@ -103,21 +103,16 @@ module Temporalio
             # Steep cannot see the keyword constructor synthesized by Data.define.
             # steep:ignore:start
             super(
-              task_queue: LambdaWorker._immutable_copy(task_queue),
-              activities: LambdaWorker._immutable_copy(activities),
-              workflows: LambdaWorker._immutable_copy(workflows),
-              client_options: LambdaWorker._immutable_copy(client_options),
-              worker_options: LambdaWorker._immutable_copy(worker_options),
+              task_queue:,
+              activities: activities.dup.freeze,
+              workflows: workflows.dup.freeze,
+              client_options: client_options.dup.freeze,
+              worker_options: worker_options.dup.freeze,
               default_versioning_behavior:, shutdown_buffer:,
-              shutdown_hooks: LambdaWorker._immutable_copy(shutdown_hooks),
-              plugins: LambdaWorker._immutable_copy(plugins)
+              shutdown_hooks: shutdown_hooks.dup.freeze,
+              plugins: plugins.dup.freeze
             )
             # steep:ignore:end
-          end
-
-          # Return new options without sharing mutable collections with the caller.
-          def with(**kwargs)
-            self.class.new(**to_h, **kwargs)
           end
         end
 
@@ -164,11 +159,14 @@ module Temporalio
           # @yieldreturn [Options] Configuration for this invocation.
           # @return [Proc] Handler accepting positional `(event, context)` or Ruby Lambda's `event:, context:` keywords.
           def define(version, options: Options.new, &configure)
-            _define(version, options:, dependencies: _default_dependencies, &configure)
+            _define(version, options:, &configure)
           end
 
           # @!visibility private
-          def _define(version, options:, dependencies:, &configure)
+          def _define(
+            version, options:, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) },
+            start_shutdown_timer: ->(delay, &cancel) { _start_shutdown_timer(delay, &cancel) }, &configure
+          )
             unless version.is_a?(WorkerDeploymentVersion) &&
                    version.deployment_name.is_a?(String) && !version.deployment_name.strip.empty? &&
                    version.build_id.is_a?(String) && !version.build_id.strip.empty?
@@ -185,37 +183,22 @@ module Temporalio
               raise 'Lambda handler is already running an invocation' unless invocation_mutex.try_lock
 
               begin
-                _invoke(version, options, context, dependencies:, &configure)
+                _invoke(version, options, context, clock:, start_shutdown_timer:, &configure)
               ensure
                 invocation_mutex.unlock
               end
             end
           end
 
-          # @!visibility private
-          def _immutable_copy(value)
-            case value
-            when Hash
-              value.to_h { |key, item| [_immutable_copy(key), _immutable_copy(item)] }.freeze
-            when Array
-              value.map { |item| _immutable_copy(item) }.freeze
-            when String
-              value.dup.freeze
-            else
-              value
-            end
-          end
-
           private
 
-          def _invoke(version, options, context, dependencies:)
+          def _invoke(version, options, context, clock:, start_shutdown_timer:)
             remaining = Float(context.get_remaining_time_in_millis) or raise TypeError, 'Invalid remaining time'
             remaining /= 1000
             unless remaining.finite? && remaining.positive?
               raise ArgumentError, 'Lambda remaining time must be finite and positive'
             end
 
-            clock = dependencies.fetch(:clock)
             deadline = clock.call + remaining
             identity = "#{context.aws_request_id}@#{context.invoked_function_arn}"
             context_values = [context.aws_request_id, context.invoked_function_arn]
@@ -229,7 +212,7 @@ module Temporalio
             client = nil
             # @type var worker: Worker?
             worker = nil
-            # @type var timer: Thread?
+            # @type var timer: _ShutdownTimer?
             timer = nil
             begin
               options = yield(options, context) if block_given?
@@ -237,12 +220,12 @@ module Temporalio
 
               logger = options.client_options.fetch(:logger, logger)
               hooks = options.shutdown_hooks
-              task_queue = options.task_queue || dependencies.fetch(:getenv).call('TEMPORAL_TASK_QUEUE')
+              task_queue = options.task_queue || ENV.fetch('TEMPORAL_TASK_QUEUE', nil)
               unless task_queue.is_a?(String) && !task_queue.strip.empty?
                 raise ArgumentError, 'task_queue must be set or TEMPORAL_TASK_QUEUE must be present'
               end
 
-              client_args, client_options = _client_options(options, dependencies:)
+              client_args, client_options = _client_options(options)
               worker_options = _worker_options(options)
               client_plugins, worker_plugins = _plugins(
                 options.plugins + client_options.fetch(:plugins, []) + worker_options.fetch(:plugins, [])
@@ -253,19 +236,19 @@ module Temporalio
               raise 'Lambda timeout leaves too little time for work' unless work_time.positive?
 
               logger.warn("Lambda worker has only #{work_time.round(3)} seconds for work") if work_time < 5
-              timer = dependencies.fetch(:start_shutdown_timer).call(work_time, &cancel)
-              client = dependencies.fetch(:connect_client).call(
-                *client_args, **client_options, identity:, plugins: client_plugins + [enforcement]
+              timer = start_shutdown_timer.call(work_time) { cancel.call }
+              connected_client = Client.connect(
+                client_args[0], client_args[1], **client_options, identity:, plugins: client_plugins + [enforcement]
               )
+              client = connected_client
               return if cancellation.canceled?
 
               # Client plugins propagate first, but worker-local plugins run later; enforcement must remain last.
-              worker = dependencies.fetch(:create_worker).call(
+              worker = Worker.new(
                 **worker_options,
-                client:, task_queue:, activities: options.activities, workflows: options.workflows,
+                client: connected_client, task_queue:, activities: options.activities, workflows: options.workflows,
                 plugins: worker_plugins + [enforcement]
               )
-              raise 'Worker factory returned no worker' unless worker
 
               worker.run(cancellation:, shutdown_signals: [])
               nil
@@ -300,16 +283,22 @@ module Temporalio
             [client_plugins, worker_plugins]
           end
 
-          def _client_options(options, dependencies:)
-            getenv = dependencies.fetch(:getenv)
-            path = getenv.call('TEMPORAL_CONFIG_FILE')
+          def _client_options(options)
+            path = ENV.fetch('TEMPORAL_CONFIG_FILE', nil)
             if path.nil? || path.empty?
-              root = getenv.call('LAMBDA_TASK_ROOT')
+              root = ENV.fetch('LAMBDA_TASK_ROOT', nil)
               path = File.join(root.nil? || root.empty? ? Dir.pwd : root, 'temporal.toml')
               path = nil unless File.file?(path)
             end
-            args, loaded = dependencies.fetch(:load_client_options).call(path)
+            profile = if path
+                        EnvConfig::ClientConfigProfile.load(config_source: Pathname.new(path))
+                      else
+                        EnvConfig::ClientConfigProfile.load(disable_file: true)
+                      end
             overrides = options.client_options.dup
+            # Resolve API-key-dependent TLS defaults before conversion loses the distinction between absent and false.
+            profile = profile.with(api_key: overrides[:api_key]) if overrides.key?(:api_key)
+            args, loaded = profile.to_client_connect_options
             target_host = overrides.delete(:target_host) || args[0]
             namespace = overrides.delete(:namespace) || args[1]
             unless target_host.is_a?(String) && !target_host.empty? && namespace.is_a?(String) && !namespace.empty?
@@ -339,26 +328,11 @@ module Temporalio
             end
           end
 
-          def _default_dependencies
-            {
-              clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) },
-              getenv: ->(name) { ENV.fetch(name, nil) },
-              load_client_options: lambda do |path|
-                if path
-                  EnvConfig::ClientConfig.load_client_connect_options(config_source: Pathname.new(path))
-                else
-                  EnvConfig::ClientConfig.load_client_connect_options(disable_file: true)
-                end
-              end,
-              connect_client: Client.method(:connect),
-              create_worker: Worker.method(:new),
-              start_shutdown_timer: lambda do |delay, &cancel|
-                Thread.new do
-                  sleep(delay)
-                  cancel.call
-                end
-              end
-            }.freeze
+          def _start_shutdown_timer(delay, &cancel)
+            Thread.new do
+              sleep(delay)
+              cancel.call
+            end
           end
         end
       end
