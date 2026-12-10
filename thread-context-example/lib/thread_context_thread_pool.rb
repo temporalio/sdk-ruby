@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class ThreadContextThreadPool
   # Much of this logic taken from
   # https://github.com/ruby-concurrency/concurrent-ruby/blob/044020f44b36930b863b930f3ee8fa1e9f750469/lib/concurrent-ruby/concurrent/executor/ruby_thread_pool_executor.rb,
@@ -59,6 +61,12 @@ class ThreadContextThreadPool
   end
 
   # Execute the given block in a thread. The block should be built to never raise and need no arguments.
+  #
+  # If the block raises a StandardError, its thread is never marked ready again
+  # and so it leaks. The blocks the SDK passes through
+  # ThreadContextActivityExecutor already rescue everything, including errors
+  # from activity code, so this matters only for other blocks submitted here
+  # directly.
   #
   # @yield Block to execute.
   def execute(&block)
@@ -147,7 +155,7 @@ class ThreadContextThreadPool
 
   private
 
-  def locked_assign_worker(&block) # rubocop:disable Naming/PredicateMethod
+  def locked_assign_worker(&block)
     # keep growing if the pool is not at the minimum yet
     worker, = @ready.pop || locked_add_busy_worker
     if worker
@@ -241,7 +249,7 @@ class ThreadContextThreadPool
                 rescue StandardError => e
                   # Ignore
                   warn("Unexpected execute block error: #{e.full_message}")
-                rescue Exception => e # rubocop:disable Lint/RescueException
+                rescue Exception => e
                   warn("Unexpected execute block exception: #{e.full_message}")
                   my_pool._worker_died(self)
                   throw :stop
@@ -251,7 +259,7 @@ class ThreadContextThreadPool
           end
         end
       end
-      @thread.name = "temporal-thread-#{id}"
+      @thread.name = "thread-context-pool-#{id}"
     end
 
     # @!visibility private

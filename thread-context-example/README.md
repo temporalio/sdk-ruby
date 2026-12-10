@@ -45,7 +45,10 @@ and eventually wedges the worker**, so a context must not raise.
 
 ## Running
 
-Needs a Temporal server already running:
+With the `temporal` CLI on your PATH, `./run-demo.sh` starts a dev server, runs the demo against
+it, and stops the server afterwards. It uses port 7233 unless you set `TEMPORAL_PORT`.
+
+Or, run the server and demo separately:
 
 ```bash
 temporal server start-dev          # in another terminal
