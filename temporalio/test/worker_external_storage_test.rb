@@ -78,6 +78,36 @@ class WorkerExternalStorageTest < Test
     end
   end
 
+  def test_workflow_payloads_are_stored_as_encoded_references_when_enabled
+    client = client_with_storage(InMemoryStorageDriver.new, payload_codec: Base64Codec.new, encode_references: true)
+    execute_workflow(
+      StorageWorkflow, 'start-input',
+      activities: [StorageActivity],
+      memo: { 'memo-key' => 'memo-value' },
+      client:,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      assert_equal 'update got update-input', handle.execute_update(StorageWorkflow.echo_update, 'update-input')
+      handle.signal(StorageWorkflow.finish, 'signal-input')
+      assert_equal 'activity got start-input signal-input', handle.result
+      assert_equal 'memo-value', handle.describe.memo['memo-key']
+
+      events = handle.fetch_history_events
+      attrs = first_attrs(events, :workflow_execution_started_event_attributes)
+      assert_encoded_reference attrs.input.payloads.first
+      assert_encoded_reference attrs.memo.fields['memo-key']
+      assert_encoded_reference first_attrs(events, :activity_task_scheduled_event_attributes).input.payloads.first
+      assert_encoded_reference first_attrs(events, :activity_task_completed_event_attributes).result.payloads.first
+      assert_encoded_reference first_attrs(events, :workflow_execution_signaled_event_attributes).input.payloads.first
+      assert_encoded_reference first_attrs(events, :workflow_execution_update_accepted_event_attributes)
+        .accepted_request.input.args.payloads.first
+      assert_encoded_reference first_attrs(events, :workflow_execution_update_completed_event_attributes)
+        .outcome.success.payloads.first
+      assert_encoded_reference first_attrs(events, :workflow_execution_completed_event_attributes)
+        .result.payloads.first
+    end
+  end
+
   def test_client_without_storage_cannot_read_stored_result
     execute_workflow(
       StorageWorkflow, 'start-input',
@@ -239,7 +269,7 @@ class WorkerExternalStorageTest < Test
   def test_worker_reads_encoded_reference
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver, payload_codec: Base64Codec.new)
-    # Ruby does not write encoded references yet, so the input is written as another SDK would
+    # Ruby writes plain references by default, so the input is written as another SDK would
     execute_workflow(
       EchoWorkflow, Temporalio::Converters::RawValue.new(encoded_reference(driver, 'start-input')),
       client:,
@@ -1296,12 +1326,15 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def client_with_storage(driver, payload_codec: nil, failure_converter: Temporalio::Converters::FailureConverter.default)
-    data_converter = Temporalio::Converters::DataConverter.new(
-      failure_converter:,
-      payload_codec:,
-      external_storage: Temporalio::Converters::ExternalStorage.new(drivers: [driver], payload_size_threshold: 0)
-    )
+  def client_with_storage(
+    driver,
+    payload_codec: nil,
+    failure_converter: Temporalio::Converters::FailureConverter.default,
+    encode_references: false
+  )
+    external_storage = Temporalio::Converters::ExternalStorage.new(drivers: [driver], payload_size_threshold: 0)
+    external_storage._encode_references = encode_references
+    data_converter = Temporalio::Converters::DataConverter.new(failure_converter:, payload_codec:, external_storage:)
     Temporalio::Client.new(**env.client.options.with(data_converter:).to_h) # steep:ignore InsufficientKeywordArguments
   end
 
@@ -1368,5 +1401,12 @@ class WorkerExternalStorageTest < Test
 
   def assert_reference(payload)
     assert References.reference?(payload), "Expected a reference, got metadata #{payload.metadata.to_h}"
+  end
+
+  def assert_encoded_reference(payload)
+    assert References.marked_reference?(payload), "Expected a marked reference, got metadata #{payload.metadata.to_h}"
+    assert_equal 'test/base64', payload.metadata['encoding']
+    refute_empty payload.external_payloads
+    assert_reference Base64Codec.new.decode([payload]).first
   end
 end

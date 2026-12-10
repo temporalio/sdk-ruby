@@ -11,6 +11,10 @@ module Temporalio
         Array[Api::Common::V1::Payload] payloads,
         payload_codec: Converters::PayloadCodec?
       ) -> Array[Api::Common::V1::Payload]
+      def self.encode_references: (
+        Array[Api::Common::V1::Payload] payloads,
+        payload_codec: Converters::PayloadCodec?
+      ) -> Array[Api::Common::V1::Payload]
       def self.parse_reference: (
         Api::Common::V1::Payload payload
       ) -> Api::Sdk::V1::ExternalStorageReference?

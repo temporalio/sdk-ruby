@@ -8,6 +8,7 @@ module Temporalio
       attr_reader drivers: Array[StorageDriver]
       attr_reader driver_selector: driverSelector
       attr_reader payload_size_threshold: Integer
+      attr_accessor _encode_references: bool
 
       @drivers_by_name: Hash[String, StorageDriver]
 
