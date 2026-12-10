@@ -44,6 +44,10 @@ module Temporalio
       def to_failure: (Exception error) -> Api::Failure::V1::Failure
       def from_failure: (Api::Failure::V1::Failure failure) -> Exception
 
+      private def encode_references: (
+        Array[Api::Common::V1::Payload] payloads
+      ) -> Array[Api::Common::V1::Payload]
+
       private def set_storage: (
         ExternalStorage? external_storage,
         namespace: String?,

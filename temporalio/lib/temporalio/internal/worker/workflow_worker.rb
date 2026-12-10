@@ -353,10 +353,12 @@ module Temporalio
           payload_codec = @payload_codec
           external_storage = @external_storage
           storage_runner = @storage_runner
+          encode_references = external_storage&._encode_references
           Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
             replace_payloads_on_visit(payload_or_payloads) do |payloads|
               payloads = payload_codec.encode(payloads) if payload_codec
               payloads = storage_runner.store(payloads.to_a, target:, metrics:) if external_storage
+              payloads = ExternalStorageReferences.encode_references(payloads, payload_codec:) if encode_references
               payloads
             end
           end

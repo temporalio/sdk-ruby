@@ -26,6 +26,12 @@ module Temporalio
       #   offloaded; smaller ones are left inline. Zero offloads every payload.
       attr_reader :payload_size_threshold
 
+      # @return [Boolean] Whether references written with this storage are encoded with the payload codec and marked.
+      #   Off by default, because SDK releases that cannot read encoded references are still in use.
+      #
+      # @!visibility private
+      attr_accessor :_encode_references
+
       # Create external storage configuration.
       #
       # @param drivers [Array<StorageDriver>] Drivers available for storing and retrieving payloads. At least one is
@@ -70,6 +76,7 @@ module Temporalio
         # Normalized so callers never have to distinguish the single-driver case.
         @driver_selector = driver_selector || ->(_context, _payload) { @drivers.first }
         @payload_size_threshold = payload_size_threshold
+        @_encode_references = false
       end
 
       # Get the driver registered under the given name.

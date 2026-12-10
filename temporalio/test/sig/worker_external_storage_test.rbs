@@ -192,7 +192,8 @@ class WorkerExternalStorageTest < Test
   def client_with_storage: (
     Temporalio::Converters::StorageDriver driver,
     ?payload_codec: Temporalio::Converters::PayloadCodec?,
-    ?failure_converter: Temporalio::Converters::FailureConverter
+    ?failure_converter: Temporalio::Converters::FailureConverter,
+    ?encode_references: bool
   ) -> Temporalio::Client
   def encoded_reference: (
     Temporalio::Converters::StorageDriver driver,
@@ -213,4 +214,5 @@ class WorkerExternalStorageTest < Test
   ) -> Temporalio::Client::AsyncActivityHandle
   def first_attrs: (Enumerable[untyped] events, Symbol attrs_method) -> untyped
   def assert_reference: (Temporalio::Api::Common::V1::Payload payload) -> void
+  def assert_encoded_reference: (Temporalio::Api::Common::V1::Payload payload) -> void
 end

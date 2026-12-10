@@ -88,4 +88,10 @@ class Temporalio::Converters::DataConverter
     ).void
   end
   def set_storage(external_storage, namespace:, target:); end
+
+  sig do
+    params(payloads: T::Array[Temporalio::Api::Common::V1::Payload])
+      .returns(T::Array[Temporalio::Api::Common::V1::Payload])
+  end
+  def encode_references(payloads); end
 end
