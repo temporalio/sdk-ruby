@@ -49,6 +49,17 @@ module Temporalio
       def initialize: (Activity::CancellationDetails details) -> void
     end
 
+    class ExternalStorageError < Error
+    end
+
+    class ExternalStorageNotConfiguredError < ExternalStorageError
+      def initialize: (?String message) -> void
+    end
+
+    class ExternalStorageReferenceDecodeError < ExternalStorageError
+      def initialize: (?String message) -> void
+    end
+
     class RPCError < Error
       attr_reader code: Code::enum
 

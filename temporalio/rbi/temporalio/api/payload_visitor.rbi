@@ -85,6 +85,9 @@ sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_create_billing_report_response(value); end
   
   sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_create_caller_rate_limit_response(value); end
+  
+  sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_create_connectivity_rule_response(value); end
   
   sig { params(value: Object).void }
@@ -103,6 +106,9 @@ sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_create_nexus_endpoint_response(value); end
   
   sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_create_project_response(value); end
+  
+  sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_create_service_account_response(value); end
   
   sig { params(value: Object).void }
@@ -116,6 +122,9 @@ sig { params(value: Object).void }
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_delete_api_key_response(value); end
+  
+  sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_delete_caller_rate_limit_response(value); end
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_delete_connectivity_rule_response(value); end
@@ -134,6 +143,9 @@ sig { params(value: Object).void }
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_delete_nexus_endpoint_response(value); end
+  
+  sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_delete_project_response(value); end
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_delete_service_account_response(value); end
@@ -157,6 +169,12 @@ sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_get_nexus_endpoints_response(value); end
   
   sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_move_namespace_to_project_response(value); end
+  
+  sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_move_nexus_endpoint_to_project_response(value); end
+  
+  sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_remove_user_group_member_response(value); end
   
   sig { params(value: Object).void }
@@ -166,10 +184,19 @@ sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_set_service_account_namespace_access_response(value); end
   
   sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_set_service_account_project_access_response(value); end
+  
+  sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_set_user_group_namespace_access_response(value); end
   
   sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_set_user_group_project_access_response(value); end
+  
+  sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_set_user_namespace_access_response(value); end
+  
+  sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_set_user_project_access_response(value); end
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_update_account_audit_log_sink_response(value); end
@@ -179,6 +206,9 @@ sig { params(value: Object).void }
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_update_api_key_response(value); end
+  
+  sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_update_caller_rate_limit_response(value); end
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_update_custom_role_response(value); end
@@ -197,6 +227,9 @@ sig { params(value: Object).void }
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_update_nexus_endpoint_response(value); end
+  
+  sig { params(value: Object).void }
+  def api_cloud_cloudservice_v1_update_project_response(value); end
   
   sig { params(value: Object).void }
   def api_cloud_cloudservice_v1_update_service_account_response(value); end
@@ -251,6 +284,12 @@ sig { params(value: Object).void }
   
   sig { params(value: Object).void }
   def api_command_v1_upsert_workflow_search_attributes_command_attributes(value); end
+  
+  sig { params(value: Object).void }
+  def api_common_v1_callback(value); end
+  
+  sig { params(value: Object).void }
+  def api_common_v1_callback_nexus_handler(value); end
   
   sig { params(value: Object).void }
   def api_common_v1_header(value); end
@@ -391,6 +430,12 @@ sig { params(value: Object).void }
   def api_history_v1_workflow_execution_failed_event_attributes(value); end
   
   sig { params(value: Object).void }
+  def api_history_v1_workflow_execution_options_updated_event_attributes(value); end
+  
+  sig { params(value: Object).void }
+  def api_history_v1_workflow_execution_options_updated_event_attributes_workflow_update_options_update(value); end
+  
+  sig { params(value: Object).void }
   def api_history_v1_workflow_execution_signaled_event_attributes(value); end
   
   sig { params(value: Object).void }
@@ -449,6 +494,9 @@ sig { params(value: Object).void }
   
   sig { params(value: Object).void }
   def api_nexus_v1_start_operation_response_sync(value); end
+  
+  sig { params(value: Object).void }
+  def api_nexusoperation_v1_callback_info(value); end
   
   sig { params(value: Object).void }
   def api_operatorservice_v1_create_nexus_endpoint_request(value); end
@@ -718,6 +766,9 @@ sig { params(value: Object).void }
   def api_workflowservice_v1_start_activity_execution_request(value); end
   
   sig { params(value: Object).void }
+  def api_workflowservice_v1_start_activity_execution_response(value); end
+  
+  sig { params(value: Object).void }
   def api_workflowservice_v1_start_batch_operation_request(value); end
   
   sig { params(value: Object).void }
@@ -821,6 +872,9 @@ sig { params(value: Object).void }
   
   sig { params(value: Object).void }
   def coresdk_workflow_activation_workflow_activation_job(value); end
+  
+  sig { params(value: Object).void }
+  def coresdk_workflow_commands_cancel_workflow_execution(value); end
   
   sig { params(value: Object).void }
   def coresdk_workflow_commands_complete_workflow_execution(value); end

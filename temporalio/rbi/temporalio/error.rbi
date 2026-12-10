@@ -5,6 +5,16 @@ class Temporalio::Error < ::StandardError
   def self.canceled?(error); end
 end
 
+class Temporalio::Error::InvalidVersioningOverrideError < ::Temporalio::Error::Failure
+  sig { void }
+  def initialize; end
+end
+
+class Temporalio::Error::NamespaceNotFoundError < ::Temporalio::Error::Failure
+  sig { void }
+  def initialize; end
+end
+
 class Temporalio::Error::WorkflowAlreadyStartedError < ::Temporalio::Error::Failure
   sig { params(workflow_id: String, workflow_type: String, run_id: T.nilable(String)).void }
   def initialize(workflow_id:, workflow_type:, run_id:); end
@@ -279,6 +289,22 @@ end
 class Temporalio::Error::ScheduleAlreadyRunningError < ::Temporalio::Error
   sig { void }
   def initialize; end
+end
+
+class Temporalio::Error::ExternalStorageError < ::Temporalio::Error; end
+
+class Temporalio::Error::ExternalStorageNotConfiguredError < ::Temporalio::Error::ExternalStorageError
+  extend T::Sig
+
+  sig { params(message: String).void }
+  def initialize(message = T.unsafe(nil)); end
+end
+
+class Temporalio::Error::ExternalStorageReferenceDecodeError < ::Temporalio::Error::ExternalStorageError
+  extend T::Sig
+
+  sig { params(message: String).void }
+  def initialize(message = T.unsafe(nil)); end
 end
 
 class Temporalio::Error::RPCError < ::Temporalio::Error

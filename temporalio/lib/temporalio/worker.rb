@@ -395,15 +395,15 @@ module Temporalio
     # @param logger [Logger] Logger to override client logger with. Default is the client logger.
     # @param max_cached_workflows [Integer] Number of workflows held in cache for use by sticky task queue. If set to 0,
     #   workflow caching and sticky queuing are disabled.
-    # @param max_concurrent_workflow_task_polls [Integer] Maximum number of concurrent poll workflow task requests we
-    #   will perform at a time on this worker's task queue.
+    # @param max_concurrent_workflow_task_polls [Integer, nil] Maximum number of concurrent poll workflow task requests
+    #   we will perform at a time on this worker's task queue.
     # @param nonsticky_to_sticky_poll_ratio [Float] `max_concurrent_workflow_task_polls` * this number = the number of
     #   max pollers that will be allowed for the nonsticky queue when sticky tasks are enabled. If both defaults are
     #   used, the sticky queue will allow 4 max pollers while the nonsticky queue will allow one. The minimum for either
     #   poller is 1, so if `max_concurrent_workflow_task_polls` is 1 and sticky queues are enabled, there will be 2
     #   concurrent polls.
-    # @param max_concurrent_activity_task_polls [Integer] Maximum number of concurrent poll activity task requests we
-    #   will perform at a time on this worker's task queue.
+    # @param max_concurrent_activity_task_polls [Integer, nil] Maximum number of concurrent poll activity task requests
+    #   we will perform at a time on this worker's task queue.
     # @param no_remote_activities [Boolean] If true, this worker will only handle workflow tasks and local activities,
     #   it will not poll for activity tasks.
     # @param sticky_queue_schedule_to_start_timeout [Float] How long a workflow task is allowed to sit on the sticky
@@ -441,8 +441,9 @@ module Temporalio
     #   `workflow_failure_exception_type` on the workflow definition class itself. If {::Exception} is set, it
     #   effectively will fail a workflow/update in all user exception cases.
     # @param workflow_payload_codec_thread_pool [ThreadPool, nil] Thread pool to run payload codec encode/decode within.
-    #   This is required if a payload codec exists and the worker is not fiber based. Codecs can potentially block
-    #   execution which is why they need to be run in the background.
+    #   This is also used for external storage. It is required if a payload codec or external storage exists and the
+    #   worker is not fiber based. Codecs and storage drivers can potentially block execution which is why they need to
+    #   be run in the background.
     # @param unsafe_workflow_io_enabled [Boolean] If false, the default, workflow code that invokes io_wait on the fiber
     #   scheduler will fail. Instead of setting this to true, users are encouraged to use {Workflow::Unsafe.io_enabled}
     #   with a block for narrower enabling of IO.
@@ -450,9 +451,9 @@ module Temporalio
     # @param patch_activation_callback [Proc, nil] Experimental callback to decide whether the first non-replay call to
     #   {Workflow.patched} for a patch ID should activate that patch. The callback receives a {PatchActivationInput} and
     #   must return `true` to activate the patch or `false` to leave it inactive.
-    # @param workflow_task_poller_behavior [PollerBehavior] Specify the behavior of workflow task
+    # @param workflow_task_poller_behavior [PollerBehavior, nil] Specify the behavior of workflow task
     #   polling. Defaults to a 5-poller maximum.
-    # @param activity_task_poller_behavior [PollerBehavior] Specify the behavior of activity task
+    # @param activity_task_poller_behavior [PollerBehavior, nil] Specify the behavior of activity task
     #   polling. Defaults to a 5-poller maximum.
     # @param debug_mode [Boolean] If true, deadlock detection is disabled. Deadlock detection will fail workflow tasks
     #   if they block the thread for too long. This defaults to true if the `TEMPORAL_DEBUG` environment variable is
@@ -473,9 +474,9 @@ module Temporalio
       identity: nil,
       logger: client.options.logger,
       max_cached_workflows: 1000,
-      max_concurrent_workflow_task_polls: 5,
+      max_concurrent_workflow_task_polls: nil,
       nonsticky_to_sticky_poll_ratio: 0.2,
-      max_concurrent_activity_task_polls: 5,
+      max_concurrent_activity_task_polls: nil,
       no_remote_activities: false,
       sticky_queue_schedule_to_start_timeout: 10,
       max_heartbeat_throttle_interval: 60,
@@ -491,12 +492,19 @@ module Temporalio
       unsafe_workflow_io_enabled: false,
       deployment_options: Worker.default_deployment_options,
       patch_activation_callback: nil,
-      workflow_task_poller_behavior: PollerBehavior::SimpleMaximum.new(max_concurrent_workflow_task_polls),
-      activity_task_poller_behavior: PollerBehavior::SimpleMaximum.new(max_concurrent_activity_task_polls),
+      workflow_task_poller_behavior: nil,
+      activity_task_poller_behavior: nil,
       debug_mode: %w[true 1].include?(ENV['TEMPORAL_DEBUG'].to_s.downcase),
       disable_payload_error_limit: false
     )
       Internal::ProtoUtils.assert_non_reserved_name(task_queue)
+
+      if max_concurrent_workflow_task_polls
+        workflow_task_poller_behavior ||= PollerBehavior::SimpleMaximum.new(max_concurrent_workflow_task_polls)
+      end
+      if max_concurrent_activity_task_polls
+        activity_task_poller_behavior ||= PollerBehavior::SimpleMaximum.new(max_concurrent_activity_task_polls)
+      end
 
       @options = Options.new(
         client:,
@@ -582,9 +590,9 @@ module Temporalio
           tuner: @options.tuner._to_bridge_options,
           identity_override: @options.identity,
           max_cached_workflows: @options.max_cached_workflows,
-          workflow_task_poller_behavior: @options.workflow_task_poller_behavior._to_bridge_options,
+          workflow_task_poller_behavior: @options.workflow_task_poller_behavior&._to_bridge_options,
           nonsticky_to_sticky_poll_ratio: @options.nonsticky_to_sticky_poll_ratio,
-          activity_task_poller_behavior: @options.activity_task_poller_behavior._to_bridge_options,
+          activity_task_poller_behavior: @options.activity_task_poller_behavior&._to_bridge_options,
           enable_workflows: !@options.workflows.empty?,
           enable_local_activities: !@options.workflows.empty? && !@options.activities.empty?,
           enable_remote_activities: !@options.activities.empty? && !@options.no_remote_activities,
@@ -601,6 +609,7 @@ module Temporalio
           nondeterminism_as_workflow_fail_for_types:,
           deployment_options: @options.deployment_options._to_bridge_options,
           plugins: (@options.client.options.plugins + @options.plugins).map(&:name).uniq.sort,
+          storage_drivers: (@options.client.data_converter.external_storage&.drivers || []).map(&:type).uniq.sort,
           disable_payload_error_limit: @options.disable_payload_error_limit
         )
       )

@@ -560,7 +560,8 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionExtendedInfo
       reset_run_id: T.nilable(String),
       request_id_infos: T.nilable(T::Hash[String, T.nilable(Temporalio::Api::Workflow::V1::RequestIdInfo)]),
       pause_info: T.nilable(Temporalio::Api::Workflow::V1::WorkflowExecutionPauseInfo),
-      time_skipping_info: T.nilable(Temporalio::Api::Common::V1::TimeSkippingInfo)
+      time_skipping_info: T.nilable(Temporalio::Api::Common::V1::TimeSkippingInfo),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -572,7 +573,8 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionExtendedInfo
     reset_run_id: "",
     request_id_infos: ::Google::Protobuf::Map.new(:string, :message, Temporalio::Api::Workflow::V1::RequestIdInfo),
     pause_info: nil,
-    time_skipping_info: nil
+    time_skipping_info: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -708,22 +710,40 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionExtendedInfo
   def clear_pause_info
   end
 
-  # Information about time skipping of the workflow execution.
+  # Experimental.
+# Information about time skipping of the workflow execution.
 # If the execution has never enabled time skipping, it will be nil.
   sig { returns(T.nilable(Temporalio::Api::Common::V1::TimeSkippingInfo)) }
   def time_skipping_info
   end
 
-  # Information about time skipping of the workflow execution.
+  # Experimental.
+# Information about time skipping of the workflow execution.
 # If the execution has never enabled time skipping, it will be nil.
   sig { params(value: T.nilable(Temporalio::Api::Common::V1::TimeSkippingInfo)).void }
   def time_skipping_info=(value)
   end
 
-  # Information about time skipping of the workflow execution.
+  # Experimental.
+# Information about time skipping of the workflow execution.
 # If the execution has never enabled time skipping, it will be nil.
   sig { void }
   def clear_time_skipping_info
+  end
+
+  # Serialization context propagated from the Nexus caller that started this workflow.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this workflow.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this workflow.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -1606,14 +1626,17 @@ class Temporalio::Api::Workflow::V1::PendingActivityInfo
   def clear_last_heartbeat_time
   end
 
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { returns(T.nilable(Google::Protobuf::Timestamp)) }
   def last_started_time
   end
 
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { params(value: T.nilable(Google::Protobuf::Timestamp)).void }
   def last_started_time=(value)
   end
 
+  # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
   sig { void }
   def clear_last_started_time
   end
@@ -2757,7 +2780,8 @@ class Temporalio::Api::Workflow::V1::CallbackInfo
       last_attempt_complete_time: T.nilable(Google::Protobuf::Timestamp),
       last_attempt_failure: T.nilable(Temporalio::Api::Failure::V1::Failure),
       next_attempt_schedule_time: T.nilable(Google::Protobuf::Timestamp),
-      blocked_reason: T.nilable(String)
+      blocked_reason: T.nilable(String),
+      request_id: T.nilable(String)
     ).void
   end
   def initialize(
@@ -2769,7 +2793,8 @@ class Temporalio::Api::Workflow::V1::CallbackInfo
     last_attempt_complete_time: nil,
     last_attempt_failure: nil,
     next_attempt_schedule_time: nil,
-    blocked_reason: ""
+    blocked_reason: "",
+    request_id: ""
   )
   end
 
@@ -2906,6 +2931,24 @@ class Temporalio::Api::Workflow::V1::CallbackInfo
   # If the state is BLOCKED, blocked reason provides additional information.
   sig { void }
   def clear_blocked_reason
+  end
+
+  # Server-generated request ID used as an idempotency token when invoking callbacks.
+# It has no relation to caller-side request_id sent in operations like StartWorkflowExecutionRequest.
+  sig { returns(String) }
+  def request_id
+  end
+
+  # Server-generated request ID used as an idempotency token when invoking callbacks.
+# It has no relation to caller-side request_id sent in operations like StartWorkflowExecutionRequest.
+  sig { params(value: String).void }
+  def request_id=(value)
+  end
+
+  # Server-generated request ID used as an idempotency token when invoking callbacks.
+# It has no relation to caller-side request_id sent in operations like StartWorkflowExecutionRequest.
+  sig { void }
+  def clear_request_id
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -3525,11 +3568,11 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionOptions
   def clear_priority
   end
 
-  # The time-skipping configuration for this workflow execution.
-# When `fast_forward` is set, time will be fast-forwarded to a future point relative
-# to the current workflow timestamp. Each call takes effect, even if
-# `fast_forward` is set to the same duration, since the target time is recalculated
-# from the current timestamp on every call.
+  # Experimental.
+# The time-skipping configuration for this workflow execution.
+# When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+# relative to the current workflow virtual time. Each update that applies time_skipping_config
+# recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
 #
 # This field must be updated as a whole; updating individual sub-fields is not supported.
 # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`,
@@ -3538,11 +3581,11 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionOptions
   def time_skipping_config
   end
 
-  # The time-skipping configuration for this workflow execution.
-# When `fast_forward` is set, time will be fast-forwarded to a future point relative
-# to the current workflow timestamp. Each call takes effect, even if
-# `fast_forward` is set to the same duration, since the target time is recalculated
-# from the current timestamp on every call.
+  # Experimental.
+# The time-skipping configuration for this workflow execution.
+# When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+# relative to the current workflow virtual time. Each update that applies time_skipping_config
+# recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
 #
 # This field must be updated as a whole; updating individual sub-fields is not supported.
 # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`,
@@ -3551,11 +3594,11 @@ class Temporalio::Api::Workflow::V1::WorkflowExecutionOptions
   def time_skipping_config=(value)
   end
 
-  # The time-skipping configuration for this workflow execution.
-# When `fast_forward` is set, time will be fast-forwarded to a future point relative
-# to the current workflow timestamp. Each call takes effect, even if
-# `fast_forward` is set to the same duration, since the target time is recalculated
-# from the current timestamp on every call.
+  # Experimental.
+# The time-skipping configuration for this workflow execution.
+# When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+# relative to the current workflow virtual time. Each update that applies time_skipping_config
+# recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
 #
 # This field must be updated as a whole; updating individual sub-fields is not supported.
 # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`,

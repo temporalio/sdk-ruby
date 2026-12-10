@@ -1,0 +1,12 @@
+module Temporalio
+  module Converters
+    class StorageDriverLimiter
+      def permit: [T] (Api::Common::V1::Payload | StorageDriverClaim item) { () -> T } -> T
+
+      class Unbounded < StorageDriverLimiter
+      end
+
+      UNBOUNDED: Unbounded
+    end
+  end
+end

@@ -10,6 +10,38 @@ module Temporalio
     module Bridge
       module Api
         module Common
+          # Identifies one local activity in its workflow run, over all its attempts. A timer-backed backoff
+          # schedules the next attempt as a new local activity, but that attempt keeps this origin.
+          class LocalActivityOrigin < ::Google::Protobuf::AbstractMessage
+
+            # The `seq` of the command that scheduled the first attempt.
+            attr_reader seq(): ::Integer
+            attr_writer seq(): ::Integer | ::Float
+            def clear_seq: () -> void
+
+            # The activity id of the first attempt.
+            attr_reader activity_id(): ::String
+            attr_writer activity_id(): ::String | ::Symbol
+            def clear_activity_id: () -> void
+
+            type init_map = {
+              seq: (::Integer | ::Float)?,
+              "seq" => (::Integer | ::Float)?,
+              activity_id: (::String | ::Symbol)?,
+              "activity_id" => (::String | ::Symbol)?,
+            }
+
+            def initialize: (?init_map initial_value) -> void
+
+            def []:
+                ("seq" name) -> ::Integer
+              | ("activity_id" name) -> ::String
+
+            def []=:
+                ("seq" name, (::Integer | ::Float) value) -> void
+              | ("activity_id" name, (::String | ::Symbol) value) -> void
+          end
+
           # Identifying information about a particular workflow execution, including namespace
           class NamespacedWorkflowExecution < ::Google::Protobuf::AbstractMessage
 

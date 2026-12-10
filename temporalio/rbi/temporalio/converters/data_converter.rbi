@@ -12,6 +12,9 @@ class Temporalio::Converters::DataConverter
   sig { returns(T.nilable(Temporalio::Converters::PayloadCodec)) }
   attr_reader :payload_codec
 
+  sig { returns(T.nilable(Temporalio::Converters::ExternalStorage)) }
+  attr_reader :external_storage
+
   sig { returns(Temporalio::Converters::DataConverter) }
   def self.default; end
 
@@ -19,10 +22,38 @@ class Temporalio::Converters::DataConverter
     params(
       payload_converter: Temporalio::Converters::PayloadConverter,
       failure_converter: Temporalio::Converters::FailureConverter,
-      payload_codec: T.nilable(Temporalio::Converters::PayloadCodec)
+      payload_codec: T.nilable(Temporalio::Converters::PayloadCodec),
+      external_storage: T.nilable(Temporalio::Converters::ExternalStorage)
     ).void
   end
-  def initialize(payload_converter: T.unsafe(nil), failure_converter: T.unsafe(nil), payload_codec: T.unsafe(nil)); end
+  def initialize(
+    payload_converter: T.unsafe(nil),
+    failure_converter: T.unsafe(nil),
+    payload_codec: T.unsafe(nil),
+    external_storage: T.unsafe(nil)
+  ); end
+
+  sig do
+    params(
+      namespace: T.nilable(String),
+      target: T.nilable(
+        T.any(
+          Temporalio::Converters::StorageDriverWorkflowInfo,
+          Temporalio::Converters::StorageDriverActivityInfo
+        )
+      )
+    ).returns(Temporalio::Converters::DataConverter)
+  end
+  def _with_storage_target(namespace:, target:); end
+
+  sig { returns(Temporalio::Converters::DataConverter) }
+  def _without_storage; end
+
+  sig do
+    params(payloads: T::Array[Temporalio::Api::Common::V1::Payload])
+      .returns(T::Array[Temporalio::Api::Common::V1::Payload])
+  end
+  def _store_encoded(payloads); end
 
   sig { params(value: T.nilable(Object), hint: T.nilable(Object)).returns(Temporalio::Api::Common::V1::Payload) }
   def to_payload(value, hint: T.unsafe(nil)); end
@@ -41,4 +72,20 @@ class Temporalio::Converters::DataConverter
 
   sig { params(failure: Temporalio::Api::Failure::V1::Failure).returns(Exception) }
   def from_failure(failure); end
+
+  private
+
+  sig do
+    params(
+      external_storage: T.nilable(Temporalio::Converters::ExternalStorage),
+      namespace: T.nilable(String),
+      target: T.nilable(
+        T.any(
+          Temporalio::Converters::StorageDriverWorkflowInfo,
+          Temporalio::Converters::StorageDriverActivityInfo
+        )
+      )
+    ).void
+  end
+  def set_storage(external_storage, namespace:, target:); end
 end

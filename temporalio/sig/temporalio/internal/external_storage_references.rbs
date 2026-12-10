@@ -1,0 +1,24 @@
+module Temporalio
+  module Internal
+    module ExternalStorageReferences
+      ENCODING: String
+      MESSAGE_TYPE: String
+      MARKER_KEY: String
+
+      def self.reference?: (Api::Common::V1::Payload payload) -> bool
+      def self.marked_reference?: (Api::Common::V1::Payload payload) -> bool
+      def self.decode_references: (
+        Array[Api::Common::V1::Payload] payloads,
+        payload_codec: Converters::PayloadCodec?
+      ) -> Array[Api::Common::V1::Payload]
+      def self.parse_reference: (
+        Api::Common::V1::Payload payload
+      ) -> Api::Sdk::V1::ExternalStorageReference?
+      def self.create_reference_payload: (
+        driver_name: String,
+        claim_data: Hash[String, String],
+        original_size_bytes: Integer
+      ) -> Api::Common::V1::Payload
+    end
+  end
+end

@@ -1,0 +1,43 @@
+module Temporalio
+  module Internal
+    module Client
+      class DescribedScheduleAction
+        attr_reader raw_info: Api::Workflow::V1::NewWorkflowExecutionInfo
+
+        def initialize: (
+          Temporalio::Client::Schedule::Action::StartWorkflow action,
+          Api::Workflow::V1::NewWorkflowExecutionInfo raw_info
+        ) -> void
+
+        def unchanged?: (Symbol name, Object? value) -> bool
+
+        def unchanged_text?: (Symbol name, String? value) -> bool
+
+        def input: (Converters::DataConverter data_converter) -> Api::Common::V1::Payloads?
+
+        def memo: (Converters::DataConverter data_converter) -> Api::Common::V1::Memo?
+
+        def header: (Converters::DataConverter data_converter) -> Api::Common::V1::Header?
+
+        def user_metadata_payload: (
+          :summary | :details name,
+          Converters::DataConverter data_converter
+        ) -> Api::Common::V1::Payload?
+
+        private
+
+        def reuse: (
+          Array[Api::Common::V1::Payload] payloads,
+          Converters::DataConverter data_converter
+        ) -> Array[Api::Common::V1::Payload]
+
+        def reuse_fields: (
+          Google::Protobuf::Map[String, Api::Common::V1::Payload] fields,
+          Converters::DataConverter data_converter
+        ) -> Hash[String, Api::Common::V1::Payload]
+
+        def reference?: (Api::Common::V1::Payload payload) -> bool
+      end
+    end
+  end
+end

@@ -7,6 +7,7 @@ module Temporalio::Api::Enums::V1::FastForwardPollingResult
   self::FAST_FORWARD_POLLING_RESULT_POLL_TIMEOUT = T.let(1, Integer)
   self::FAST_FORWARD_POLLING_RESULT_FAST_FORWARD_COMPLETED = T.let(2, Integer)
   self::FAST_FORWARD_POLLING_RESULT_FAST_FORWARD_FAILED = T.let(3, Integer)
+  self::FAST_FORWARD_POLLING_RESULT_FAST_FORWARD_INCOMPLETE = T.let(4, Integer)
 
   sig { params(value: Integer).returns(T.nilable(Symbol)) }
   def self.lookup(value)

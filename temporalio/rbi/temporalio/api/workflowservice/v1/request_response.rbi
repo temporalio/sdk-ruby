@@ -1134,7 +1134,11 @@ class Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest
       on_conflict_options: T.nilable(Temporalio::Api::Workflow::V1::OnConflictOptions),
       priority: T.nilable(Temporalio::Api::Common::V1::Priority),
       eager_worker_deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
-      time_skipping_config: T.nilable(Temporalio::Api::Common::V1::TimeSkippingConfig)
+      time_skipping_config: T.nilable(Temporalio::Api::Common::V1::TimeSkippingConfig),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext),
+      time_skipping_state_propagation: T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation),
+      eager_worker_control_task_queue: T.nilable(String),
+      eager_worker_capabilities: T.nilable(Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities)
     ).void
   end
   def initialize(
@@ -1166,7 +1170,11 @@ class Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest
     on_conflict_options: nil,
     priority: nil,
     eager_worker_deployment_options: nil,
-    time_skipping_config: nil
+    time_skipping_config: nil,
+    propagated_nexus_serialization_context: nil,
+    time_skipping_state_propagation: nil,
+    eager_worker_control_task_queue: "",
+    eager_worker_capabilities: nil
   )
   end
 
@@ -1632,19 +1640,97 @@ class Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest
   def clear_eager_worker_deployment_options
   end
 
-  # Time-skipping configuration. If not set, time skipping is disabled.
+  # Experimental.
+# Time-skipping configuration. If not set, time skipping is disabled.
   sig { returns(T.nilable(Temporalio::Api::Common::V1::TimeSkippingConfig)) }
   def time_skipping_config
   end
 
-  # Time-skipping configuration. If not set, time skipping is disabled.
+  # Experimental.
+# Time-skipping configuration. If not set, time skipping is disabled.
   sig { params(value: T.nilable(Temporalio::Api::Common::V1::TimeSkippingConfig)).void }
   def time_skipping_config=(value)
   end
 
-  # Time-skipping configuration. If not set, time skipping is disabled.
+  # Experimental.
+# Time-skipping configuration. If not set, time skipping is disabled.
   sig { void }
   def clear_time_skipping_config
+  end
+
+  # Serialization context propagated from the Nexus caller that started this workflow.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this workflow.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this workflow.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
+  # Experimental.
+# Time-skipping state propagated by the execution that started this workflow.
+# This field is intended for use by the Temporal server, for example when a schedule
+# starts a workflow, and is not intended to be set by external clients.
+  sig { returns(T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation)) }
+  def time_skipping_state_propagation
+  end
+
+  # Experimental.
+# Time-skipping state propagated by the execution that started this workflow.
+# This field is intended for use by the Temporal server, for example when a schedule
+# starts a workflow, and is not intended to be set by external clients.
+  sig { params(value: T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation)).void }
+  def time_skipping_state_propagation=(value)
+  end
+
+  # Experimental.
+# Time-skipping state propagated by the execution that started this workflow.
+# This field is intended for use by the Temporal server, for example when a schedule
+# starts a workflow, and is not intended to be set by external clients.
+  sig { void }
+  def clear_time_skipping_state_propagation
+  end
+
+  # Experimental. A dedicated per-worker Nexus task queue for control tasks sent to
+# the worker processing the eager Workflow Task. Used only when eager execution is accepted.
+  sig { returns(String) }
+  def eager_worker_control_task_queue
+  end
+
+  # Experimental. A dedicated per-worker Nexus task queue for control tasks sent to
+# the worker processing the eager Workflow Task. Used only when eager execution is accepted.
+  sig { params(value: String).void }
+  def eager_worker_control_task_queue=(value)
+  end
+
+  # Experimental. A dedicated per-worker Nexus task queue for control tasks sent to
+# the worker processing the eager Workflow Task. Used only when eager execution is accepted.
+  sig { void }
+  def clear_eager_worker_control_task_queue
+  end
+
+  # Experimental. SDK capabilities of the worker processing the eager Workflow Task.
+# Used only when eager execution is accepted.
+  sig { returns(T.nilable(Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities)) }
+  def eager_worker_capabilities
+  end
+
+  # Experimental. SDK capabilities of the worker processing the eager Workflow Task.
+# Used only when eager execution is accepted.
+  sig { params(value: T.nilable(Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities)).void }
+  def eager_worker_capabilities=(value)
+  end
+
+  # Experimental. SDK capabilities of the worker processing the eager Workflow Task.
+# Used only when eager execution is accepted.
+  sig { void }
+  def clear_eager_worker_capabilities
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -2006,14 +2092,16 @@ class Temporalio::Api::WorkflowService::V1::GetWorkflowExecutionHistoryResponse
       history: T.nilable(Temporalio::Api::History::V1::History),
       raw_history: T.nilable(T::Array[T.nilable(Temporalio::Api::Common::V1::DataBlob)]),
       next_page_token: T.nilable(String),
-      archived: T.nilable(T::Boolean)
+      archived: T.nilable(T::Boolean),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
     history: nil,
     raw_history: [],
     next_page_token: "",
-    archived: false
+    archived: false,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -2072,6 +2160,27 @@ class Temporalio::Api::WorkflowService::V1::GetWorkflowExecutionHistoryResponse
 
   sig { void }
   def clear_archived
+  end
+
+  # Serialization context propagated from the Nexus caller that started this run.
+# Returned on the initial request (without next_page_token) when present. Clients should
+# retain it across paginated responses, which may omit it.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this run.
+# Returned on the initial request (without next_page_token) when present. Clients should
+# retain it across paginated responses, which may omit it.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this run.
+# Returned on the initial request (without next_page_token) when present. Clients should
+# retain it across paginated responses, which may omit it.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -2296,9 +2405,12 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest
       identity: T.nilable(String),
       worker_instance_key: T.nilable(String),
       worker_control_task_queue: T.nilable(String),
+      capabilities: T.nilable(Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities),
       binary_checksum: T.nilable(String),
       worker_version_capabilities: T.nilable(Temporalio::Api::Common::V1::WorkerVersionCapabilities),
-      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions)
+      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
+      poller_pool_info: T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo),
+      session_options: T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)
     ).void
   end
   def initialize(
@@ -2308,9 +2420,12 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest
     identity: "",
     worker_instance_key: "",
     worker_control_task_queue: "",
+    capabilities: nil,
     binary_checksum: "",
     worker_version_capabilities: nil,
-    deployment_options: nil
+    deployment_options: nil,
+    poller_pool_info: nil,
+    session_options: nil
   )
   end
 
@@ -2379,18 +2494,21 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest
 
   # A unique key for this worker instance, used for tracking worker lifecycle.
 # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+# A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
   sig { returns(String) }
   def worker_instance_key
   end
 
   # A unique key for this worker instance, used for tracking worker lifecycle.
 # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+# A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
   sig { params(value: String).void }
   def worker_instance_key=(value)
   end
 
   # A unique key for this worker instance, used for tracking worker lifecycle.
 # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+# A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
   sig { void }
   def clear_worker_instance_key
   end
@@ -2411,6 +2529,21 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest
 # tasks (e.g. activity cancellation) to this specific worker instance.
   sig { void }
   def clear_worker_control_task_queue
+  end
+
+  # SDK capabilities of the worker making this poll.
+  sig { returns(T.nilable(Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities)) }
+  def capabilities
+  end
+
+  # SDK capabilities of the worker making this poll.
+  sig { params(value: T.nilable(Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities)).void }
+  def capabilities=(value)
+  end
+
+  # SDK capabilities of the worker making this poll.
+  sig { void }
+  def clear_capabilities
   end
 
   # Deprecated. Use deployment_options instead.
@@ -2468,6 +2601,45 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest
   # Worker deployment options that user has set in the worker.
   sig { void }
   def clear_deployment_options
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { returns(T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo)) }
+  def poller_pool_info
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { params(value: T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo)).void }
+  def poller_pool_info=(value)
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { void }
+  def clear_poller_pool_info
+  end
+
+  # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+# A single-session worker sends them on sticky polls only; a multi-session
+# worker sends them on normal and sticky polls. Unset for a worker without
+# sessions.
+  sig { returns(T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)) }
+  def session_options
+  end
+
+  # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+# A single-session worker sends them on sticky polls only; a multi-session
+# worker sends them on normal and sticky polls. Unset for a worker without
+# sessions.
+  sig { params(value: T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)).void }
+  def session_options=(value)
+  end
+
+  # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+# A single-session worker sends them on sticky polls only; a multi-session
+# worker sends them on normal and sticky polls. Unset for a worker without
+# sessions.
+  sig { void }
+  def clear_session_options
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -2997,7 +3169,8 @@ class Temporalio::Api::WorkflowService::V1::RespondWorkflowTaskCompletedRequest
       worker_instance_key: T.nilable(String),
       worker_control_task_queue: T.nilable(String),
       page_number: T.nilable(Integer),
-      intermediate_page: T.nilable(T::Boolean)
+      intermediate_page: T.nilable(T::Boolean),
+      notification_triggered_heartbeat: T.nilable(T::Boolean)
     ).void
   end
   def initialize(
@@ -3022,7 +3195,8 @@ class Temporalio::Api::WorkflowService::V1::RespondWorkflowTaskCompletedRequest
     worker_instance_key: "",
     worker_control_task_queue: "",
     page_number: 0,
-    intermediate_page: false
+    intermediate_page: false,
+    notification_triggered_heartbeat: false
   )
   end
 
@@ -3408,6 +3582,24 @@ class Temporalio::Api::WorkflowService::V1::RespondWorkflowTaskCompletedRequest
 # May only be used when the namespace capability workflow_task_completion_pagination is true.
   sig { void }
   def clear_intermediate_page
+  end
+
+  # Experimental. True if this Workflow Task completion is a heartbeat triggered by a
+# Workflow Heartbeat Notification, rather than the SDK's normal heartbeat timer.
+  sig { returns(T::Boolean) }
+  def notification_triggered_heartbeat
+  end
+
+  # Experimental. True if this Workflow Task completion is a heartbeat triggered by a
+# Workflow Heartbeat Notification, rather than the SDK's normal heartbeat timer.
+  sig { params(value: T::Boolean).void }
+  def notification_triggered_heartbeat=(value)
+  end
+
+  # Experimental. True if this Workflow Task completion is a heartbeat triggered by a
+# Workflow Heartbeat Notification, rather than the SDK's normal heartbeat timer.
+  sig { void }
+  def clear_notification_triggered_heartbeat
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -3849,7 +4041,9 @@ class Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueRequest
       worker_control_task_queue: T.nilable(String),
       task_queue_metadata: T.nilable(Temporalio::Api::TaskQueue::V1::TaskQueueMetadata),
       worker_version_capabilities: T.nilable(Temporalio::Api::Common::V1::WorkerVersionCapabilities),
-      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions)
+      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
+      poller_pool_info: T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo),
+      session_options: T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)
     ).void
   end
   def initialize(
@@ -3861,7 +4055,9 @@ class Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueRequest
     worker_control_task_queue: "",
     task_queue_metadata: nil,
     worker_version_capabilities: nil,
-    deployment_options: nil
+    deployment_options: nil,
+    poller_pool_info: nil,
+    session_options: nil
   )
   end
 
@@ -3930,18 +4126,21 @@ class Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueRequest
 
   # A unique key for this worker instance, used for tracking worker lifecycle.
 # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+# A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
   sig { returns(String) }
   def worker_instance_key
   end
 
   # A unique key for this worker instance, used for tracking worker lifecycle.
 # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+# A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
   sig { params(value: String).void }
   def worker_instance_key=(value)
   end
 
   # A unique key for this worker instance, used for tracking worker lifecycle.
 # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+# A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
   sig { void }
   def clear_worker_instance_key
   end
@@ -4012,6 +4211,45 @@ class Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueRequest
   def clear_deployment_options
   end
 
+  # Worker-reported poller pool state. Optional.
+  sig { returns(T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo)) }
+  def poller_pool_info
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { params(value: T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo)).void }
+  def poller_pool_info=(value)
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { void }
+  def clear_poller_pool_info
+  end
+
+  # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+# A single-session worker sends them on sticky polls only; a multi-session
+# worker sends them on normal and sticky polls. Unset for a worker without
+# sessions.
+  sig { returns(T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)) }
+  def session_options
+  end
+
+  # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+# A single-session worker sends them on sticky polls only; a multi-session
+# worker sends them on normal and sticky polls. Unset for a worker without
+# sessions.
+  sig { params(value: T.nilable(Temporalio::Api::Session::V1::WorkerSessionOptions)).void }
+  def session_options=(value)
+  end
+
+  # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+# A single-session worker sends them on sticky polls only; a multi-session
+# worker sends them on normal and sticky polls. Unset for a worker without
+# sessions.
+  sig { void }
+  def clear_session_options
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -4072,7 +4310,9 @@ class Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse
       priority: T.nilable(Temporalio::Api::Common::V1::Priority),
       activity_run_id: T.nilable(String),
       poller_group_infos: T.nilable(T::Array[T.nilable(Temporalio::Api::TaskQueue::V1::PollerGroupInfo)]),
-      poller_groups_info: T.nilable(Temporalio::Api::TaskQueue::V1::PollerGroupsInfo)
+      poller_groups_info: T.nilable(Temporalio::Api::TaskQueue::V1::PollerGroupsInfo),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext),
+      scheduled_event_id: T.nilable(Integer)
     ).void
   end
   def initialize(
@@ -4097,7 +4337,9 @@ class Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse
     priority: nil,
     activity_run_id: "",
     poller_group_infos: [],
-    poller_groups_info: nil
+    poller_groups_info: nil,
+    propagated_nexus_serialization_context: nil,
+    scheduled_event_id: 0
   )
   end
 
@@ -4504,6 +4746,39 @@ class Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse
 #     according to the weights.
   sig { void }
   def clear_poller_groups_info
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
+  # For a workflow activity, the id of its `ACTIVITY_TASK_SCHEDULED` event. Each attempt of the
+# activity has the same value. Zero for a standalone activity, or if the server does not set it.
+  sig { returns(Integer) }
+  def scheduled_event_id
+  end
+
+  # For a workflow activity, the id of its `ACTIVITY_TASK_SCHEDULED` event. Each attempt of the
+# activity has the same value. Zero for a standalone activity, or if the server does not set it.
+  sig { params(value: Integer).void }
+  def scheduled_event_id=(value)
+  end
+
+  # For a workflow activity, the id of its `ACTIVITY_TASK_SCHEDULED` event. Each attempt of the
+# activity has the same value. Zero for a standalone activity, or if the server does not set it.
+  sig { void }
+  def clear_scheduled_event_id
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -5491,7 +5766,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedRequest
       last_heartbeat_details: T.nilable(Temporalio::Api::Common::V1::Payloads),
       worker_version: T.nilable(Temporalio::Api::Common::V1::WorkerVersionStamp),
       deployment: T.nilable(Temporalio::Api::Deployment::V1::Deployment),
-      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions)
+      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
+      cause: T.nilable(T.any(Symbol, String, Integer))
     ).void
   end
   def initialize(
@@ -5503,7 +5779,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedRequest
     last_heartbeat_details: nil,
     worker_version: nil,
     deployment: nil,
-    deployment_options: nil
+    deployment_options: nil,
+    cause: :ACTIVITY_TASK_FAILED_CAUSE_UNSPECIFIED
   )
   end
 
@@ -5654,6 +5931,21 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedRequest
   def clear_deployment_options
   end
 
+  # Why did the task fail? When unset, the failure is treated as an unspecified activity failure.
+  sig { returns(T.any(Symbol, Integer)) }
+  def cause
+  end
+
+  # Why did the task fail? When unset, the failure is treated as an unspecified activity failure.
+  sig { params(value: T.any(Symbol, String, Integer)).void }
+  def cause=(value)
+  end
+
+  # Why did the task fail? When unset, the failure is treated as an unspecified activity failure.
+  sig { void }
+  def clear_cause
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -5765,7 +6057,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedByIdRequest
       failure: T.nilable(Temporalio::Api::Failure::V1::Failure),
       identity: T.nilable(String),
       last_heartbeat_details: T.nilable(Temporalio::Api::Common::V1::Payloads),
-      resource_id: T.nilable(String)
+      resource_id: T.nilable(String),
+      cause: T.nilable(T.any(Symbol, String, Integer))
     ).void
   end
   def initialize(
@@ -5776,7 +6069,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedByIdRequest
     failure: nil,
     identity: "",
     last_heartbeat_details: nil,
-    resource_id: ""
+    resource_id: "",
+    cause: :ACTIVITY_TASK_FAILED_CAUSE_UNSPECIFIED
   )
   end
 
@@ -5901,6 +6195,24 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedByIdRequest
   # Resource ID for routing. Contains "workflow:workflow_id" or "activity:activity_id" for standalone activities.
   sig { void }
   def clear_resource_id
+  end
+
+  # Why did the activity task fail? Optional; when unset the failure is treated as a normal
+# activity failure. See the type's doc for more.
+  sig { returns(T.any(Symbol, Integer)) }
+  def cause
+  end
+
+  # Why did the activity task fail? Optional; when unset the failure is treated as a normal
+# activity failure. See the type's doc for more.
+  sig { params(value: T.any(Symbol, String, Integer)).void }
+  def cause=(value)
+  end
+
+  # Why did the activity task fail? Optional; when unset the failure is treated as a normal
+# activity failure. See the type's doc for more.
+  sig { void }
+  def clear_cause
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -7391,17 +7703,20 @@ class Temporalio::Api::WorkflowService::V1::SignalWithStartWorkflowExecutionRequ
   def clear_priority
   end
 
-  # Time-skipping configuration. If not set, time skipping is disabled.
+  # Experimental.
+# Time-skipping configuration. If not set, time skipping is disabled.
   sig { returns(T.nilable(Temporalio::Api::Common::V1::TimeSkippingConfig)) }
   def time_skipping_config
   end
 
-  # Time-skipping configuration. If not set, time skipping is disabled.
+  # Experimental.
+# Time-skipping configuration. If not set, time skipping is disabled.
   sig { params(value: T.nilable(Temporalio::Api::Common::V1::TimeSkippingConfig)).void }
   def time_skipping_config=(value)
   end
 
-  # Time-skipping configuration. If not set, time skipping is disabled.
+  # Experimental.
+# Time-skipping configuration. If not set, time skipping is disabled.
   sig { void }
   def clear_time_skipping_config
   end
@@ -14224,14 +14539,16 @@ class Temporalio::Api::WorkflowService::V1::UpdateWorkflowExecutionResponse
       update_ref: T.nilable(Temporalio::Api::Update::V1::UpdateRef),
       outcome: T.nilable(Temporalio::Api::Update::V1::Outcome),
       stage: T.nilable(T.any(Symbol, String, Integer)),
-      link: T.nilable(Temporalio::Api::Common::V1::Link)
+      link: T.nilable(Temporalio::Api::Common::V1::Link),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
     update_ref: nil,
     outcome: nil,
     stage: :UPDATE_WORKFLOW_EXECUTION_LIFECYCLE_STAGE_UNSPECIFIED,
-    link: nil
+    link: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -14328,6 +14645,21 @@ class Temporalio::Api::WorkflowService::V1::UpdateWorkflowExecutionResponse
   def clear_link
   end
 
+  # Serialization context propagated from the Nexus caller that started this update.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this update.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this update.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -14385,7 +14717,10 @@ class Temporalio::Api::WorkflowService::V1::StartBatchOperationRequest
       update_activity_options_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationUpdateActivityOptions),
       cancel_activities_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationCancelActivities),
       terminate_activities_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationTerminateActivities),
-      delete_activities_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationDeleteActivities)
+      delete_activities_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationDeleteActivities),
+      cancel_nexus_operations_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations),
+      terminate_nexus_operations_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations),
+      delete_nexus_operations_operation: T.nilable(Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations)
     ).void
   end
   def initialize(
@@ -14407,7 +14742,10 @@ class Temporalio::Api::WorkflowService::V1::StartBatchOperationRequest
     update_activity_options_operation: nil,
     cancel_activities_operation: nil,
     terminate_activities_operation: nil,
-    delete_activities_operation: nil
+    delete_activities_operation: nil,
+    cancel_nexus_operations_operation: nil,
+    terminate_nexus_operations_operation: nil,
+    delete_nexus_operations_operation: nil
   )
   end
 
@@ -14685,6 +15023,42 @@ class Temporalio::Api::WorkflowService::V1::StartBatchOperationRequest
 
   sig { void }
   def clear_delete_activities_operation
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations)) }
+  def cancel_nexus_operations_operation
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations)).void }
+  def cancel_nexus_operations_operation=(value)
+  end
+
+  sig { void }
+  def clear_cancel_nexus_operations_operation
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations)) }
+  def terminate_nexus_operations_operation
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations)).void }
+  def terminate_nexus_operations_operation=(value)
+  end
+
+  sig { void }
+  def clear_terminate_nexus_operations_operation
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations)) }
+  def delete_nexus_operations_operation
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations)).void }
+  def delete_nexus_operations_operation=(value)
+  end
+
+  sig { void }
+  def clear_delete_nexus_operations_operation
   end
 
   sig { returns(T.nilable(Symbol)) }
@@ -15197,17 +15571,17 @@ class Temporalio::Api::WorkflowService::V1::DescribeBatchOperationResponse
   def clear_query
   end
 
-  # Executions is the list of workflow OR standalone activity executions to apply the batch operation
+  # Executions is the list of workflow, standalone activity, or standalone Nexus operation executions to apply the batch operation
   sig { returns(T::Array[T.nilable(Temporalio::Api::Common::V1::Execution)]) }
   def executions
   end
 
-  # Executions is the list of workflow OR standalone activity executions to apply the batch operation
+  # Executions is the list of workflow, standalone activity, or standalone Nexus operation executions to apply the batch operation
   sig { params(value: ::Google::Protobuf::RepeatedField).void }
   def executions=(value)
   end
 
-  # Executions is the list of workflow OR standalone activity executions to apply the batch operation
+  # Executions is the list of workflow, standalone activity, or standalone Nexus operation executions to apply the batch operation
   sig { void }
   def clear_executions
   end
@@ -15544,13 +15918,15 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionUpdateResponse
     params(
       outcome: T.nilable(Temporalio::Api::Update::V1::Outcome),
       stage: T.nilable(T.any(Symbol, String, Integer)),
-      update_ref: T.nilable(Temporalio::Api::Update::V1::UpdateRef)
+      update_ref: T.nilable(Temporalio::Api::Update::V1::UpdateRef),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
     outcome: nil,
     stage: :UPDATE_WORKFLOW_EXECUTION_LIFECYCLE_STAGE_UNSPECIFIED,
-    update_ref: nil
+    update_ref: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -15638,6 +16014,21 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionUpdateResponse
   def clear_update_ref
   end
 
+  # Serialization context propagated from the Nexus caller that started this update.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this update.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this update.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -15684,7 +16075,8 @@ class Temporalio::Api::WorkflowService::V1::PollNexusTaskQueueRequest
       worker_instance_key: T.nilable(String),
       worker_version_capabilities: T.nilable(Temporalio::Api::Common::V1::WorkerVersionCapabilities),
       deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
-      worker_heartbeat: T.nilable(T::Array[T.nilable(Temporalio::Api::Worker::V1::WorkerHeartbeat)])
+      worker_heartbeat: T.nilable(T::Array[T.nilable(Temporalio::Api::Worker::V1::WorkerHeartbeat)]),
+      poller_pool_info: T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo)
     ).void
   end
   def initialize(
@@ -15695,7 +16087,8 @@ class Temporalio::Api::WorkflowService::V1::PollNexusTaskQueueRequest
     worker_instance_key: "",
     worker_version_capabilities: nil,
     deployment_options: nil,
-    worker_heartbeat: []
+    worker_heartbeat: [],
+    poller_pool_info: nil
   )
   end
 
@@ -15829,6 +16222,21 @@ class Temporalio::Api::WorkflowService::V1::PollNexusTaskQueueRequest
   # Worker info to be sent to the server.
   sig { void }
   def clear_worker_heartbeat
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { returns(T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo)) }
+  def poller_pool_info
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { params(value: T.nilable(Temporalio::Api::TaskQueue::V1::PollerPoolInfo)).void }
+  def poller_pool_info=(value)
+  end
+
+  # Worker-reported poller pool state. Optional.
+  sig { void }
+  def clear_poller_pool_info
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -18819,28 +19227,19 @@ class Temporalio::Api::WorkflowService::V1::UpdateWorkflowExecutionOptionsRespon
   def clear_workflow_execution_options
   end
 
-  # The Workflow Execution time when the options were updated. When time skipping is
-# enabled, this is the workflow's virtual time rather than wall-clock time.
-#
-# This timestamp cannot be used for time-skipping fast-forward verification,
+  # Deprecated. Not populated by the server; for time-skipping fast-forward verification,
 # use `fast_forward_id` in `PollWorkflowExecutionTimeSkippingRequest` instead.
   sig { returns(T.nilable(Google::Protobuf::Timestamp)) }
   def update_time
   end
 
-  # The Workflow Execution time when the options were updated. When time skipping is
-# enabled, this is the workflow's virtual time rather than wall-clock time.
-#
-# This timestamp cannot be used for time-skipping fast-forward verification,
+  # Deprecated. Not populated by the server; for time-skipping fast-forward verification,
 # use `fast_forward_id` in `PollWorkflowExecutionTimeSkippingRequest` instead.
   sig { params(value: T.nilable(Google::Protobuf::Timestamp)).void }
   def update_time=(value)
   end
 
-  # The Workflow Execution time when the options were updated. When time skipping is
-# enabled, this is the workflow's virtual time rather than wall-clock time.
-#
-# This timestamp cannot be used for time-skipping fast-forward verification,
+  # Deprecated. Not populated by the server; for time-skipping fast-forward verification,
 # use `fast_forward_id` in `PollWorkflowExecutionTimeSkippingRequest` instead.
   sig { void }
   def clear_update_time
@@ -23668,7 +24067,8 @@ class Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest
       update_queue_rate_limit: T.nilable(Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::RateLimitUpdate),
       update_fairness_key_rate_limit_default: T.nilable(Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::RateLimitUpdate),
       set_fairness_weight_overrides: T.nilable(T::Hash[String, Float]),
-      unset_fairness_weight_overrides: T.nilable(T::Array[String])
+      unset_fairness_weight_overrides: T.nilable(T::Array[String]),
+      update_queue_concurrency_limit: T.nilable(Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate)
     ).void
   end
   def initialize(
@@ -23679,7 +24079,8 @@ class Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest
     update_queue_rate_limit: nil,
     update_fairness_key_rate_limit_default: nil,
     set_fairness_weight_overrides: ::Google::Protobuf::Map.new(:string, :float),
-    unset_fairness_weight_overrides: []
+    unset_fairness_weight_overrides: [],
+    update_queue_concurrency_limit: nil
   )
   end
 
@@ -23816,6 +24217,27 @@ class Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest
 # or to the default weight of 1.0.
   sig { void }
   def clear_unset_fairness_weight_overrides
+  end
+
+  # Update queue-wide concurrency limit.
+# If not set, this configuration is unchanged.
+# If the `concurrency_limit` field in the `ConcurrencyLimitUpdate` is missing, remove the existing limit.
+  sig { returns(T.nilable(Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate)) }
+  def update_queue_concurrency_limit
+  end
+
+  # Update queue-wide concurrency limit.
+# If not set, this configuration is unchanged.
+# If the `concurrency_limit` field in the `ConcurrencyLimitUpdate` is missing, remove the existing limit.
+  sig { params(value: T.nilable(Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate)).void }
+  def update_queue_concurrency_limit=(value)
+  end
+
+  # Update queue-wide concurrency limit.
+# If not set, this configuration is unchanged.
+# If the `concurrency_limit` field in the `ConcurrencyLimitUpdate` is missing, remove the existing limit.
+  sig { void }
+  def clear_update_queue_concurrency_limit
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -25041,7 +25463,9 @@ class Temporalio::Api::WorkflowService::V1::StartActivityExecutionRequest
       completion_callbacks: T.nilable(T::Array[T.nilable(Temporalio::Api::Common::V1::Callback)]),
       links: T.nilable(T::Array[T.nilable(Temporalio::Api::Common::V1::Link)]),
       on_conflict_options: T.nilable(Temporalio::Api::Common::V1::OnConflictOptions),
-      start_delay: T.nilable(Google::Protobuf::Duration)
+      start_delay: T.nilable(Google::Protobuf::Duration),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext),
+      request_eager_execution: T.nilable(T::Boolean)
     ).void
   end
   def initialize(
@@ -25066,7 +25490,9 @@ class Temporalio::Api::WorkflowService::V1::StartActivityExecutionRequest
     completion_callbacks: [],
     links: [],
     on_conflict_options: nil,
-    start_delay: nil
+    start_delay: nil,
+    propagated_nexus_serialization_context: nil,
+    request_eager_execution: false
   )
   end
 
@@ -25457,6 +25883,45 @@ class Temporalio::Api::WorkflowService::V1::StartActivityExecutionRequest
   def clear_start_delay
   end
 
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
+  # Request that the first activity task be returned directly in the start response instead of
+# being dispatched through a task queue. If set to true, the caller is expected to have a
+# worker available and capable of processing the task. The returned task will be marked as
+# started. The server may ignore this request.
+  sig { returns(T::Boolean) }
+  def request_eager_execution
+  end
+
+  # Request that the first activity task be returned directly in the start response instead of
+# being dispatched through a task queue. If set to true, the caller is expected to have a
+# worker available and capable of processing the task. The returned task will be marked as
+# started. The server may ignore this request.
+  sig { params(value: T::Boolean).void }
+  def request_eager_execution=(value)
+  end
+
+  # Request that the first activity task be returned directly in the start response instead of
+# being dispatched through a task queue. If set to true, the caller is expected to have a
+# worker available and capable of processing the task. The returned task will be marked as
+# started. The server may ignore this request.
+  sig { void }
+  def clear_request_eager_execution
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -25498,13 +25963,15 @@ class Temporalio::Api::WorkflowService::V1::StartActivityExecutionResponse
     params(
       run_id: T.nilable(String),
       started: T.nilable(T::Boolean),
-      link: T.nilable(Temporalio::Api::Common::V1::Link)
+      link: T.nilable(Temporalio::Api::Common::V1::Link),
+      eager_activity_task: T.nilable(Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse)
     ).void
   end
   def initialize(
     run_id: "",
     started: false,
-    link: nil
+    link: nil,
+    eager_activity_task: nil
   )
   end
 
@@ -25551,6 +26018,24 @@ class Temporalio::Api::WorkflowService::V1::StartActivityExecutionResponse
   # Link to the started activity.
   sig { void }
   def clear_link
+  end
+
+  # The first activity task when eager execution was requested and accepted.
+# This is set only for the first attempt of a newly started activity.
+  sig { returns(T.nilable(Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse)) }
+  def eager_activity_task
+  end
+
+  # The first activity task when eager execution was requested and accepted.
+# This is set only for the first attempt of a newly started activity.
+  sig { params(value: T.nilable(Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse)).void }
+  def eager_activity_task=(value)
+  end
+
+  # The first activity task when eager execution was requested and accepted.
+# This is set only for the first attempt of a newly started activity.
+  sig { void }
+  def clear_eager_activity_task
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -26026,12 +26511,14 @@ class Temporalio::Api::WorkflowService::V1::PollActivityExecutionResponse
   sig do
     params(
       run_id: T.nilable(String),
-      outcome: T.nilable(Temporalio::Api::Activity::V1::ActivityExecutionOutcome)
+      outcome: T.nilable(Temporalio::Api::Activity::V1::ActivityExecutionOutcome),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
     run_id: "",
-    outcome: nil
+    outcome: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -26060,6 +26547,21 @@ class Temporalio::Api::WorkflowService::V1::PollActivityExecutionResponse
 
   sig { void }
   def clear_outcome
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context propagated from the Nexus caller that started this activity.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -26300,9 +26802,12 @@ class Temporalio::Api::WorkflowService::V1::StartNexusOperationExecutionRequest
       input: T.nilable(Temporalio::Api::Common::V1::Payload),
       id_reuse_policy: T.nilable(T.any(Symbol, String, Integer)),
       id_conflict_policy: T.nilable(T.any(Symbol, String, Integer)),
+      on_conflict_options: T.nilable(Temporalio::Api::NexusOperation::V1::OnConflictOptions),
       search_attributes: T.nilable(Temporalio::Api::Common::V1::SearchAttributes),
       nexus_header: T.nilable(T::Hash[String, String]),
-      user_metadata: T.nilable(Temporalio::Api::Sdk::V1::UserMetadata)
+      user_metadata: T.nilable(Temporalio::Api::Sdk::V1::UserMetadata),
+      completion_callbacks: T.nilable(T::Array[T.nilable(Temporalio::Api::Common::V1::Callback)]),
+      links: T.nilable(T::Array[T.nilable(Temporalio::Api::Common::V1::Link)])
     ).void
   end
   def initialize(
@@ -26319,9 +26824,12 @@ class Temporalio::Api::WorkflowService::V1::StartNexusOperationExecutionRequest
     input: nil,
     id_reuse_policy: :NEXUS_OPERATION_ID_REUSE_POLICY_UNSPECIFIED,
     id_conflict_policy: :NEXUS_OPERATION_ID_CONFLICT_POLICY_UNSPECIFIED,
+    on_conflict_options: nil,
     search_attributes: nil,
     nexus_header: ::Google::Protobuf::Map.new(:string, :string),
-    user_metadata: nil
+    user_metadata: nil,
+    completion_callbacks: [],
+    links: []
   )
   end
 
@@ -26574,6 +27082,27 @@ class Temporalio::Api::WorkflowService::V1::StartNexusOperationExecutionRequest
   def clear_id_conflict_policy
   end
 
+  # Defines actions to be done to the existing running standalone Nexus when the conflict policy
+# NEXUS_OPERATION_ID_CONFLICT_POLICY_USE_EXISTING is used. If not set or set to a empty object
+# (all options with default value), it will not modify the running operation.
+  sig { returns(T.nilable(Temporalio::Api::NexusOperation::V1::OnConflictOptions)) }
+  def on_conflict_options
+  end
+
+  # Defines actions to be done to the existing running standalone Nexus when the conflict policy
+# NEXUS_OPERATION_ID_CONFLICT_POLICY_USE_EXISTING is used. If not set or set to a empty object
+# (all options with default value), it will not modify the running operation.
+  sig { params(value: T.nilable(Temporalio::Api::NexusOperation::V1::OnConflictOptions)).void }
+  def on_conflict_options=(value)
+  end
+
+  # Defines actions to be done to the existing running standalone Nexus when the conflict policy
+# NEXUS_OPERATION_ID_CONFLICT_POLICY_USE_EXISTING is used. If not set or set to a empty object
+# (all options with default value), it will not modify the running operation.
+  sig { void }
+  def clear_on_conflict_options
+  end
+
   # Search attributes for indexing.
   sig { returns(T.nilable(Temporalio::Api::Common::V1::SearchAttributes)) }
   def search_attributes
@@ -26632,6 +27161,39 @@ class Temporalio::Api::WorkflowService::V1::StartNexusOperationExecutionRequest
   # Metadata for use by user interfaces to display the fixed as-of-start summary and details of the operation.
   sig { void }
   def clear_user_metadata
+  end
+
+  # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+  sig { returns(T::Array[T.nilable(Temporalio::Api::Common::V1::Callback)]) }
+  def completion_callbacks
+  end
+
+  # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+  sig { params(value: ::Google::Protobuf::RepeatedField).void }
+  def completion_callbacks=(value)
+  end
+
+  # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+  sig { void }
+  def clear_completion_callbacks
+  end
+
+  # Links to be associated with the Nexus operation. Callbacks may also have associated links;
+# links already included with a callback should not be duplicated here.
+  sig { returns(T::Array[T.nilable(Temporalio::Api::Common::V1::Link)]) }
+  def links
+  end
+
+  # Links to be associated with the Nexus operation. Callbacks may also have associated links;
+# links already included with a callback should not be duplicated here.
+  sig { params(value: ::Google::Protobuf::RepeatedField).void }
+  def links=(value)
+  end
+
+  # Links to be associated with the Nexus operation. Callbacks may also have associated links;
+# links already included with a callback should not be duplicated here.
+  sig { void }
+  def clear_links
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -26913,7 +27475,8 @@ class Temporalio::Api::WorkflowService::V1::DescribeNexusOperationExecutionRespo
       input: T.nilable(Temporalio::Api::Common::V1::Payload),
       result: T.nilable(Temporalio::Api::Common::V1::Payload),
       failure: T.nilable(Temporalio::Api::Failure::V1::Failure),
-      long_poll_token: T.nilable(String)
+      long_poll_token: T.nilable(String),
+      completion_callbacks: T.nilable(T::Array[T.nilable(Temporalio::Api::NexusOperation::V1::CallbackInfo)])
     ).void
   end
   def initialize(
@@ -26922,7 +27485,8 @@ class Temporalio::Api::WorkflowService::V1::DescribeNexusOperationExecutionRespo
     input: nil,
     result: nil,
     failure: nil,
-    long_poll_token: ""
+    long_poll_token: "",
+    completion_callbacks: []
   )
   end
 
@@ -27017,6 +27581,24 @@ class Temporalio::Api::WorkflowService::V1::DescribeNexusOperationExecutionRespo
   # Token for follow-on long-poll requests. Absent only if the operation is complete.
   sig { void }
   def clear_long_poll_token
+  end
+
+  # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+# They will remain in the CALLBACK_STATE_STANDBY state until the Nexus operation is finished.
+  sig { returns(T::Array[T.nilable(Temporalio::Api::NexusOperation::V1::CallbackInfo)]) }
+  def completion_callbacks
+  end
+
+  # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+# They will remain in the CALLBACK_STATE_STANDBY state until the Nexus operation is finished.
+  sig { params(value: ::Google::Protobuf::RepeatedField).void }
+  def completion_callbacks=(value)
+  end
+
+  # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+# They will remain in the CALLBACK_STATE_STANDBY state until the Nexus operation is finished.
+  sig { void }
+  def clear_completion_callbacks
   end
 
   sig { returns(T.nilable(Symbol)) }
@@ -27172,6 +27754,7 @@ class Temporalio::Api::WorkflowService::V1::PollNexusOperationExecutionResponse
       run_id: T.nilable(String),
       wait_stage: T.nilable(T.any(Symbol, String, Integer)),
       operation_token: T.nilable(String),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext),
       result: T.nilable(Temporalio::Api::Common::V1::Payload),
       failure: T.nilable(Temporalio::Api::Failure::V1::Failure)
     ).void
@@ -27180,6 +27763,7 @@ class Temporalio::Api::WorkflowService::V1::PollNexusOperationExecutionResponse
     run_id: "",
     wait_stage: :NEXUS_OPERATION_WAIT_STAGE_UNSPECIFIED,
     operation_token: "",
+    propagated_nexus_serialization_context: nil,
     result: nil,
     failure: nil
   )
@@ -27228,6 +27812,24 @@ class Temporalio::Api::WorkflowService::V1::PollNexusOperationExecutionResponse
   # Operation token. Only populated for asynchronous operations after a successful StartOperation call.
   sig { void }
   def clear_operation_token
+  end
+
+  # Serialization context for this operation's payloads, derived from its stored target.
+# For a reused operation, this is the original execution's context.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context for this operation's payloads, derived from its stored target.
+# For a reused operation, this is the original execution's context.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context for this operation's payloads, derived from its stored target.
+# For a reused operation, this is the original execution's context.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   # The result if the operation completed successfully.
@@ -28856,6 +29458,7 @@ end
 # execution. Currently the only supported policy is waiting for completion of the fast-forward
 # identified by `fast_forward_id`; the poll also returns once anything else settles that outcome
 # (e.g. the execution ends or time skipping is disabled).
+# Experimental. Might change in the future.
 class Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionTimeSkippingRequest
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -28899,19 +29502,19 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionTimeSkippingReq
   end
 
   # Required. Identifies the fast-forward whose completion the caller wants to wait for.
-# Must match the `fast_forward_id` set in the execution's TimeSkippingConfig.
+# Must match `TimeSkippingConfig.fast_forward_config.id` for the execution.
   sig { returns(String) }
   def fast_forward_id
   end
 
   # Required. Identifies the fast-forward whose completion the caller wants to wait for.
-# Must match the `fast_forward_id` set in the execution's TimeSkippingConfig.
+# Must match `TimeSkippingConfig.fast_forward_config.id` for the execution.
   sig { params(value: String).void }
   def fast_forward_id=(value)
   end
 
   # Required. Identifies the fast-forward whose completion the caller wants to wait for.
-# Must match the `fast_forward_id` set in the execution's TimeSkippingConfig.
+# Must match `TimeSkippingConfig.fast_forward_config.id` for the execution.
   sig { void }
   def clear_fast_forward_id
   end
@@ -28949,6 +29552,8 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionTimeSkippingReq
   end
 end
 
+# Result of polling a workflow execution's time-skipping fast-forward.
+# Experimental. Might change in the future.
 class Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionTimeSkippingResponse
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -29040,6 +29645,130 @@ class Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionTimeSkippingRes
   end
 
   sig { params(msg: Temporalio::Api::WorkflowService::V1::PollWorkflowExecutionTimeSkippingResponse, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+class Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      supports_workflow_heartbeat_notification: T.nilable(T::Boolean)
+    ).void
+  end
+  def initialize(
+    supports_workflow_heartbeat_notification: false
+  )
+  end
+
+  # Experimental. Whether this worker supports Workflow heartbeat notifications.
+  sig { returns(T::Boolean) }
+  def supports_workflow_heartbeat_notification
+  end
+
+  # Experimental. Whether this worker supports Workflow heartbeat notifications.
+  sig { params(value: T::Boolean).void }
+  def supports_workflow_heartbeat_notification=(value)
+  end
+
+  # Experimental. Whether this worker supports Workflow heartbeat notifications.
+  sig { void }
+  def clear_supports_workflow_heartbeat_notification
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+class Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      supports_workflow_heartbeat_notification: T.nilable(T::Boolean)
+    ).void
+  end
+  def initialize(
+    supports_workflow_heartbeat_notification: false
+  )
+  end
+
+  # Experimental. Whether this worker supports Workflow heartbeat notifications.
+  sig { returns(T::Boolean) }
+  def supports_workflow_heartbeat_notification
+  end
+
+  # Experimental. Whether this worker supports Workflow heartbeat notifications.
+  sig { params(value: T::Boolean).void }
+  def supports_workflow_heartbeat_notification=(value)
+  end
+
+  # Experimental. Whether this worker supports Workflow heartbeat notifications.
+  sig { void }
+  def clear_supports_workflow_heartbeat_notification
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 
@@ -30851,32 +31580,32 @@ class Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::RateLi
   )
   end
 
-  # Rate Limit to be updated
+  # Rate limit to be updated
   sig { returns(T.nilable(Temporalio::Api::TaskQueue::V1::RateLimit)) }
   def rate_limit
   end
 
-  # Rate Limit to be updated
+  # Rate limit to be updated
   sig { params(value: T.nilable(Temporalio::Api::TaskQueue::V1::RateLimit)).void }
   def rate_limit=(value)
   end
 
-  # Rate Limit to be updated
+  # Rate limit to be updated
   sig { void }
   def clear_rate_limit
   end
 
-  # Reason for why the rate limit was set.
+  # Reason why the rate limit was updated
   sig { returns(String) }
   def reason
   end
 
-  # Reason for why the rate limit was set.
+  # Reason why the rate limit was updated
   sig { params(value: String).void }
   def reason=(value)
   end
 
-  # Reason for why the rate limit was set.
+  # Reason why the rate limit was updated
   sig { void }
   def clear_reason
   end
@@ -30906,6 +31635,85 @@ class Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::RateLi
   end
 
   sig { params(msg: Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::RateLimitUpdate, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+class Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      concurrency_limit: T.nilable(Temporalio::Api::TaskQueue::V1::ConcurrencyLimit),
+      reason: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    concurrency_limit: nil,
+    reason: ""
+  )
+  end
+
+  # Limit to be updated
+  sig { returns(T.nilable(Temporalio::Api::TaskQueue::V1::ConcurrencyLimit)) }
+  def concurrency_limit
+  end
+
+  # Limit to be updated
+  sig { params(value: T.nilable(Temporalio::Api::TaskQueue::V1::ConcurrencyLimit)).void }
+  def concurrency_limit=(value)
+  end
+
+  # Limit to be updated
+  sig { void }
+  def clear_concurrency_limit
+  end
+
+  # Reason why the limit was updated
+  sig { returns(String) }
+  def reason
+  end
+
+  # Reason why the limit was updated
+  sig { params(value: String).void }
+  def reason=(value)
+  end
+
+  # Reason why the limit was updated
+  sig { void }
+  def clear_reason
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 

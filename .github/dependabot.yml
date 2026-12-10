@@ -6,6 +6,9 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    groups:
+      development-dependencies:
+        dependency-type: development
 
   - package-ecosystem: cargo
     directory: "/temporalio"

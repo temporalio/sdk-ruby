@@ -234,7 +234,8 @@ module Temporalio
           # An event that indicates that the previously paused workflow execution has been unpaused.
           EVENT_TYPE_WORKFLOW_EXECUTION_UNPAUSED: 59
 
-          # An event that indicates time skipping advanced time or was disabled automatically after a bound was reached.
+          # Experimental.
+          # An event that indicates time skipping advanced time or was disabled automatically when the fast-forward completed.
           EVENT_TYPE_WORKFLOW_EXECUTION_TIME_SKIPPING_TRANSITIONED: 60
 
           def self.lookup: (::Integer number) -> ::Symbol

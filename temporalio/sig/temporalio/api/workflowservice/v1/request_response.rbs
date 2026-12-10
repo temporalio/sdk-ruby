@@ -478,6 +478,25 @@ module Temporalio
         end
 
         class StartWorkflowExecutionRequest < ::Google::Protobuf::AbstractMessage
+          class Capabilities < ::Google::Protobuf::AbstractMessage
+
+            # Experimental. Whether this worker supports Workflow heartbeat notifications.
+            attr_accessor supports_workflow_heartbeat_notification(): bool
+            def clear_supports_workflow_heartbeat_notification: () -> void
+
+            type init_map = {
+              supports_workflow_heartbeat_notification: bool?,
+              "supports_workflow_heartbeat_notification" => bool?,
+            }
+
+            def initialize: (?init_map initial_value) -> void
+
+            def []:
+                ("supports_workflow_heartbeat_notification" name) -> bool
+
+            def []=:
+                ("supports_workflow_heartbeat_notification" name, bool value) -> void
+          end
 
           attr_reader namespace(): ::String
           attr_writer namespace(): ::String | ::Symbol
@@ -634,10 +653,36 @@ module Temporalio
           def has_eager_worker_deployment_options?: () -> bool
           def clear_eager_worker_deployment_options: () -> void
 
+          # Experimental.
           # Time-skipping configuration. If not set, time skipping is disabled.
           attr_accessor time_skipping_config(): ::Temporalio::Api::Common::V1::TimeSkippingConfig?
           def has_time_skipping_config?: () -> bool
           def clear_time_skipping_config: () -> void
+
+          # Serialization context propagated from the Nexus caller that started this workflow.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
+          # Experimental.
+          # Time-skipping state propagated by the execution that started this workflow.
+          # This field is intended for use by the Temporal server, for example when a schedule
+          # starts a workflow, and is not intended to be set by external clients.
+          attr_accessor time_skipping_state_propagation(): ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation?
+          def has_time_skipping_state_propagation?: () -> bool
+          def clear_time_skipping_state_propagation: () -> void
+
+          # Experimental. A dedicated per-worker Nexus task queue for control tasks sent to
+          # the worker processing the eager Workflow Task. Used only when eager execution is accepted.
+          attr_reader eager_worker_control_task_queue(): ::String
+          attr_writer eager_worker_control_task_queue(): ::String | ::Symbol
+          def clear_eager_worker_control_task_queue: () -> void
+
+          # Experimental. SDK capabilities of the worker processing the eager Workflow Task.
+          # Used only when eager execution is accepted.
+          attr_accessor eager_worker_capabilities(): ::Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities?
+          def has_eager_worker_capabilities?: () -> bool
+          def clear_eager_worker_capabilities: () -> void
 
           type init_map = {
             namespace: (::String | ::Symbol)?,
@@ -698,6 +743,14 @@ module Temporalio
             "eager_worker_deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             time_skipping_config: (::Temporalio::Api::Common::V1::TimeSkippingConfig | ::Temporalio::Api::Common::V1::TimeSkippingConfig::init_map)?,
             "time_skipping_config" => (::Temporalio::Api::Common::V1::TimeSkippingConfig | ::Temporalio::Api::Common::V1::TimeSkippingConfig::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            time_skipping_state_propagation: (::Temporalio::Api::Common::V1::TimeSkippingStatePropagation | ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation::init_map)?,
+            "time_skipping_state_propagation" => (::Temporalio::Api::Common::V1::TimeSkippingStatePropagation | ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation::init_map)?,
+            eager_worker_control_task_queue: (::String | ::Symbol)?,
+            "eager_worker_control_task_queue" => (::String | ::Symbol)?,
+            eager_worker_capabilities: (::Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities | ::Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities::init_map)?,
+            "eager_worker_capabilities" => (::Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities | ::Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -732,6 +785,10 @@ module Temporalio
             | ("priority" name) -> ::Temporalio::Api::Common::V1::Priority?
             | ("eager_worker_deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
             | ("time_skipping_config" name) -> ::Temporalio::Api::Common::V1::TimeSkippingConfig?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+            | ("time_skipping_state_propagation" name) -> ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation?
+            | ("eager_worker_control_task_queue" name) -> ::String
+            | ("eager_worker_capabilities" name) -> ::Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -763,6 +820,10 @@ module Temporalio
             | ("priority" name, ::Temporalio::Api::Common::V1::Priority? value) -> void
             | ("eager_worker_deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
             | ("time_skipping_config" name, ::Temporalio::Api::Common::V1::TimeSkippingConfig? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
+            | ("time_skipping_state_propagation" name, ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation? value) -> void
+            | ("eager_worker_control_task_queue" name, (::String | ::Symbol) value) -> void
+            | ("eager_worker_capabilities" name, ::Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest::Capabilities? value) -> void
         end
 
         class StartWorkflowExecutionResponse < ::Google::Protobuf::AbstractMessage
@@ -924,6 +985,13 @@ module Temporalio
           attr_accessor archived(): bool
           def clear_archived: () -> void
 
+          # Serialization context propagated from the Nexus caller that started this run.
+          # Returned on the initial request (without next_page_token) when present. Clients should
+          # retain it across paginated responses, which may omit it.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             history: (::Temporalio::Api::History::V1::History | ::Temporalio::Api::History::V1::History::init_map)?,
             "history" => (::Temporalio::Api::History::V1::History | ::Temporalio::Api::History::V1::History::init_map)?,
@@ -933,6 +1001,8 @@ module Temporalio
             "next_page_token" => ::String?,
             archived: bool?,
             "archived" => bool?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -942,12 +1012,14 @@ module Temporalio
             | ("raw_history" name) -> ::Google::Protobuf::RepeatedField
             | ("next_page_token" name) -> ::String
             | ("archived" name) -> bool
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("history" name, ::Temporalio::Api::History::V1::History? value) -> void
             | ("raw_history" name, ::Google::Protobuf::RepeatedField value) -> void
             | ("next_page_token" name, ::String value) -> void
             | ("archived" name, bool value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class GetWorkflowExecutionHistoryReverseRequest < ::Google::Protobuf::AbstractMessage
@@ -1022,6 +1094,25 @@ module Temporalio
         end
 
         class PollWorkflowTaskQueueRequest < ::Google::Protobuf::AbstractMessage
+          class Capabilities < ::Google::Protobuf::AbstractMessage
+
+            # Experimental. Whether this worker supports Workflow heartbeat notifications.
+            attr_accessor supports_workflow_heartbeat_notification(): bool
+            def clear_supports_workflow_heartbeat_notification: () -> void
+
+            type init_map = {
+              supports_workflow_heartbeat_notification: bool?,
+              "supports_workflow_heartbeat_notification" => bool?,
+            }
+
+            def initialize: (?init_map initial_value) -> void
+
+            def []:
+                ("supports_workflow_heartbeat_notification" name) -> bool
+
+            def []=:
+                ("supports_workflow_heartbeat_notification" name, bool value) -> void
+          end
 
           attr_reader namespace(): ::String
           attr_writer namespace(): ::String | ::Symbol
@@ -1046,6 +1137,7 @@ module Temporalio
 
           # A unique key for this worker instance, used for tracking worker lifecycle.
           # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+          # A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
           attr_reader worker_instance_key(): ::String
           attr_writer worker_instance_key(): ::String | ::Symbol
           def clear_worker_instance_key: () -> void
@@ -1055,6 +1147,11 @@ module Temporalio
           attr_reader worker_control_task_queue(): ::String
           attr_writer worker_control_task_queue(): ::String | ::Symbol
           def clear_worker_control_task_queue: () -> void
+
+          # SDK capabilities of the worker making this poll.
+          attr_accessor capabilities(): ::Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities?
+          def has_capabilities?: () -> bool
+          def clear_capabilities: () -> void
 
           # Deprecated. Use deployment_options instead.
           # Each worker process should provide an ID unique to the specific set of code it is running
@@ -1077,6 +1174,19 @@ module Temporalio
           def has_deployment_options?: () -> bool
           def clear_deployment_options: () -> void
 
+          # Worker-reported poller pool state. Optional.
+          attr_accessor poller_pool_info(): ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo?
+          def has_poller_pool_info?: () -> bool
+          def clear_poller_pool_info: () -> void
+
+          # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+          # A single-session worker sends them on sticky polls only; a multi-session
+          # worker sends them on normal and sticky polls. Unset for a worker without
+          # sessions.
+          attr_accessor session_options(): ::Temporalio::Api::Session::V1::WorkerSessionOptions?
+          def has_session_options?: () -> bool
+          def clear_session_options: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -1090,12 +1200,18 @@ module Temporalio
             "worker_instance_key" => (::String | ::Symbol)?,
             worker_control_task_queue: (::String | ::Symbol)?,
             "worker_control_task_queue" => (::String | ::Symbol)?,
+            capabilities: (::Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities | ::Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities::init_map)?,
+            "capabilities" => (::Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities | ::Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities::init_map)?,
             binary_checksum: (::String | ::Symbol)?,
             "binary_checksum" => (::String | ::Symbol)?,
             worker_version_capabilities: (::Temporalio::Api::Common::V1::WorkerVersionCapabilities | ::Temporalio::Api::Common::V1::WorkerVersionCapabilities::init_map)?,
             "worker_version_capabilities" => (::Temporalio::Api::Common::V1::WorkerVersionCapabilities | ::Temporalio::Api::Common::V1::WorkerVersionCapabilities::init_map)?,
             deployment_options: (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
+            poller_pool_info: (::Temporalio::Api::TaskQueue::V1::PollerPoolInfo | ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo::init_map)?,
+            "poller_pool_info" => (::Temporalio::Api::TaskQueue::V1::PollerPoolInfo | ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo::init_map)?,
+            session_options: (::Temporalio::Api::Session::V1::WorkerSessionOptions | ::Temporalio::Api::Session::V1::WorkerSessionOptions::init_map)?,
+            "session_options" => (::Temporalio::Api::Session::V1::WorkerSessionOptions | ::Temporalio::Api::Session::V1::WorkerSessionOptions::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -1107,9 +1223,12 @@ module Temporalio
             | ("identity" name) -> ::String
             | ("worker_instance_key" name) -> ::String
             | ("worker_control_task_queue" name) -> ::String
+            | ("capabilities" name) -> ::Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities?
             | ("binary_checksum" name) -> ::String
             | ("worker_version_capabilities" name) -> ::Temporalio::Api::Common::V1::WorkerVersionCapabilities?
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
+            | ("poller_pool_info" name) -> ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo?
+            | ("session_options" name) -> ::Temporalio::Api::Session::V1::WorkerSessionOptions?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -1118,9 +1237,12 @@ module Temporalio
             | ("identity" name, (::String | ::Symbol) value) -> void
             | ("worker_instance_key" name, (::String | ::Symbol) value) -> void
             | ("worker_control_task_queue" name, (::String | ::Symbol) value) -> void
+            | ("capabilities" name, ::Temporalio::Api::WorkflowService::V1::PollWorkflowTaskQueueRequest::Capabilities? value) -> void
             | ("binary_checksum" name, (::String | ::Symbol) value) -> void
             | ("worker_version_capabilities" name, ::Temporalio::Api::Common::V1::WorkerVersionCapabilities? value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
+            | ("poller_pool_info" name, ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo? value) -> void
+            | ("session_options" name, ::Temporalio::Api::Session::V1::WorkerSessionOptions? value) -> void
         end
 
         class PollWorkflowTaskQueueResponse < ::Google::Protobuf::AbstractMessage
@@ -1487,6 +1609,11 @@ module Temporalio
           attr_accessor intermediate_page(): bool
           def clear_intermediate_page: () -> void
 
+          # Experimental. True if this Workflow Task completion is a heartbeat triggered by a
+          # Workflow Heartbeat Notification, rather than the SDK's normal heartbeat timer.
+          attr_accessor notification_triggered_heartbeat(): bool
+          def clear_notification_triggered_heartbeat: () -> void
+
           type init_map = {
             task_token: ::String?,
             "task_token" => ::String?,
@@ -1532,6 +1659,8 @@ module Temporalio
             "page_number" => (::Integer | ::Float)?,
             intermediate_page: bool?,
             "intermediate_page" => bool?,
+            notification_triggered_heartbeat: bool?,
+            "notification_triggered_heartbeat" => bool?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -1559,6 +1688,7 @@ module Temporalio
             | ("worker_control_task_queue" name) -> ::String
             | ("page_number" name) -> ::Integer
             | ("intermediate_page" name) -> bool
+            | ("notification_triggered_heartbeat" name) -> bool
 
           def []=:
               ("task_token" name, ::String value) -> void
@@ -1583,6 +1713,7 @@ module Temporalio
             | ("worker_control_task_queue" name, (::String | ::Symbol) value) -> void
             | ("page_number" name, (::Integer | ::Float) value) -> void
             | ("intermediate_page" name, bool value) -> void
+            | ("notification_triggered_heartbeat" name, bool value) -> void
         end
 
         class RespondWorkflowTaskCompletedResponse < ::Google::Protobuf::AbstractMessage
@@ -1777,6 +1908,7 @@ module Temporalio
 
           # A unique key for this worker instance, used for tracking worker lifecycle.
           # This is guaranteed to be unique, whereas identity is not guaranteed to be unique.
+          # A multi-session worker's sticky queue is named after it (see WorkerSessionOptions).
           attr_reader worker_instance_key(): ::String
           attr_writer worker_instance_key(): ::String | ::Symbol
           def clear_worker_instance_key: () -> void
@@ -1804,6 +1936,19 @@ module Temporalio
           def has_deployment_options?: () -> bool
           def clear_deployment_options: () -> void
 
+          # Worker-reported poller pool state. Optional.
+          attr_accessor poller_pool_info(): ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo?
+          def has_poller_pool_info?: () -> bool
+          def clear_poller_pool_info: () -> void
+
+          # EXPERIMENTAL. Subject to redesign or removal. The worker's session options.
+          # A single-session worker sends them on sticky polls only; a multi-session
+          # worker sends them on normal and sticky polls. Unset for a worker without
+          # sessions.
+          attr_accessor session_options(): ::Temporalio::Api::Session::V1::WorkerSessionOptions?
+          def has_session_options?: () -> bool
+          def clear_session_options: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -1823,6 +1968,10 @@ module Temporalio
             "worker_version_capabilities" => (::Temporalio::Api::Common::V1::WorkerVersionCapabilities | ::Temporalio::Api::Common::V1::WorkerVersionCapabilities::init_map)?,
             deployment_options: (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
+            poller_pool_info: (::Temporalio::Api::TaskQueue::V1::PollerPoolInfo | ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo::init_map)?,
+            "poller_pool_info" => (::Temporalio::Api::TaskQueue::V1::PollerPoolInfo | ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo::init_map)?,
+            session_options: (::Temporalio::Api::Session::V1::WorkerSessionOptions | ::Temporalio::Api::Session::V1::WorkerSessionOptions::init_map)?,
+            "session_options" => (::Temporalio::Api::Session::V1::WorkerSessionOptions | ::Temporalio::Api::Session::V1::WorkerSessionOptions::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -1837,6 +1986,8 @@ module Temporalio
             | ("task_queue_metadata" name) -> ::Temporalio::Api::TaskQueue::V1::TaskQueueMetadata?
             | ("worker_version_capabilities" name) -> ::Temporalio::Api::Common::V1::WorkerVersionCapabilities?
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
+            | ("poller_pool_info" name) -> ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo?
+            | ("session_options" name) -> ::Temporalio::Api::Session::V1::WorkerSessionOptions?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -1848,6 +1999,8 @@ module Temporalio
             | ("task_queue_metadata" name, ::Temporalio::Api::TaskQueue::V1::TaskQueueMetadata? value) -> void
             | ("worker_version_capabilities" name, ::Temporalio::Api::Common::V1::WorkerVersionCapabilities? value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
+            | ("poller_pool_info" name, ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo? value) -> void
+            | ("session_options" name, ::Temporalio::Api::Session::V1::WorkerSessionOptions? value) -> void
         end
 
         class PollActivityTaskQueueResponse < ::Google::Protobuf::AbstractMessage
@@ -1990,6 +2143,17 @@ module Temporalio
           def has_poller_groups_info?: () -> bool
           def clear_poller_groups_info: () -> void
 
+          # Serialization context propagated from the Nexus caller that started this activity.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
+          # For a workflow activity, the id of its `ACTIVITY_TASK_SCHEDULED` event. Each attempt of the
+          # activity has the same value. Zero for a standalone activity, or if the server does not set it.
+          attr_reader scheduled_event_id(): ::Integer
+          attr_writer scheduled_event_id(): ::Integer | ::Float
+          def clear_scheduled_event_id: () -> void
+
           type init_map = {
             task_token: ::String?,
             "task_token" => ::String?,
@@ -2035,6 +2199,10 @@ module Temporalio
             "poller_group_infos" => ::Array[::Temporalio::Api::TaskQueue::V1::PollerGroupInfo]?,
             poller_groups_info: (::Temporalio::Api::TaskQueue::V1::PollerGroupsInfo | ::Temporalio::Api::TaskQueue::V1::PollerGroupsInfo::init_map)?,
             "poller_groups_info" => (::Temporalio::Api::TaskQueue::V1::PollerGroupsInfo | ::Temporalio::Api::TaskQueue::V1::PollerGroupsInfo::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            scheduled_event_id: (::Integer | ::Float)?,
+            "scheduled_event_id" => (::Integer | ::Float)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2062,6 +2230,8 @@ module Temporalio
             | ("activity_run_id" name) -> ::String
             | ("poller_group_infos" name) -> ::Google::Protobuf::RepeatedField
             | ("poller_groups_info" name) -> ::Temporalio::Api::TaskQueue::V1::PollerGroupsInfo?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+            | ("scheduled_event_id" name) -> ::Integer
 
           def []=:
               ("task_token" name, ::String value) -> void
@@ -2086,6 +2256,8 @@ module Temporalio
             | ("activity_run_id" name, (::String | ::Symbol) value) -> void
             | ("poller_group_infos" name, ::Google::Protobuf::RepeatedField value) -> void
             | ("poller_groups_info" name, ::Temporalio::Api::TaskQueue::V1::PollerGroupsInfo? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
+            | ("scheduled_event_id" name, (::Integer | ::Float) value) -> void
         end
 
         class RecordActivityTaskHeartbeatRequest < ::Google::Protobuf::AbstractMessage
@@ -2528,6 +2700,12 @@ module Temporalio
           def has_deployment_options?: () -> bool
           def clear_deployment_options: () -> void
 
+          # Why did the task fail? When unset, the failure is treated as an unspecified activity failure.
+          attr_reader cause(): ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer
+          attr_writer cause(): ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float
+          attr_reader cause_const(): ::Integer
+          def clear_cause: () -> void
+
           type init_map = {
             task_token: ::String?,
             "task_token" => ::String?,
@@ -2547,6 +2725,8 @@ module Temporalio
             "deployment" => (::Temporalio::Api::Deployment::V1::Deployment | ::Temporalio::Api::Deployment::V1::Deployment::init_map)?,
             deployment_options: (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
+            cause: (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
+            "cause" => (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2561,6 +2741,7 @@ module Temporalio
             | ("worker_version" name) -> ::Temporalio::Api::Common::V1::WorkerVersionStamp?
             | ("deployment" name) -> ::Temporalio::Api::Deployment::V1::Deployment?
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
+            | ("cause" name) -> (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer)
 
           def []=:
               ("task_token" name, ::String value) -> void
@@ -2572,6 +2753,7 @@ module Temporalio
             | ("worker_version" name, ::Temporalio::Api::Common::V1::WorkerVersionStamp? value) -> void
             | ("deployment" name, ::Temporalio::Api::Deployment::V1::Deployment? value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
+            | ("cause" name, (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float) value) -> void
         end
 
         class RespondActivityTaskFailedResponse < ::Google::Protobuf::AbstractMessage
@@ -2638,6 +2820,13 @@ module Temporalio
           attr_writer resource_id(): ::String | ::Symbol
           def clear_resource_id: () -> void
 
+          # Why did the activity task fail? Optional; when unset the failure is treated as a normal
+          # activity failure. See the type's doc for more.
+          attr_reader cause(): ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer
+          attr_writer cause(): ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float
+          attr_reader cause_const(): ::Integer
+          def clear_cause: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -2655,6 +2844,8 @@ module Temporalio
             "last_heartbeat_details" => (::Temporalio::Api::Common::V1::Payloads | ::Temporalio::Api::Common::V1::Payloads::init_map)?,
             resource_id: (::String | ::Symbol)?,
             "resource_id" => (::String | ::Symbol)?,
+            cause: (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
+            "cause" => (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2668,6 +2859,7 @@ module Temporalio
             | ("identity" name) -> ::String
             | ("last_heartbeat_details" name) -> ::Temporalio::Api::Common::V1::Payloads?
             | ("resource_id" name) -> ::String
+            | ("cause" name) -> (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer)
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -2678,6 +2870,7 @@ module Temporalio
             | ("identity" name, (::String | ::Symbol) value) -> void
             | ("last_heartbeat_details" name, ::Temporalio::Api::Common::V1::Payloads? value) -> void
             | ("resource_id" name, (::String | ::Symbol) value) -> void
+            | ("cause" name, (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float) value) -> void
         end
 
         class RespondActivityTaskFailedByIdResponse < ::Google::Protobuf::AbstractMessage
@@ -3230,6 +3423,7 @@ module Temporalio
           def has_priority?: () -> bool
           def clear_priority: () -> void
 
+          # Experimental.
           # Time-skipping configuration. If not set, time skipping is disabled.
           attr_accessor time_skipping_config(): ::Temporalio::Api::Common::V1::TimeSkippingConfig?
           def has_time_skipping_config?: () -> bool
@@ -6627,6 +6821,11 @@ module Temporalio
           def has_link?: () -> bool
           def clear_link: () -> void
 
+          # Serialization context propagated from the Nexus caller that started this update.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             update_ref: (::Temporalio::Api::Update::V1::UpdateRef | ::Temporalio::Api::Update::V1::UpdateRef::init_map)?,
             "update_ref" => (::Temporalio::Api::Update::V1::UpdateRef | ::Temporalio::Api::Update::V1::UpdateRef::init_map)?,
@@ -6636,6 +6835,8 @@ module Temporalio
             "stage" => (::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::names | ::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::strings | ::Integer | ::Float)?,
             link: (::Temporalio::Api::Common::V1::Link | ::Temporalio::Api::Common::V1::Link::init_map)?,
             "link" => (::Temporalio::Api::Common::V1::Link | ::Temporalio::Api::Common::V1::Link::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -6645,12 +6846,14 @@ module Temporalio
             | ("outcome" name) -> ::Temporalio::Api::Update::V1::Outcome?
             | ("stage" name) -> (::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::names | ::Integer)
             | ("link" name) -> ::Temporalio::Api::Common::V1::Link?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("update_ref" name, ::Temporalio::Api::Update::V1::UpdateRef? value) -> void
             | ("outcome" name, ::Temporalio::Api::Update::V1::Outcome? value) -> void
             | ("stage" name, (::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::names | ::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::strings | ::Integer | ::Float) value) -> void
             | ("link" name, ::Temporalio::Api::Common::V1::Link? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class StartBatchOperationRequest < ::Google::Protobuf::AbstractMessage
@@ -6746,8 +6949,20 @@ module Temporalio
           def has_delete_activities_operation?: () -> bool
           def clear_delete_activities_operation: () -> void
 
+          attr_accessor cancel_nexus_operations_operation(): ::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations?
+          def has_cancel_nexus_operations_operation?: () -> bool
+          def clear_cancel_nexus_operations_operation: () -> void
+
+          attr_accessor terminate_nexus_operations_operation(): ::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations?
+          def has_terminate_nexus_operations_operation?: () -> bool
+          def clear_terminate_nexus_operations_operation: () -> void
+
+          attr_accessor delete_nexus_operations_operation(): ::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations?
+          def has_delete_nexus_operations_operation?: () -> bool
+          def clear_delete_nexus_operations_operation: () -> void
+
           # Operation input
-          attr_reader operation(): (::Temporalio::Api::Batch::V1::BatchOperationTermination | ::Temporalio::Api::Batch::V1::BatchOperationSignal | ::Temporalio::Api::Batch::V1::BatchOperationCancellation | ::Temporalio::Api::Batch::V1::BatchOperationDeletion | ::Temporalio::Api::Batch::V1::BatchOperationReset | ::Temporalio::Api::Batch::V1::BatchOperationUpdateWorkflowExecutionOptions | ::Temporalio::Api::Batch::V1::BatchOperationUnpauseActivities | ::Temporalio::Api::Batch::V1::BatchOperationResetActivities | ::Temporalio::Api::Batch::V1::BatchOperationUpdateActivityOptions | ::Temporalio::Api::Batch::V1::BatchOperationCancelActivities | ::Temporalio::Api::Batch::V1::BatchOperationTerminateActivities | ::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities)?
+          attr_reader operation(): (::Temporalio::Api::Batch::V1::BatchOperationTermination | ::Temporalio::Api::Batch::V1::BatchOperationSignal | ::Temporalio::Api::Batch::V1::BatchOperationCancellation | ::Temporalio::Api::Batch::V1::BatchOperationDeletion | ::Temporalio::Api::Batch::V1::BatchOperationReset | ::Temporalio::Api::Batch::V1::BatchOperationUpdateWorkflowExecutionOptions | ::Temporalio::Api::Batch::V1::BatchOperationUnpauseActivities | ::Temporalio::Api::Batch::V1::BatchOperationResetActivities | ::Temporalio::Api::Batch::V1::BatchOperationUpdateActivityOptions | ::Temporalio::Api::Batch::V1::BatchOperationCancelActivities | ::Temporalio::Api::Batch::V1::BatchOperationTerminateActivities | ::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities | ::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations)?
           def has_operation?: () -> bool
           def clear_operation: () -> void
 
@@ -6790,6 +7005,12 @@ module Temporalio
             "terminate_activities_operation" => (::Temporalio::Api::Batch::V1::BatchOperationTerminateActivities | ::Temporalio::Api::Batch::V1::BatchOperationTerminateActivities::init_map)?,
             delete_activities_operation: (::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities | ::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities::init_map)?,
             "delete_activities_operation" => (::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities | ::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities::init_map)?,
+            cancel_nexus_operations_operation: (::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations::init_map)?,
+            "cancel_nexus_operations_operation" => (::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations::init_map)?,
+            terminate_nexus_operations_operation: (::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations::init_map)?,
+            "terminate_nexus_operations_operation" => (::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations::init_map)?,
+            delete_nexus_operations_operation: (::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations::init_map)?,
+            "delete_nexus_operations_operation" => (::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations | ::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -6814,6 +7035,9 @@ module Temporalio
             | ("cancel_activities_operation" name) -> ::Temporalio::Api::Batch::V1::BatchOperationCancelActivities?
             | ("terminate_activities_operation" name) -> ::Temporalio::Api::Batch::V1::BatchOperationTerminateActivities?
             | ("delete_activities_operation" name) -> ::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities?
+            | ("cancel_nexus_operations_operation" name) -> ::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations?
+            | ("terminate_nexus_operations_operation" name) -> ::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations?
+            | ("delete_nexus_operations_operation" name) -> ::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -6835,6 +7059,9 @@ module Temporalio
             | ("cancel_activities_operation" name, ::Temporalio::Api::Batch::V1::BatchOperationCancelActivities? value) -> void
             | ("terminate_activities_operation" name, ::Temporalio::Api::Batch::V1::BatchOperationTerminateActivities? value) -> void
             | ("delete_activities_operation" name, ::Temporalio::Api::Batch::V1::BatchOperationDeleteActivities? value) -> void
+            | ("cancel_nexus_operations_operation" name, ::Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations? value) -> void
+            | ("terminate_nexus_operations_operation" name, ::Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations? value) -> void
+            | ("delete_nexus_operations_operation" name, ::Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations? value) -> void
         end
 
         class StartBatchOperationResponse < ::Google::Protobuf::AbstractMessage
@@ -6992,7 +7219,7 @@ module Temporalio
           attr_writer query(): ::String | ::Symbol
           def clear_query: () -> void
 
-          # Executions is the list of workflow OR standalone activity executions to apply the batch operation
+          # Executions is the list of workflow, standalone activity, or standalone Nexus operation executions to apply the batch operation
           attr_accessor executions(): ::Google::Protobuf::RepeatedField
           def clear_executions: () -> void
 
@@ -7200,6 +7427,11 @@ module Temporalio
           def has_update_ref?: () -> bool
           def clear_update_ref: () -> void
 
+          # Serialization context propagated from the Nexus caller that started this update.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             outcome: (::Temporalio::Api::Update::V1::Outcome | ::Temporalio::Api::Update::V1::Outcome::init_map)?,
             "outcome" => (::Temporalio::Api::Update::V1::Outcome | ::Temporalio::Api::Update::V1::Outcome::init_map)?,
@@ -7207,6 +7439,8 @@ module Temporalio
             "stage" => (::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::names | ::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::strings | ::Integer | ::Float)?,
             update_ref: (::Temporalio::Api::Update::V1::UpdateRef | ::Temporalio::Api::Update::V1::UpdateRef::init_map)?,
             "update_ref" => (::Temporalio::Api::Update::V1::UpdateRef | ::Temporalio::Api::Update::V1::UpdateRef::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -7215,11 +7449,13 @@ module Temporalio
               ("outcome" name) -> ::Temporalio::Api::Update::V1::Outcome?
             | ("stage" name) -> (::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::names | ::Integer)
             | ("update_ref" name) -> ::Temporalio::Api::Update::V1::UpdateRef?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("outcome" name, ::Temporalio::Api::Update::V1::Outcome? value) -> void
             | ("stage" name, (::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::names | ::Temporalio::Api::Enums::V1::UpdateWorkflowExecutionLifecycleStage::strings | ::Integer | ::Float) value) -> void
             | ("update_ref" name, ::Temporalio::Api::Update::V1::UpdateRef? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class PollNexusTaskQueueRequest < ::Google::Protobuf::AbstractMessage
@@ -7268,6 +7504,11 @@ module Temporalio
           attr_accessor worker_heartbeat(): ::Google::Protobuf::RepeatedField
           def clear_worker_heartbeat: () -> void
 
+          # Worker-reported poller pool state. Optional.
+          attr_accessor poller_pool_info(): ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo?
+          def has_poller_pool_info?: () -> bool
+          def clear_poller_pool_info: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -7285,6 +7526,8 @@ module Temporalio
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             worker_heartbeat: ::Array[::Temporalio::Api::Worker::V1::WorkerHeartbeat]?,
             "worker_heartbeat" => ::Array[::Temporalio::Api::Worker::V1::WorkerHeartbeat]?,
+            poller_pool_info: (::Temporalio::Api::TaskQueue::V1::PollerPoolInfo | ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo::init_map)?,
+            "poller_pool_info" => (::Temporalio::Api::TaskQueue::V1::PollerPoolInfo | ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -7298,6 +7541,7 @@ module Temporalio
             | ("worker_version_capabilities" name) -> ::Temporalio::Api::Common::V1::WorkerVersionCapabilities?
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
             | ("worker_heartbeat" name) -> ::Google::Protobuf::RepeatedField
+            | ("poller_pool_info" name) -> ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -7308,6 +7552,7 @@ module Temporalio
             | ("worker_version_capabilities" name, ::Temporalio::Api::Common::V1::WorkerVersionCapabilities? value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
             | ("worker_heartbeat" name, ::Google::Protobuf::RepeatedField value) -> void
+            | ("poller_pool_info" name, ::Temporalio::Api::TaskQueue::V1::PollerPoolInfo? value) -> void
         end
 
         class PollNexusTaskQueueResponse < ::Google::Protobuf::AbstractMessage
@@ -8633,10 +8878,9 @@ module Temporalio
           def has_workflow_execution_options?: () -> bool
           def clear_workflow_execution_options: () -> void
 
-          # The Workflow Execution time when the options were updated. When time skipping is
-          # enabled, this is the workflow's virtual time rather than wall-clock time.
-          # This timestamp cannot be used for time-skipping fast-forward verification,
+          # Deprecated. Not populated by the server; for time-skipping fast-forward verification,
           # use `fast_forward_id` in `PollWorkflowExecutionTimeSkippingRequest` instead.
+          # @deprecated
           attr_reader update_time(): ::Google::Protobuf::Timestamp?
           attr_writer update_time(): (::Google::Protobuf::Timestamp | ::Time)?
           def has_update_time?: () -> bool
@@ -10676,12 +10920,12 @@ module Temporalio
         class UpdateTaskQueueConfigRequest < ::Google::Protobuf::AbstractMessage
           class RateLimitUpdate < ::Google::Protobuf::AbstractMessage
 
-            # Rate Limit to be updated
+            # Rate limit to be updated
             attr_accessor rate_limit(): ::Temporalio::Api::TaskQueue::V1::RateLimit?
             def has_rate_limit?: () -> bool
             def clear_rate_limit: () -> void
 
-            # Reason for why the rate limit was set.
+            # Reason why the rate limit was updated
             attr_reader reason(): ::String
             attr_writer reason(): ::String | ::Symbol
             def clear_reason: () -> void
@@ -10701,6 +10945,36 @@ module Temporalio
 
             def []=:
                 ("rate_limit" name, ::Temporalio::Api::TaskQueue::V1::RateLimit? value) -> void
+              | ("reason" name, (::String | ::Symbol) value) -> void
+          end
+
+          class ConcurrencyLimitUpdate < ::Google::Protobuf::AbstractMessage
+
+            # Limit to be updated
+            attr_accessor concurrency_limit(): ::Temporalio::Api::TaskQueue::V1::ConcurrencyLimit?
+            def has_concurrency_limit?: () -> bool
+            def clear_concurrency_limit: () -> void
+
+            # Reason why the limit was updated
+            attr_reader reason(): ::String
+            attr_writer reason(): ::String | ::Symbol
+            def clear_reason: () -> void
+
+            type init_map = {
+              concurrency_limit: (::Temporalio::Api::TaskQueue::V1::ConcurrencyLimit | ::Temporalio::Api::TaskQueue::V1::ConcurrencyLimit::init_map)?,
+              "concurrency_limit" => (::Temporalio::Api::TaskQueue::V1::ConcurrencyLimit | ::Temporalio::Api::TaskQueue::V1::ConcurrencyLimit::init_map)?,
+              reason: (::String | ::Symbol)?,
+              "reason" => (::String | ::Symbol)?,
+            }
+
+            def initialize: (?init_map initial_value) -> void
+
+            def []:
+                ("concurrency_limit" name) -> ::Temporalio::Api::TaskQueue::V1::ConcurrencyLimit?
+              | ("reason" name) -> ::String
+
+            def []=:
+                ("concurrency_limit" name, ::Temporalio::Api::TaskQueue::V1::ConcurrencyLimit? value) -> void
               | ("reason" name, (::String | ::Symbol) value) -> void
           end
 
@@ -10748,6 +11022,13 @@ module Temporalio
           attr_accessor unset_fairness_weight_overrides(): ::Google::Protobuf::RepeatedField
           def clear_unset_fairness_weight_overrides: () -> void
 
+          # Update queue-wide concurrency limit.
+          # If not set, this configuration is unchanged.
+          # If the `concurrency_limit` field in the `ConcurrencyLimitUpdate` is missing, remove the existing limit.
+          attr_accessor update_queue_concurrency_limit(): ::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate?
+          def has_update_queue_concurrency_limit?: () -> bool
+          def clear_update_queue_concurrency_limit: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -10765,6 +11046,8 @@ module Temporalio
             "set_fairness_weight_overrides" => ::Hash[::String | ::Symbol, ::Float | ::Integer]?,
             unset_fairness_weight_overrides: ::Array[::String | ::Symbol]?,
             "unset_fairness_weight_overrides" => ::Array[::String | ::Symbol]?,
+            update_queue_concurrency_limit: (::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate | ::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate::init_map)?,
+            "update_queue_concurrency_limit" => (::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate | ::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -10778,6 +11061,7 @@ module Temporalio
             | ("update_fairness_key_rate_limit_default" name) -> ::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::RateLimitUpdate?
             | ("set_fairness_weight_overrides" name) -> (::Google::Protobuf::Map[::String, ::Float])
             | ("unset_fairness_weight_overrides" name) -> (::Google::Protobuf::RepeatedField)
+            | ("update_queue_concurrency_limit" name) -> ::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -10788,6 +11072,7 @@ module Temporalio
             | ("update_fairness_key_rate_limit_default" name, ::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::RateLimitUpdate? value) -> void
             | ("set_fairness_weight_overrides" name, (::Google::Protobuf::Map[::String, ::Float]) value) -> void
             | ("unset_fairness_weight_overrides" name, (::Google::Protobuf::RepeatedField) value) -> void
+            | ("update_queue_concurrency_limit" name, ::Temporalio::Api::WorkflowService::V1::UpdateTaskQueueConfigRequest::ConcurrencyLimitUpdate? value) -> void
         end
 
         class UpdateTaskQueueConfigResponse < ::Google::Protobuf::AbstractMessage
@@ -11384,6 +11669,18 @@ module Temporalio
           def has_start_delay?: () -> bool
           def clear_start_delay: () -> void
 
+          # Serialization context propagated from the Nexus caller that started this activity.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
+          # Request that the first activity task be returned directly in the start response instead of
+          # being dispatched through a task queue. If set to true, the caller is expected to have a
+          # worker available and capable of processing the task. The returned task will be marked as
+          # started. The server may ignore this request.
+          attr_accessor request_eager_execution(): bool
+          def clear_request_eager_execution: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -11429,6 +11726,10 @@ module Temporalio
             "on_conflict_options" => (::Temporalio::Api::Common::V1::OnConflictOptions | ::Temporalio::Api::Common::V1::OnConflictOptions::init_map)?,
             start_delay: (::Google::Protobuf::Duration | ::Google::Protobuf::Duration)?,
             "start_delay" => (::Google::Protobuf::Duration | ::Google::Protobuf::Duration)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            request_eager_execution: bool?,
+            "request_eager_execution" => bool?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -11456,6 +11757,8 @@ module Temporalio
             | ("links" name) -> ::Google::Protobuf::RepeatedField
             | ("on_conflict_options" name) -> ::Temporalio::Api::Common::V1::OnConflictOptions?
             | ("start_delay" name) -> ::Google::Protobuf::Duration?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+            | ("request_eager_execution" name) -> bool
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -11480,6 +11783,8 @@ module Temporalio
             | ("links" name, ::Google::Protobuf::RepeatedField value) -> void
             | ("on_conflict_options" name, ::Temporalio::Api::Common::V1::OnConflictOptions? value) -> void
             | ("start_delay" name, ((::Google::Protobuf::Duration | ::int)?) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
+            | ("request_eager_execution" name, bool value) -> void
         end
 
         class StartActivityExecutionResponse < ::Google::Protobuf::AbstractMessage
@@ -11498,6 +11803,12 @@ module Temporalio
           def has_link?: () -> bool
           def clear_link: () -> void
 
+          # The first activity task when eager execution was requested and accepted.
+          # This is set only for the first attempt of a newly started activity.
+          attr_accessor eager_activity_task(): ::Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse?
+          def has_eager_activity_task?: () -> bool
+          def clear_eager_activity_task: () -> void
+
           type init_map = {
             run_id: (::String | ::Symbol)?,
             "run_id" => (::String | ::Symbol)?,
@@ -11505,6 +11816,8 @@ module Temporalio
             "started" => bool?,
             link: (::Temporalio::Api::Common::V1::Link | ::Temporalio::Api::Common::V1::Link::init_map)?,
             "link" => (::Temporalio::Api::Common::V1::Link | ::Temporalio::Api::Common::V1::Link::init_map)?,
+            eager_activity_task: (::Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse | ::Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse::init_map)?,
+            "eager_activity_task" => (::Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse | ::Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -11513,11 +11826,13 @@ module Temporalio
               ("run_id" name) -> ::String
             | ("started" name) -> bool
             | ("link" name) -> ::Temporalio::Api::Common::V1::Link?
+            | ("eager_activity_task" name) -> ::Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse?
 
           def []=:
               ("run_id" name, (::String | ::Symbol) value) -> void
             | ("started" name, bool value) -> void
             | ("link" name, ::Temporalio::Api::Common::V1::Link? value) -> void
+            | ("eager_activity_task" name, ::Temporalio::Api::WorkflowService::V1::PollActivityTaskQueueResponse? value) -> void
         end
 
         class DescribeActivityExecutionRequest < ::Google::Protobuf::AbstractMessage
@@ -11716,11 +12031,18 @@ module Temporalio
           def has_outcome?: () -> bool
           def clear_outcome: () -> void
 
+          # Serialization context propagated from the Nexus caller that started this activity.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             run_id: (::String | ::Symbol)?,
             "run_id" => (::String | ::Symbol)?,
             outcome: (::Temporalio::Api::Activity::V1::ActivityExecutionOutcome | ::Temporalio::Api::Activity::V1::ActivityExecutionOutcome::init_map)?,
             "outcome" => (::Temporalio::Api::Activity::V1::ActivityExecutionOutcome | ::Temporalio::Api::Activity::V1::ActivityExecutionOutcome::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -11728,10 +12050,12 @@ module Temporalio
           def []:
               ("run_id" name) -> ::String
             | ("outcome" name) -> ::Temporalio::Api::Activity::V1::ActivityExecutionOutcome?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("run_id" name, (::String | ::Symbol) value) -> void
             | ("outcome" name, ::Temporalio::Api::Activity::V1::ActivityExecutionOutcome? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class ListActivityExecutionsRequest < ::Google::Protobuf::AbstractMessage
@@ -11897,6 +12221,13 @@ module Temporalio
           attr_reader id_conflict_policy_const(): ::Integer
           def clear_id_conflict_policy: () -> void
 
+          # Defines actions to be done to the existing running standalone Nexus when the conflict policy
+          # NEXUS_OPERATION_ID_CONFLICT_POLICY_USE_EXISTING is used. If not set or set to a empty object
+          # (all options with default value), it will not modify the running operation.
+          attr_accessor on_conflict_options(): ::Temporalio::Api::NexusOperation::V1::OnConflictOptions?
+          def has_on_conflict_options?: () -> bool
+          def clear_on_conflict_options: () -> void
+
           # Search attributes for indexing.
           attr_accessor search_attributes(): ::Temporalio::Api::Common::V1::SearchAttributes?
           def has_search_attributes?: () -> bool
@@ -11915,6 +12246,15 @@ module Temporalio
           attr_accessor user_metadata(): ::Temporalio::Api::Sdk::V1::UserMetadata?
           def has_user_metadata?: () -> bool
           def clear_user_metadata: () -> void
+
+          # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+          attr_accessor completion_callbacks(): ::Google::Protobuf::RepeatedField
+          def clear_completion_callbacks: () -> void
+
+          # Links to be associated with the Nexus operation. Callbacks may also have associated links;
+          # links already included with a callback should not be duplicated here.
+          attr_accessor links(): ::Google::Protobuf::RepeatedField
+          def clear_links: () -> void
 
           type init_map = {
             namespace: (::String | ::Symbol)?,
@@ -11943,12 +12283,18 @@ module Temporalio
             "id_reuse_policy" => (::Temporalio::Api::Enums::V1::NexusOperationIdReusePolicy::names | ::Temporalio::Api::Enums::V1::NexusOperationIdReusePolicy::strings | ::Integer | ::Float)?,
             id_conflict_policy: (::Temporalio::Api::Enums::V1::NexusOperationIdConflictPolicy::names | ::Temporalio::Api::Enums::V1::NexusOperationIdConflictPolicy::strings | ::Integer | ::Float)?,
             "id_conflict_policy" => (::Temporalio::Api::Enums::V1::NexusOperationIdConflictPolicy::names | ::Temporalio::Api::Enums::V1::NexusOperationIdConflictPolicy::strings | ::Integer | ::Float)?,
+            on_conflict_options: (::Temporalio::Api::NexusOperation::V1::OnConflictOptions | ::Temporalio::Api::NexusOperation::V1::OnConflictOptions::init_map)?,
+            "on_conflict_options" => (::Temporalio::Api::NexusOperation::V1::OnConflictOptions | ::Temporalio::Api::NexusOperation::V1::OnConflictOptions::init_map)?,
             search_attributes: (::Temporalio::Api::Common::V1::SearchAttributes | ::Temporalio::Api::Common::V1::SearchAttributes::init_map)?,
             "search_attributes" => (::Temporalio::Api::Common::V1::SearchAttributes | ::Temporalio::Api::Common::V1::SearchAttributes::init_map)?,
             nexus_header: ::Hash[::String | ::Symbol, ::String | ::Symbol]?,
             "nexus_header" => ::Hash[::String | ::Symbol, ::String | ::Symbol]?,
             user_metadata: (::Temporalio::Api::Sdk::V1::UserMetadata | ::Temporalio::Api::Sdk::V1::UserMetadata::init_map)?,
             "user_metadata" => (::Temporalio::Api::Sdk::V1::UserMetadata | ::Temporalio::Api::Sdk::V1::UserMetadata::init_map)?,
+            completion_callbacks: ::Array[::Temporalio::Api::Common::V1::Callback]?,
+            "completion_callbacks" => ::Array[::Temporalio::Api::Common::V1::Callback]?,
+            links: ::Array[::Temporalio::Api::Common::V1::Link]?,
+            "links" => ::Array[::Temporalio::Api::Common::V1::Link]?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -11967,9 +12313,12 @@ module Temporalio
             | ("input" name) -> ::Temporalio::Api::Common::V1::Payload?
             | ("id_reuse_policy" name) -> (::Temporalio::Api::Enums::V1::NexusOperationIdReusePolicy::names | ::Integer)
             | ("id_conflict_policy" name) -> (::Temporalio::Api::Enums::V1::NexusOperationIdConflictPolicy::names | ::Integer)
+            | ("on_conflict_options" name) -> ::Temporalio::Api::NexusOperation::V1::OnConflictOptions?
             | ("search_attributes" name) -> ::Temporalio::Api::Common::V1::SearchAttributes?
             | ("nexus_header" name) -> (::Google::Protobuf::Map[::String, ::String])
             | ("user_metadata" name) -> ::Temporalio::Api::Sdk::V1::UserMetadata?
+            | ("completion_callbacks" name) -> ::Google::Protobuf::RepeatedField
+            | ("links" name) -> ::Google::Protobuf::RepeatedField
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -11985,9 +12334,12 @@ module Temporalio
             | ("input" name, ::Temporalio::Api::Common::V1::Payload? value) -> void
             | ("id_reuse_policy" name, (::Temporalio::Api::Enums::V1::NexusOperationIdReusePolicy::names | ::Temporalio::Api::Enums::V1::NexusOperationIdReusePolicy::strings | ::Integer | ::Float) value) -> void
             | ("id_conflict_policy" name, (::Temporalio::Api::Enums::V1::NexusOperationIdConflictPolicy::names | ::Temporalio::Api::Enums::V1::NexusOperationIdConflictPolicy::strings | ::Integer | ::Float) value) -> void
+            | ("on_conflict_options" name, ::Temporalio::Api::NexusOperation::V1::OnConflictOptions? value) -> void
             | ("search_attributes" name, ::Temporalio::Api::Common::V1::SearchAttributes? value) -> void
             | ("nexus_header" name, (::Google::Protobuf::Map[::String, ::String]) value) -> void
             | ("user_metadata" name, ::Temporalio::Api::Sdk::V1::UserMetadata? value) -> void
+            | ("completion_callbacks" name, ::Google::Protobuf::RepeatedField value) -> void
+            | ("links" name, ::Google::Protobuf::RepeatedField value) -> void
         end
 
         class StartNexusOperationExecutionResponse < ::Google::Protobuf::AbstractMessage
@@ -12117,6 +12469,11 @@ module Temporalio
           attr_accessor long_poll_token(): ::String
           def clear_long_poll_token: () -> void
 
+          # Completion callbacks to be invoked once the Nexus operation reaches a terminal state.
+          # They will remain in the CALLBACK_STATE_STANDBY state until the Nexus operation is finished.
+          attr_accessor completion_callbacks(): ::Google::Protobuf::RepeatedField
+          def clear_completion_callbacks: () -> void
+
           # Only set if the operation is completed and include_outcome was true in the request.
           attr_reader outcome(): (::Temporalio::Api::Common::V1::Payload | ::Temporalio::Api::Failure::V1::Failure)?
           def has_outcome?: () -> bool
@@ -12135,6 +12492,8 @@ module Temporalio
             "failure" => (::Temporalio::Api::Failure::V1::Failure | ::Temporalio::Api::Failure::V1::Failure::init_map)?,
             long_poll_token: ::String?,
             "long_poll_token" => ::String?,
+            completion_callbacks: ::Array[::Temporalio::Api::NexusOperation::V1::CallbackInfo]?,
+            "completion_callbacks" => ::Array[::Temporalio::Api::NexusOperation::V1::CallbackInfo]?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -12146,6 +12505,7 @@ module Temporalio
             | ("result" name) -> ::Temporalio::Api::Common::V1::Payload?
             | ("failure" name) -> ::Temporalio::Api::Failure::V1::Failure?
             | ("long_poll_token" name) -> ::String
+            | ("completion_callbacks" name) -> ::Google::Protobuf::RepeatedField
 
           def []=:
               ("run_id" name, (::String | ::Symbol) value) -> void
@@ -12154,6 +12514,7 @@ module Temporalio
             | ("result" name, ::Temporalio::Api::Common::V1::Payload? value) -> void
             | ("failure" name, ::Temporalio::Api::Failure::V1::Failure? value) -> void
             | ("long_poll_token" name, ::String value) -> void
+            | ("completion_callbacks" name, ::Google::Protobuf::RepeatedField value) -> void
         end
 
         class PollNexusOperationExecutionRequest < ::Google::Protobuf::AbstractMessage
@@ -12221,6 +12582,12 @@ module Temporalio
           attr_writer operation_token(): ::String | ::Symbol
           def clear_operation_token: () -> void
 
+          # Serialization context for this operation's payloads, derived from its stored target.
+          # For a reused operation, this is the original execution's context.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           # The result if the operation completed successfully.
           attr_accessor result(): ::Temporalio::Api::Common::V1::Payload?
           def has_result?: () -> bool
@@ -12243,6 +12610,8 @@ module Temporalio
             "wait_stage" => (::Temporalio::Api::Enums::V1::NexusOperationWaitStage::names | ::Temporalio::Api::Enums::V1::NexusOperationWaitStage::strings | ::Integer | ::Float)?,
             operation_token: (::String | ::Symbol)?,
             "operation_token" => (::String | ::Symbol)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
             result: (::Temporalio::Api::Common::V1::Payload | ::Temporalio::Api::Common::V1::Payload::init_map)?,
             "result" => (::Temporalio::Api::Common::V1::Payload | ::Temporalio::Api::Common::V1::Payload::init_map)?,
             failure: (::Temporalio::Api::Failure::V1::Failure | ::Temporalio::Api::Failure::V1::Failure::init_map)?,
@@ -12255,6 +12624,7 @@ module Temporalio
               ("run_id" name) -> ::String
             | ("wait_stage" name) -> (::Temporalio::Api::Enums::V1::NexusOperationWaitStage::names | ::Integer)
             | ("operation_token" name) -> ::String
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
             | ("result" name) -> ::Temporalio::Api::Common::V1::Payload?
             | ("failure" name) -> ::Temporalio::Api::Failure::V1::Failure?
 
@@ -12262,6 +12632,7 @@ module Temporalio
               ("run_id" name, (::String | ::Symbol) value) -> void
             | ("wait_stage" name, (::Temporalio::Api::Enums::V1::NexusOperationWaitStage::names | ::Temporalio::Api::Enums::V1::NexusOperationWaitStage::strings | ::Integer | ::Float) value) -> void
             | ("operation_token" name, (::String | ::Symbol) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
             | ("result" name, ::Temporalio::Api::Common::V1::Payload? value) -> void
             | ("failure" name, ::Temporalio::Api::Failure::V1::Failure? value) -> void
         end
@@ -12914,6 +13285,7 @@ module Temporalio
         # execution. Currently the only supported policy is waiting for completion of the fast-forward
         # identified by `fast_forward_id`; the poll also returns once anything else settles that outcome
         # (e.g. the execution ends or time skipping is disabled).
+        # Experimental. Might change in the future.
         class PollWorkflowExecutionTimeSkippingRequest < ::Google::Protobuf::AbstractMessage
 
           attr_reader namespace(): ::String
@@ -12925,7 +13297,7 @@ module Temporalio
           def clear_workflow_execution: () -> void
 
           # Required. Identifies the fast-forward whose completion the caller wants to wait for.
-          # Must match the `fast_forward_id` set in the execution's TimeSkippingConfig.
+          # Must match `TimeSkippingConfig.fast_forward_config.id` for the execution.
           attr_reader fast_forward_id(): ::String
           attr_writer fast_forward_id(): ::String | ::Symbol
           def clear_fast_forward_id: () -> void
@@ -12952,6 +13324,8 @@ module Temporalio
             | ("fast_forward_id" name, (::String | ::Symbol) value) -> void
         end
 
+        # Result of polling a workflow execution's time-skipping fast-forward.
+        # Experimental. Might change in the future.
         class PollWorkflowExecutionTimeSkippingResponse < ::Google::Protobuf::AbstractMessage
 
           # The outcome of the poll for the fast-forward identified by the request's `fast_forward_id`.

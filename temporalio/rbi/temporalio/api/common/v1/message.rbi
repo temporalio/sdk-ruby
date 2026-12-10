@@ -486,8 +486,7 @@ class Temporalio::Api::Common::V1::WorkflowExecution
   end
 end
 
-# Identifies a specific execution within a namespace. This is used for standalone activities
-# executions in batch jobs currently.
+# Identifies a specific execution within a namespace.
 class Temporalio::Api::Common::V1::Execution
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -1314,12 +1313,14 @@ class Temporalio::Api::Common::V1::Callback
     params(
       nexus: T.nilable(Temporalio::Api::Common::V1::Callback::Nexus),
       internal: T.nilable(Temporalio::Api::Common::V1::Callback::Internal),
+      nexus_handler: T.nilable(Temporalio::Api::Common::V1::Callback::NexusHandler),
       links: T.nilable(T::Array[T.nilable(Temporalio::Api::Common::V1::Link)])
     ).void
   end
   def initialize(
     nexus: nil,
     internal: nil,
+    nexus_handler: nil,
     links: []
   )
   end
@@ -1346,6 +1347,18 @@ class Temporalio::Api::Common::V1::Callback
 
   sig { void }
   def clear_internal
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Common::V1::Callback::NexusHandler)) }
+  def nexus_handler
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Common::V1::Callback::NexusHandler)).void }
+  def nexus_handler=(value)
+  end
+
+  sig { void }
+  def clear_nexus_handler
   end
 
   # Links associated with the callback. It can be used to link to underlying resources of the
@@ -1417,7 +1430,8 @@ class Temporalio::Api::Common::V1::Link
       batch_job: T.nilable(Temporalio::Api::Common::V1::Link::BatchJob),
       activity: T.nilable(Temporalio::Api::Common::V1::Link::Activity),
       nexus_operation: T.nilable(Temporalio::Api::Common::V1::Link::NexusOperation),
-      workflow: T.nilable(Temporalio::Api::Common::V1::Link::Workflow)
+      workflow: T.nilable(Temporalio::Api::Common::V1::Link::Workflow),
+      callback: T.nilable(Temporalio::Api::Common::V1::Link::Callback)
     ).void
   end
   def initialize(
@@ -1425,7 +1439,8 @@ class Temporalio::Api::Common::V1::Link
     batch_job: nil,
     activity: nil,
     nexus_operation: nil,
-    workflow: nil
+    workflow: nil,
+    callback: nil
   )
   end
 
@@ -1487,6 +1502,18 @@ class Temporalio::Api::Common::V1::Link
 
   sig { void }
   def clear_workflow
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Common::V1::Link::Callback)) }
+  def callback
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Common::V1::Link::Callback)).void }
+  def callback=(value)
+  end
+
+  sig { void }
+  def clear_callback
   end
 
   sig { returns(T.nilable(Symbol)) }
@@ -1599,6 +1626,101 @@ class Temporalio::Api::Common::V1::Principal
   end
 
   sig { params(msg: Temporalio::Api::Common::V1::Principal, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+# ResolvedPrincipal is a principal returned to an API caller.
+class Temporalio::Api::Common::V1::ResolvedPrincipal
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      type: T.nilable(String),
+      name_at_write_time: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    type: "",
+    name_at_write_time: ""
+  )
+  end
+
+  # Low-cardinality category of the principal (e.g., "jwt", "users").
+  sig { returns(String) }
+  def type
+  end
+
+  # Low-cardinality category of the principal (e.g., "jwt", "users").
+  sig { params(value: String).void }
+  def type=(value)
+  end
+
+  # Low-cardinality category of the principal (e.g., "jwt", "users").
+  sig { void }
+  def clear_type
+  end
+
+  # Identifier within that category (e.g., sub JWT claim, email address).
+#
+# (-- api-linter: core::0140::prepositions=disabled
+#     aip.dev/not-precedent: Identifies the principal name snapshot used for this response. --)
+# (-- api-linter: core::0142::time-field-type=disabled
+#     aip.dev/not-precedent: This string is a principal name snapshot, not a timestamp. --)
+  sig { returns(String) }
+  def name_at_write_time
+  end
+
+  # Identifier within that category (e.g., sub JWT claim, email address).
+#
+# (-- api-linter: core::0140::prepositions=disabled
+#     aip.dev/not-precedent: Identifies the principal name snapshot used for this response. --)
+# (-- api-linter: core::0142::time-field-type=disabled
+#     aip.dev/not-precedent: This string is a principal name snapshot, not a timestamp. --)
+  sig { params(value: String).void }
+  def name_at_write_time=(value)
+  end
+
+  # Identifier within that category (e.g., sub JWT claim, email address).
+#
+# (-- api-linter: core::0140::prepositions=disabled
+#     aip.dev/not-precedent: Identifies the principal name snapshot used for this response. --)
+# (-- api-linter: core::0142::time-field-type=disabled
+#     aip.dev/not-precedent: This string is a principal name snapshot, not a timestamp. --)
+  sig { void }
+  def clear_name_at_write_time
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Common::V1::ResolvedPrincipal) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Common::V1::ResolvedPrincipal).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Common::V1::ResolvedPrincipal) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Common::V1::ResolvedPrincipal, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 
@@ -2024,19 +2146,45 @@ end
 
 # The configuration for time skipping of an execution.
 # When time skipping is enabled, virtual time advances automatically whenever there is no in-flight work.
-# Options like fast_forward, disable_propagation, and max_session_skip_count are provided for granular
+# Options like fast_forward_config, disable_propagation, and max_session_skip_count are provided for granular
 # control of the execution's time skipping behavior. See each field's comment for a detailed explanation.
 #
-# An example of workflows with time skipping:
+# Time skipping is automatic and per-execution.
+#
+# Automatic: when enabled, time skipping advances virtual time to the next upcoming time point in the
+# execution while the execution is idle. Time does not skip while there is pending in-flight work.
+# A fast-forward target is also subject to automatic time-skipping rules: it does not force the clock to
+# advance past in-flight work. It only provides a target time to skip to when possible. Once the target
+# is reached, time skipping is disabled entirely for that execution.
+# Currently unsupported: forceful manual time skipping that directly advances virtual time by a specified
+# duration while work is in flight.
+#
+# Per-execution: executions have isolated virtual clocks and time-skipping progress.
+# Holding time skipping for one execution does not hold time skipping for another, and advancing
+# one execution's clock does not advance another's.
+# For workflows, an execution is a chain of runs including retries, cron, and continue-as-new;
+# those runs share the execution's virtual clock.
+# Transitively related executions (e.g. child workflows or workflows started by a schedule) inherit the
+# starting execution's virtual time as their start time, then advance independently.
+#
+# Examples of executions with time skipping:
 # For workflows, an execution is a chain of runs including retries, cron, and continue-as-new.
 # In-flight work includes activities, child workflows, Nexus operations, signal/cancel external workflow operations, etc.
 # User timers are not classified as in-flight work and will be skipped over; the virtual clock may also skip to the
 # time point of the registered fast-forward when there is no in-flight work.
 # Whenever time is skipped, the skip count is incremented by one; max_session_skip_count bounds the number of skips allowed within a single time-skipping session.
 # For child workflows, by default, if the parent execution is skipping time, the child execution will also skip time,
-# but a parent's fast_forward won't affect its child's execution. A flag is provided to disable propagation of the
-# "enabled" flag to child workflows; regardless of that flag, a child workflow inherits the virtual time from the
-# parent execution as its start time.
+# but a parent's fast-forward target only propagates to its child's execution if enable_fast_forward_propagation is set.
+# The `disable_propagation` flag is provided to disable propagation of the "enabled" flag to child workflows; regardless of that flag,
+# a child workflow inherits the virtual time from the parent execution as its start time.
+#
+# For schedules, in-flight work includes running workflows started by the schedule when the overlap
+# policy is not ALLOW_ALL, active backfills, etc. Configure fast_forward_config to set a time bound for
+# a schedule's time skipping, so that a recurring schedule does not keep skipping to future actions indefinitely.
+# Workflows started by the schedule inherit the schedule's current virtual time as their start time,
+# then advance independently.
+#
+# Experimental. Might change in the future.
 class Temporalio::Api::Common::V1::TimeSkippingConfig
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -2057,17 +2205,17 @@ class Temporalio::Api::Common::V1::TimeSkippingConfig
   )
   end
 
-  # Enables or disables time skipping for this workflow execution.
+  # Enables or disables time skipping for this execution.
   sig { returns(T::Boolean) }
   def enabled
   end
 
-  # Enables or disables time skipping for this workflow execution.
+  # Enables or disables time skipping for this execution.
   sig { params(value: T::Boolean).void }
   def enabled=(value)
   end
 
-  # Enables or disables time skipping for this workflow execution.
+  # Enables or disables time skipping for this execution.
   sig { void }
   def clear_enabled
   end
@@ -2087,23 +2235,26 @@ class Temporalio::Api::Common::V1::TimeSkippingConfig
   def clear_fast_forward_config
   end
 
-  # By default, executions started by another execution (e.g. a child workflow of a parent workflow or
-# a schedule with the time-skipping policy enabled) inherit the "enabled" flag and skip time when possible.
-# This flag disables that inheritance.
+  # By default, executions started by another execution (e.g. child workflows or workflows started by
+# a schedule with time skipping enabled) inherit the "enabled" flag at startup and skip time when possible.
+# This flag disables that inheritance. It does not prevent virtual-time inheritance or propagation
+# across runs within the same execution.
   sig { returns(T::Boolean) }
   def disable_propagation
   end
 
-  # By default, executions started by another execution (e.g. a child workflow of a parent workflow or
-# a schedule with the time-skipping policy enabled) inherit the "enabled" flag and skip time when possible.
-# This flag disables that inheritance.
+  # By default, executions started by another execution (e.g. child workflows or workflows started by
+# a schedule with time skipping enabled) inherit the "enabled" flag at startup and skip time when possible.
+# This flag disables that inheritance. It does not prevent virtual-time inheritance or propagation
+# across runs within the same execution.
   sig { params(value: T::Boolean).void }
   def disable_propagation=(value)
   end
 
-  # By default, executions started by another execution (e.g. a child workflow of a parent workflow or
-# a schedule with the time-skipping policy enabled) inherit the "enabled" flag and skip time when possible.
-# This flag disables that inheritance.
+  # By default, executions started by another execution (e.g. child workflows or workflows started by
+# a schedule with time skipping enabled) inherit the "enabled" flag at startup and skip time when possible.
+# This flag disables that inheritance. It does not prevent virtual-time inheritance or propagation
+# across runs within the same execution.
   sig { void }
   def clear_disable_propagation
   end
@@ -2186,6 +2337,9 @@ class Temporalio::Api::Common::V1::TimeSkippingConfig
   end
 end
 
+# Controls a time-skipping fast-forward for an execution.
+# Fast-forwarding is automatic and only skips time when there is no in-flight work; it does not force a clock jump.
+# Experimental. Might change in the future.
 class Temporalio::Api::Common::V1::FastForwardConfig
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -2193,12 +2347,14 @@ class Temporalio::Api::Common::V1::FastForwardConfig
   sig do
     params(
       id: T.nilable(String),
-      duration: T.nilable(Google::Protobuf::Duration)
+      duration: T.nilable(Google::Protobuf::Duration),
+      enable_fast_forward_propagation: T.nilable(T::Boolean)
     ).void
   end
   def initialize(
     id: "",
-    duration: nil
+    duration: nil,
+    enable_fast_forward_propagation: false
   )
   end
 
@@ -2226,9 +2382,9 @@ class Temporalio::Api::Common::V1::FastForwardConfig
   # Fast-forward the current execution by this duration ahead of the current execution time; required field.
 # The duration yields a target time (current execution time + duration), surfaced as `target_time` in
 # TimeSkippingFastForwardInfo. Once virtual time reaches that target, the fast-forward completes, time
-# skipping is disabled, and no further time is skipped. Time skipping can be resumed either
-# by updating the TimeSkippingConfig with a new FastForwardConfig, or by clearing the FastForwardConfig
-# to skip through to the end of the execution.
+# skipping is disabled, and no further time is skipped. To resume, update TimeSkippingConfig with
+# enabled set to true and either a new fast_forward_config or no fast_forward_config to skip through
+# to the end of the execution.
 #
 # If this duration exceeds the remaining execution timeout, time will not pass beyond the end
 # of the execution, and the fast-forward won't have a chance to complete.
@@ -2239,9 +2395,9 @@ class Temporalio::Api::Common::V1::FastForwardConfig
   # Fast-forward the current execution by this duration ahead of the current execution time; required field.
 # The duration yields a target time (current execution time + duration), surfaced as `target_time` in
 # TimeSkippingFastForwardInfo. Once virtual time reaches that target, the fast-forward completes, time
-# skipping is disabled, and no further time is skipped. Time skipping can be resumed either
-# by updating the TimeSkippingConfig with a new FastForwardConfig, or by clearing the FastForwardConfig
-# to skip through to the end of the execution.
+# skipping is disabled, and no further time is skipped. To resume, update TimeSkippingConfig with
+# enabled set to true and either a new fast_forward_config or no fast_forward_config to skip through
+# to the end of the execution.
 #
 # If this duration exceeds the remaining execution timeout, time will not pass beyond the end
 # of the execution, and the fast-forward won't have a chance to complete.
@@ -2252,14 +2408,44 @@ class Temporalio::Api::Common::V1::FastForwardConfig
   # Fast-forward the current execution by this duration ahead of the current execution time; required field.
 # The duration yields a target time (current execution time + duration), surfaced as `target_time` in
 # TimeSkippingFastForwardInfo. Once virtual time reaches that target, the fast-forward completes, time
-# skipping is disabled, and no further time is skipped. Time skipping can be resumed either
-# by updating the TimeSkippingConfig with a new FastForwardConfig, or by clearing the FastForwardConfig
-# to skip through to the end of the execution.
+# skipping is disabled, and no further time is skipped. To resume, update TimeSkippingConfig with
+# enabled set to true and either a new fast_forward_config or no fast_forward_config to skip through
+# to the end of the execution.
 #
 # If this duration exceeds the remaining execution timeout, time will not pass beyond the end
 # of the execution, and the fast-forward won't have a chance to complete.
   sig { void }
   def clear_duration
+  end
+
+  # By default, a fast-forward is confined to the current execution (including its chain of runs) and is not
+# propagated to other transitively related executions (e.g. child workflows, or workflows started by a schedule).
+# Set this to true to propagate the same absolute fast-forward target time to those related executions
+# at startup, rather than calculating a new target from the duration for each execution.
+# Note that different executions may complete the fast-forward at different physical times, so poll the
+# specific execution you are waiting on.
+  sig { returns(T::Boolean) }
+  def enable_fast_forward_propagation
+  end
+
+  # By default, a fast-forward is confined to the current execution (including its chain of runs) and is not
+# propagated to other transitively related executions (e.g. child workflows, or workflows started by a schedule).
+# Set this to true to propagate the same absolute fast-forward target time to those related executions
+# at startup, rather than calculating a new target from the duration for each execution.
+# Note that different executions may complete the fast-forward at different physical times, so poll the
+# specific execution you are waiting on.
+  sig { params(value: T::Boolean).void }
+  def enable_fast_forward_propagation=(value)
+  end
+
+  # By default, a fast-forward is confined to the current execution (including its chain of runs) and is not
+# propagated to other transitively related executions (e.g. child workflows, or workflows started by a schedule).
+# Set this to true to propagate the same absolute fast-forward target time to those related executions
+# at startup, rather than calculating a new target from the duration for each execution.
+# Note that different executions may complete the fast-forward at different physical times, so poll the
+# specific execution you are waiting on.
+  sig { void }
+  def clear_enable_fast_forward_propagation
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -2297,6 +2483,7 @@ end
 
 # The time-skipping state that needs to be propagated from one execution to another, or through a chain of runs
 # within the same execution.
+# Experimental. Might change in the future.
 class Temporalio::Api::Common::V1::TimeSkippingStatePropagation
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -2315,35 +2502,38 @@ class Temporalio::Api::Common::V1::TimeSkippingStatePropagation
   )
   end
 
-  # The time skipped by the previous run. It is propagated both to executions started by the
-# current execution and through a chain of runs (CaN, cron, retry).
+  # The accumulated skipped duration inherited from the execution or previous run that started this run.
+# It is propagated both to newly started executions and through a chain of runs (continue-as-new, cron, retry).
   sig { returns(T.nilable(Google::Protobuf::Duration)) }
   def initial_skipped_duration
   end
 
-  # The time skipped by the previous run. It is propagated both to executions started by the
-# current execution and through a chain of runs (CaN, cron, retry).
+  # The accumulated skipped duration inherited from the execution or previous run that started this run.
+# It is propagated both to newly started executions and through a chain of runs (continue-as-new, cron, retry).
   sig { params(value: T.nilable(Google::Protobuf::Duration)).void }
   def initial_skipped_duration=(value)
   end
 
-  # The time skipped by the previous run. It is propagated both to executions started by the
-# current execution and through a chain of runs (CaN, cron, retry).
+  # The accumulated skipped duration inherited from the execution or previous run that started this run.
+# It is propagated both to newly started executions and through a chain of runs (continue-as-new, cron, retry).
   sig { void }
   def clear_initial_skipped_duration
   end
 
-  # The fast-forward target time. It only propagates across a chain of runs within the same execution.
+  # The fast-forward target time. It propagates across a chain of runs within the same execution, and to
+# transitively related executions when FastForwardConfig.enable_fast_forward_propagation is set.
   sig { returns(T.nilable(Google::Protobuf::Timestamp)) }
   def fast_forward_target_time
   end
 
-  # The fast-forward target time. It only propagates across a chain of runs within the same execution.
+  # The fast-forward target time. It propagates across a chain of runs within the same execution, and to
+# transitively related executions when FastForwardConfig.enable_fast_forward_propagation is set.
   sig { params(value: T.nilable(Google::Protobuf::Timestamp)).void }
   def fast_forward_target_time=(value)
   end
 
-  # The fast-forward target time. It only propagates across a chain of runs within the same execution.
+  # The fast-forward target time. It propagates across a chain of runs within the same execution, and to
+# transitively related executions when FastForwardConfig.enable_fast_forward_propagation is set.
   sig { void }
   def clear_fast_forward_target_time
   end
@@ -2396,7 +2586,8 @@ class Temporalio::Api::Common::V1::TimeSkippingStatePropagation
   end
 end
 
-# Describes the current time-skipping state of a workflow execution.
+# Describes the current time-skipping state of an execution.
+# Experimental. Might change in the future.
 class Temporalio::Api::Common::V1::TimeSkippingInfo
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -2417,20 +2608,20 @@ class Temporalio::Api::Common::V1::TimeSkippingInfo
   )
   end
 
-  # Current virtual time of the execution. If the execution hasn't skipped
-# any time yet, it will be the same as wall clock time.
+  # Current virtual time of the execution. It is the same as wall clock time if the execution has
+# neither skipped time itself nor inherited any skipped duration.
   sig { returns(T.nilable(Google::Protobuf::Timestamp)) }
   def current_time
   end
 
-  # Current virtual time of the execution. If the execution hasn't skipped
-# any time yet, it will be the same as wall clock time.
+  # Current virtual time of the execution. It is the same as wall clock time if the execution has
+# neither skipped time itself nor inherited any skipped duration.
   sig { params(value: T.nilable(Google::Protobuf::Timestamp)).void }
   def current_time=(value)
   end
 
-  # Current virtual time of the execution. If the execution hasn't skipped
-# any time yet, it will be the same as wall clock time.
+  # Current virtual time of the execution. It is the same as wall clock time if the execution has
+# neither skipped time itself nor inherited any skipped duration.
   sig { void }
   def clear_current_time
   end
@@ -2526,6 +2717,7 @@ class Temporalio::Api::Common::V1::TimeSkippingInfo
 end
 
 # TimeSkippingFastForwardInfo describes the current time-skipping fast-forward on an execution.
+# Experimental. Might change in the future.
 class Temporalio::Api::Common::V1::TimeSkippingFastForwardInfo
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -2546,32 +2738,32 @@ class Temporalio::Api::Common::V1::TimeSkippingFastForwardInfo
   )
   end
 
-  # The client-supplied `fast_forward` duration.
+  # The duration from FastForwardConfig.duration.
   sig { returns(T.nilable(Google::Protobuf::Duration)) }
   def fast_forward_duration
   end
 
-  # The client-supplied `fast_forward` duration.
+  # The duration from FastForwardConfig.duration.
   sig { params(value: T.nilable(Google::Protobuf::Duration)).void }
   def fast_forward_duration=(value)
   end
 
-  # The client-supplied `fast_forward` duration.
+  # The duration from FastForwardConfig.duration.
   sig { void }
   def clear_fast_forward_duration
   end
 
-  # The client-supplied ID set alongside `fast_forward` duration.
+  # The client-supplied ID from FastForwardConfig.id.
   sig { returns(String) }
   def fast_forward_id
   end
 
-  # The client-supplied ID set alongside `fast_forward` duration.
+  # The client-supplied ID from FastForwardConfig.id.
   sig { params(value: String).void }
   def fast_forward_id=(value)
   end
 
-  # The client-supplied ID set alongside `fast_forward` duration.
+  # The client-supplied ID from FastForwardConfig.id.
   sig { void }
   def clear_fast_forward_id
   end
@@ -2702,6 +2894,8 @@ class Temporalio::Api::Common::V1::Payload::ExternalPayloadDetails
   end
 end
 
+# Nexus callbacks are used to delivery Nexus operation completions, as defined in the Nexus RPC spec:
+# https://github.com/nexus-rpc/api/blob/main/SPEC.md#callback-urls
 class Temporalio::Api::Common::V1::Callback::Nexus
   include ::Google::Protobuf::MessageExts
   extend ::Google::Protobuf::MessageExts::ClassMethods
@@ -2839,6 +3033,152 @@ class Temporalio::Api::Common::V1::Callback::Internal
   end
 
   sig { params(msg: Temporalio::Api::Common::V1::Callback::Internal, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+# NexusHandler callbacks are requests to invoke a specific shape of Nexus operation on a Temporal worker.
+# The specified Nexus operation must have the following:
+# - Input:  temporal.api.notificationservice.v1.OnCompleteRequest
+# - Output: temporal.api.notificationservice.v1.OnCompleteResponse
+#
+# The targeted Nexus service must be registered within the same namespace as the source operation
+# the callback is attached to. (While Nexus allows for cross-namespace operations, NexusHandler callbacks
+# are strictly caller-side.)
+#
+# NexusHandler callbacks are only supported for certain types of operations, e.g. standalone Nexus operations.
+# Attempting to attach a Worker callback for an unsupported operation will result in an INVALID_ARGUMENT
+# error from the server.
+class Temporalio::Api::Common::V1::Callback::NexusHandler
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      task_queue_name: T.nilable(String),
+      service: T.nilable(String),
+      operation: T.nilable(String),
+      source_context: T.nilable(Temporalio::Api::Common::V1::Payload)
+    ).void
+  end
+  def initialize(
+    task_queue_name: "",
+    service: "",
+    operation: "",
+    source_context: nil
+  )
+  end
+
+  # Nexus task queue the Temporal worker is listening on.
+#
+# NOTE: This is not a temporal.api.taskqueue.v1.TaskQueue to avoid a circular dependency.
+  sig { returns(String) }
+  def task_queue_name
+  end
+
+  # Nexus task queue the Temporal worker is listening on.
+#
+# NOTE: This is not a temporal.api.taskqueue.v1.TaskQueue to avoid a circular dependency.
+  sig { params(value: String).void }
+  def task_queue_name=(value)
+  end
+
+  # Nexus task queue the Temporal worker is listening on.
+#
+# NOTE: This is not a temporal.api.taskqueue.v1.TaskQueue to avoid a circular dependency.
+  sig { void }
+  def clear_task_queue_name
+  end
+
+  # Target Nexus service, e.g. "HTTPAdapter".
+  sig { returns(String) }
+  def service
+  end
+
+  # Target Nexus service, e.g. "HTTPAdapter".
+  sig { params(value: String).void }
+  def service=(value)
+  end
+
+  # Target Nexus service, e.g. "HTTPAdapter".
+  sig { void }
+  def clear_service
+  end
+
+  # Target operation, e.g. "DeliverAsWebhook".
+  sig { returns(String) }
+  def operation
+  end
+
+  # Target operation, e.g. "DeliverAsWebhook".
+  sig { params(value: String).void }
+  def operation=(value)
+  end
+
+  # Target operation, e.g. "DeliverAsWebhook".
+  sig { void }
+  def clear_operation
+  end
+
+  # Arbitrary user-supplied data from the source operation's callsite. (As applicable, not all operations
+# support attaching context data.)
+#
+# There are restrictions on the maxium payload size a single callback can carry, as well as the
+# total sum of all source context payloads attached to an execution. See dynamic configuration:
+# "callback.nexusHandler.sourceContext.maxSize", "callback.totalMaxSizePerExecution".
+  sig { returns(T.nilable(Temporalio::Api::Common::V1::Payload)) }
+  def source_context
+  end
+
+  # Arbitrary user-supplied data from the source operation's callsite. (As applicable, not all operations
+# support attaching context data.)
+#
+# There are restrictions on the maxium payload size a single callback can carry, as well as the
+# total sum of all source context payloads attached to an execution. See dynamic configuration:
+# "callback.nexusHandler.sourceContext.maxSize", "callback.totalMaxSizePerExecution".
+  sig { params(value: T.nilable(Temporalio::Api::Common::V1::Payload)).void }
+  def source_context=(value)
+  end
+
+  # Arbitrary user-supplied data from the source operation's callsite. (As applicable, not all operations
+# support attaching context data.)
+#
+# There are restrictions on the maxium payload size a single callback can carry, as well as the
+# total sum of all source context payloads attached to an execution. See dynamic configuration:
+# "callback.nexusHandler.sourceContext.maxSize", "callback.totalMaxSizePerExecution".
+  sig { void }
+  def clear_source_context
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Common::V1::Callback::NexusHandler) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Common::V1::Callback::NexusHandler).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Common::V1::Callback::NexusHandler) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Common::V1::Callback::NexusHandler, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 
@@ -3300,6 +3640,121 @@ class Temporalio::Api::Common::V1::Link::Workflow
   end
 
   sig { params(msg: Temporalio::Api::Common::V1::Link::Workflow, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+# A link to a worker callback attached to an execution. An execution (e.g. standalone Nexus operation) can have
+# multiple callbacks attached, and will be differentiated by the request_id used when the callback is invoked.
+class Temporalio::Api::Common::V1::Link::Callback
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      namespace: T.nilable(String),
+      execution: T.nilable(Temporalio::Api::Common::V1::Execution),
+      component_path: T.nilable(T::Array[String]),
+      request_id: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    namespace: "",
+    execution: nil,
+    component_path: [],
+    request_id: ""
+  )
+  end
+
+  sig { returns(String) }
+  def namespace
+  end
+
+  sig { params(value: String).void }
+  def namespace=(value)
+  end
+
+  sig { void }
+  def clear_namespace
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Common::V1::Execution)) }
+  def execution
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Common::V1::Execution)).void }
+  def execution=(value)
+  end
+
+  sig { void }
+  def clear_execution
+  end
+
+  # In most cases, the Execution is sufficient to identify the callback's source. But the callback could have
+# been attached some child component of that execution. e.g. a workflow update. The component path describes
+# the unique component as applicable, typically ending with a unique ID. e.g. ["Update", $workflowUpdateId ]
+  sig { returns(T::Array[String]) }
+  def component_path
+  end
+
+  # In most cases, the Execution is sufficient to identify the callback's source. But the callback could have
+# been attached some child component of that execution. e.g. a workflow update. The component path describes
+# the unique component as applicable, typically ending with a unique ID. e.g. ["Update", $workflowUpdateId ]
+  sig { params(value: ::Google::Protobuf::RepeatedField).void }
+  def component_path=(value)
+  end
+
+  # In most cases, the Execution is sufficient to identify the callback's source. But the callback could have
+# been attached some child component of that execution. e.g. a workflow update. The component path describes
+# the unique component as applicable, typically ending with a unique ID. e.g. ["Update", $workflowUpdateId ]
+  sig { void }
+  def clear_component_path
+  end
+
+  # Server-generate request ID sent when the callback was dispatched.
+  sig { returns(String) }
+  def request_id
+  end
+
+  # Server-generate request ID sent when the callback was dispatched.
+  sig { params(value: String).void }
+  def request_id=(value)
+  end
+
+  # Server-generate request ID sent when the callback was dispatched.
+  sig { void }
+  def clear_request_id
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Common::V1::Link::Callback) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Common::V1::Link::Callback).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Common::V1::Link::Callback) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Common::V1::Link::Callback, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 

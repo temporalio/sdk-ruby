@@ -13,7 +13,7 @@ submitting pull requests; use `README.md` and `CONTRIBUTING.md` for full contrib
 - `temporalio/ext/sdk-core/` has its own `AGENTS.md`; follow it understanding Core.
 - Ignore generated/build output such as `temporalio/doc/`, `temporalio/pkg/`,
   `temporalio/target/`, `temporalio/tmp/`, `target/`, and `.bundle/`.
-- Public API changes usually need tests, YARD/README updates, RBS, RBI, and a `CHANGELOG.md` entry
+- Public API changes usually need tests, YARD/README updates, RBS, RBI, and a changelog fragment
   when user-facing.
 - Keep RBS in `temporalio/sig/` and RBI in `temporalio/rbi/` in sync with Ruby implementation
   changes.
@@ -47,9 +47,12 @@ TEMPORAL_SORBET_RUNTIME_CHECK=1 bundle exec rake test TESTOPTS="--name=test_some
   `TEMPORAL_TEST_ENV_CONFIG_SERVER=1` and configure the standard `TEMPORAL_*` variables or a
   `TEMPORAL_CONFIG_FILE`/`TEMPORAL_PROFILE`. The legacy `TEMPORAL_TEST_CLIENT_TARGET_HOST` and
   optional `TEMPORAL_TEST_CLIENT_TARGET_NAMESPACE` path remains supported.
-- Proto generation requires `protoc >= 34.0` and `protoc-gen-rbi`. From `temporalio/`, install the
-  RBI plugin with `go install github.com/coinbase/protoc-gen-rbi@$(cat ../.protoc-gen-rbi-version)`,
-  or set `PROTOC_GEN_RBI` to an executable path.
+- Install development tools with `mise trust` and `mise install` from the repository root, with
+  mise activated in your shell. Go, protoc, and protoc-gen-rbi are declared in `mise.toml`;
+  a supported Ruby runtime, Rust, and native build prerequisites are installed separately.
+  Then run SDK commands from `temporalio/`.
+- Proto generation requires `protoc >= 34.0` and `protoc-gen-rbi`, installed by mise using the
+  versions in `mise.toml`. `PROTOC_GEN_RBI` can override the plugin executable path.
 
 ## Building and Testing
 
@@ -76,7 +79,15 @@ compile, and the full Minitest suite. It does not enable Sorbet runtime validati
 - Format and lint your code before submitting.
 - Ensure targeted tests cover the changed behavior.
 - Update RBS/RBI signatures with Ruby implementation changes.
-- Update docs and `CHANGELOG.md` for public user-facing API changes.
+- Update docs and add a fragment under `changelog/<category>/` for user-facing changes.
+  Categories are `added`, `stabilized`, `changed`, `deprecated`, `breaking-changes`, `fixed`, and
+  `security`; use `stabilized` when a feature is no longer experimental. Use fun, whimsical,
+  unique lowercase kebab-case filenames, such as `tap-dancing-teapot.md`. Keep entries concise,
+  ideally one or two sentences. Write each entry on one line without a leading `-`; the tooling
+  adds a bullet for each nonempty line. Multiple entries per fragment are allowed.
+  `CHANGELOG.md` contains completed releases only. See `changelog/README.md`.
+- Update Core with `bundle exec rake core:update` from `temporalio/`, then review and commit the
+  pin, imported `Core: ` fragments, and bridge lockfile together. See `CONTRIBUTING.md`.
 - Regenerate protobuf output with `bundle exec rake proto:generate`
 
 ## Review Checklist

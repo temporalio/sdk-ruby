@@ -1,0 +1,9 @@
+class ClientScheduleExternalStorageTest < Test
+  def client_with_storage: (InMemoryStorageDriver driver, ?threshold: Integer) -> Temporalio::Client
+  def with_stored_schedule: () { (Temporalio::Client::ScheduleHandle, untyped) -> void } -> void
+  def create_schedule: (Temporalio::Client client, ?args: Array[Object?]) -> Temporalio::Client::ScheduleHandle
+  def payloads_of: (
+    Temporalio::Api::Workflow::V1::NewWorkflowExecutionInfo raw_action
+  ) -> Array[Temporalio::Api::Common::V1::Payload]
+  def reference?: (Temporalio::Api::Common::V1::Payload payload) -> bool
+end

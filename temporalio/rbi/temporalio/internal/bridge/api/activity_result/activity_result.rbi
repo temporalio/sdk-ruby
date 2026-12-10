@@ -282,11 +282,13 @@ class Temporalio::Internal::Bridge::Api::ActivityResult::Failure
 
   sig do
     params(
-      failure: T.nilable(Temporalio::Api::Failure::V1::Failure)
+      failure: T.nilable(Temporalio::Api::Failure::V1::Failure),
+      cause: T.nilable(T.any(Symbol, String, Integer))
     ).void
   end
   def initialize(
-    failure: nil
+    failure: nil,
+    cause: :ACTIVITY_TASK_FAILED_CAUSE_UNSPECIFIED
   )
   end
 
@@ -300,6 +302,24 @@ class Temporalio::Internal::Bridge::Api::ActivityResult::Failure
 
   sig { void }
   def clear_failure
+  end
+
+  # Only meaningful on ActivityExecutionResult (lang -> core); ignored on ActivityResolution,
+# which reuses this message.
+  sig { returns(T.any(Symbol, Integer)) }
+  def cause
+  end
+
+  # Only meaningful on ActivityExecutionResult (lang -> core); ignored on ActivityResolution,
+# which reuses this message.
+  sig { params(value: T.any(Symbol, String, Integer)).void }
+  def cause=(value)
+  end
+
+  # Only meaningful on ActivityExecutionResult (lang -> core); ignored on ActivityResolution,
+# which reuses this message.
+  sig { void }
+  def clear_cause
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -455,13 +475,15 @@ class Temporalio::Internal::Bridge::Api::ActivityResult::DoBackoff
     params(
       attempt: T.nilable(Integer),
       backoff_duration: T.nilable(Google::Protobuf::Duration),
-      original_schedule_time: T.nilable(Google::Protobuf::Timestamp)
+      original_schedule_time: T.nilable(Google::Protobuf::Timestamp),
+      local_activity_origin: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)
     ).void
   end
   def initialize(
     attempt: 0,
     backoff_duration: nil,
-    original_schedule_time: nil
+    original_schedule_time: nil,
+    local_activity_origin: nil
   )
   end
 
@@ -511,6 +533,24 @@ class Temporalio::Internal::Bridge::Api::ActivityResult::DoBackoff
 # to the retry LA.
   sig { void }
   def clear_original_schedule_time
+  end
+
+  # The origin of this local activity. Lang must pass it to the retry that it schedules after
+# the backoff, so all attempts keep the same origin.
+  sig { returns(T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)) }
+  def local_activity_origin
+  end
+
+  # The origin of this local activity. Lang must pass it to the retry that it schedules after
+# the backoff, so all attempts keep the same origin.
+  sig { params(value: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)).void }
+  def local_activity_origin=(value)
+  end
+
+  # The origin of this local activity. Lang must pass it to the retry that it schedules after
+# the backoff, so all attempts keep the same origin.
+  sig { void }
+  def clear_local_activity_origin
   end
 
   sig { params(field: String).returns(T.untyped) }

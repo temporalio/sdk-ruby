@@ -331,11 +331,17 @@ module Temporalio
           def has_pause_info?: () -> bool
           def clear_pause_info: () -> void
 
+          # Experimental.
           # Information about time skipping of the workflow execution.
           # If the execution has never enabled time skipping, it will be nil.
           attr_accessor time_skipping_info(): ::Temporalio::Api::Common::V1::TimeSkippingInfo?
           def has_time_skipping_info?: () -> bool
           def clear_time_skipping_info: () -> void
+
+          # Serialization context propagated from the Nexus caller that started this workflow.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
 
           type init_map = {
             execution_expiration_time: (::Google::Protobuf::Timestamp | ::Google::Protobuf::Timestamp)?,
@@ -356,6 +362,8 @@ module Temporalio
             "pause_info" => (::Temporalio::Api::Workflow::V1::WorkflowExecutionPauseInfo | ::Temporalio::Api::Workflow::V1::WorkflowExecutionPauseInfo::init_map)?,
             time_skipping_info: (::Temporalio::Api::Common::V1::TimeSkippingInfo | ::Temporalio::Api::Common::V1::TimeSkippingInfo::init_map)?,
             "time_skipping_info" => (::Temporalio::Api::Common::V1::TimeSkippingInfo | ::Temporalio::Api::Common::V1::TimeSkippingInfo::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -370,6 +378,7 @@ module Temporalio
             | ("request_id_infos" name) -> (::Google::Protobuf::Map[::String, ::Temporalio::Api::Workflow::V1::RequestIdInfo])
             | ("pause_info" name) -> ::Temporalio::Api::Workflow::V1::WorkflowExecutionPauseInfo?
             | ("time_skipping_info" name) -> ::Temporalio::Api::Common::V1::TimeSkippingInfo?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("execution_expiration_time" name, ((::Google::Protobuf::Timestamp | ::Time)?) value) -> void
@@ -381,6 +390,7 @@ module Temporalio
             | ("request_id_infos" name, (::Google::Protobuf::Map[::String, ::Temporalio::Api::Workflow::V1::RequestIdInfo]) value) -> void
             | ("pause_info" name, ::Temporalio::Api::Workflow::V1::WorkflowExecutionPauseInfo? value) -> void
             | ("time_skipping_info" name, ::Temporalio::Api::Common::V1::TimeSkippingInfo? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         # Holds all the information about worker versioning for a particular workflow execution.
@@ -814,6 +824,7 @@ module Temporalio
           def has_last_heartbeat_time?: () -> bool
           def clear_last_heartbeat_time: () -> void
 
+          # Time the current attempt started, or the final attempt if the activity has closed; unset while waiting for a retry.
           attr_reader last_started_time(): ::Google::Protobuf::Timestamp?
           attr_writer last_started_time(): (::Google::Protobuf::Timestamp | ::Time)?
           def has_last_started_time?: () -> bool
@@ -1534,6 +1545,12 @@ module Temporalio
           attr_writer blocked_reason(): ::String | ::Symbol
           def clear_blocked_reason: () -> void
 
+          # Server-generated request ID used as an idempotency token when invoking callbacks.
+          # It has no relation to caller-side request_id sent in operations like StartWorkflowExecutionRequest.
+          attr_reader request_id(): ::String
+          attr_writer request_id(): ::String | ::Symbol
+          def clear_request_id: () -> void
+
           type init_map = {
             callback: (::Temporalio::Api::Common::V1::Callback | ::Temporalio::Api::Common::V1::Callback::init_map)?,
             "callback" => (::Temporalio::Api::Common::V1::Callback | ::Temporalio::Api::Common::V1::Callback::init_map)?,
@@ -1553,6 +1570,8 @@ module Temporalio
             "next_attempt_schedule_time" => (::Google::Protobuf::Timestamp | ::Google::Protobuf::Timestamp)?,
             blocked_reason: (::String | ::Symbol)?,
             "blocked_reason" => (::String | ::Symbol)?,
+            request_id: (::String | ::Symbol)?,
+            "request_id" => (::String | ::Symbol)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -1567,6 +1586,7 @@ module Temporalio
             | ("last_attempt_failure" name) -> ::Temporalio::Api::Failure::V1::Failure?
             | ("next_attempt_schedule_time" name) -> ::Google::Protobuf::Timestamp?
             | ("blocked_reason" name) -> ::String
+            | ("request_id" name) -> ::String
 
           def []=:
               ("callback" name, ::Temporalio::Api::Common::V1::Callback? value) -> void
@@ -1578,6 +1598,7 @@ module Temporalio
             | ("last_attempt_failure" name, ::Temporalio::Api::Failure::V1::Failure? value) -> void
             | ("next_attempt_schedule_time" name, ((::Google::Protobuf::Timestamp | ::Time)?) value) -> void
             | ("blocked_reason" name, (::String | ::Symbol) value) -> void
+            | ("request_id" name, (::String | ::Symbol) value) -> void
         end
 
         # PendingNexusOperationInfo contains the state of a pending Nexus operation.
@@ -1857,11 +1878,11 @@ module Temporalio
           def has_priority?: () -> bool
           def clear_priority: () -> void
 
+          # Experimental.
           # The time-skipping configuration for this workflow execution.
-          # When `fast_forward` is set, time will be fast-forwarded to a future point relative
-          # to the current workflow timestamp. Each call takes effect, even if
-          # `fast_forward` is set to the same duration, since the target time is recalculated
-          # from the current timestamp on every call.
+          # When enabled is true and fast_forward_config is set, time will be fast-forwarded to a future point
+          # relative to the current workflow virtual time. Each update that applies time_skipping_config
+          # recalculates the target from the current virtual time, even if fast_forward_config.duration is unchanged.
           # This field must be updated as a whole; updating individual sub-fields is not supported.
           # When setting the update mask in `UpdateWorkflowExecutionOptionsRequest`, 
           # `BatchOperationUpdateWorkflowExecutionOptions`, etc., use a mask that covers the entire field.

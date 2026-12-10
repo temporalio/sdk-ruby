@@ -284,6 +284,7 @@ module Temporalio
           def has_declined_target_version_upgrade?: () -> bool
           def clear_declined_target_version_upgrade: () -> void
 
+          # Experimental.
           # Initial time-skipping configuration for this workflow execution, recorded at start time.
           # This may have been set explicitly via the start workflow request, or propagated from a
           # parent/previous execution.
@@ -293,11 +294,26 @@ module Temporalio
           def has_time_skipping_config?: () -> bool
           def clear_time_skipping_config: () -> void
 
-          # The time-skipping state propagated from a previous run of this workflow. This can be nil
-          # if no time skipping has occurred or there is no previous run.
+          # Experimental.
+          # The time-skipping state inherited from the execution or previous run that started this run.
+          # Unset if no time-skipping state was propagated.
           attr_accessor time_skipping_state_propagation(): ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation?
           def has_time_skipping_state_propagation?: () -> bool
           def clear_time_skipping_state_propagation: () -> void
+
+          # Serialization context propagated from the Nexus caller that started this workflow.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
+          # Session info this run inherited from the previous run (continue-as-new or retry), so the server
+          # can rebuild it from history. Nil when the previous run was not bound or this run is on a different
+          # task queue. Child workflows never inherit it.
+          # Used internally by the server; SDKs should not read or interpret this field.
+          # EXPERIMENTAL. Subject to redesign or removal.
+          attr_accessor inherited_session_info(): ::Temporalio::Api::Session::V1::SessionInfo?
+          def has_inherited_session_info?: () -> bool
+          def clear_inherited_session_info: () -> void
 
           type init_map = {
             workflow_type: (::Temporalio::Api::Common::V1::WorkflowType | ::Temporalio::Api::Common::V1::WorkflowType::init_map)?,
@@ -382,6 +398,10 @@ module Temporalio
             "time_skipping_config" => (::Temporalio::Api::Common::V1::TimeSkippingConfig | ::Temporalio::Api::Common::V1::TimeSkippingConfig::init_map)?,
             time_skipping_state_propagation: (::Temporalio::Api::Common::V1::TimeSkippingStatePropagation | ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation::init_map)?,
             "time_skipping_state_propagation" => (::Temporalio::Api::Common::V1::TimeSkippingStatePropagation | ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            inherited_session_info: (::Temporalio::Api::Session::V1::SessionInfo | ::Temporalio::Api::Session::V1::SessionInfo::init_map)?,
+            "inherited_session_info" => (::Temporalio::Api::Session::V1::SessionInfo | ::Temporalio::Api::Session::V1::SessionInfo::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -428,6 +448,8 @@ module Temporalio
             | ("declined_target_version_upgrade" name) -> ::Temporalio::Api::History::V1::DeclinedTargetVersionUpgrade?
             | ("time_skipping_config" name) -> ::Temporalio::Api::Common::V1::TimeSkippingConfig?
             | ("time_skipping_state_propagation" name) -> ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+            | ("inherited_session_info" name) -> ::Temporalio::Api::Session::V1::SessionInfo?
 
           def []=:
               ("workflow_type" name, ::Temporalio::Api::Common::V1::WorkflowType? value) -> void
@@ -471,6 +493,8 @@ module Temporalio
             | ("declined_target_version_upgrade" name, ::Temporalio::Api::History::V1::DeclinedTargetVersionUpgrade? value) -> void
             | ("time_skipping_config" name, ::Temporalio::Api::Common::V1::TimeSkippingConfig? value) -> void
             | ("time_skipping_state_propagation" name, ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
+            | ("inherited_session_info" name, ::Temporalio::Api::Session::V1::SessionInfo? value) -> void
         end
 
         # Wrapper for a target deployment version that the SDK declined to upgrade to.
@@ -890,6 +914,14 @@ module Temporalio
           attr_writer build_id_redirect_counter(): ::Integer | ::Float
           def clear_build_id_redirect_counter: () -> void
 
+          # Session info of this workflow as of this task start, so the server can rebuild it from history (for
+          # example on reset). Nil when the workflow is not bound to a worker.
+          # Used internally by the server; SDKs should not read or interpret this field.
+          # EXPERIMENTAL. Subject to redesign or removal.
+          attr_accessor session_info(): ::Temporalio::Api::Session::V1::SessionInfo?
+          def has_session_info?: () -> bool
+          def clear_session_info: () -> void
+
           type init_map = {
             scheduled_event_id: (::Integer | ::Float)?,
             "scheduled_event_id" => (::Integer | ::Float)?,
@@ -909,6 +941,8 @@ module Temporalio
             "worker_version" => (::Temporalio::Api::Common::V1::WorkerVersionStamp | ::Temporalio::Api::Common::V1::WorkerVersionStamp::init_map)?,
             build_id_redirect_counter: (::Integer | ::Float)?,
             "build_id_redirect_counter" => (::Integer | ::Float)?,
+            session_info: (::Temporalio::Api::Session::V1::SessionInfo | ::Temporalio::Api::Session::V1::SessionInfo::init_map)?,
+            "session_info" => (::Temporalio::Api::Session::V1::SessionInfo | ::Temporalio::Api::Session::V1::SessionInfo::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -923,6 +957,7 @@ module Temporalio
             | ("history_size_bytes" name) -> ::Integer
             | ("worker_version" name) -> ::Temporalio::Api::Common::V1::WorkerVersionStamp?
             | ("build_id_redirect_counter" name) -> ::Integer
+            | ("session_info" name) -> ::Temporalio::Api::Session::V1::SessionInfo?
 
           def []=:
               ("scheduled_event_id" name, (::Integer | ::Float) value) -> void
@@ -934,6 +969,7 @@ module Temporalio
             | ("history_size_bytes" name, (::Integer | ::Float) value) -> void
             | ("worker_version" name, ::Temporalio::Api::Common::V1::WorkerVersionStamp? value) -> void
             | ("build_id_redirect_counter" name, (::Integer | ::Float) value) -> void
+            | ("session_info" name, ::Temporalio::Api::Session::V1::SessionInfo? value) -> void
         end
 
         class WorkflowTaskCompletedEventAttributes < ::Google::Protobuf::AbstractMessage
@@ -1308,6 +1344,12 @@ module Temporalio
           def has_priority?: () -> bool
           def clear_priority: () -> void
 
+          # Preserves the scheduling command's session routing options so activity state
+          # can be reconstructed from history.
+          attr_accessor session_options(): ::Temporalio::Api::Session::V1::ActivitySessionOptions?
+          def has_session_options?: () -> bool
+          def clear_session_options: () -> void
+
           type init_map = {
             activity_id: (::String | ::Symbol)?,
             "activity_id" => (::String | ::Symbol)?,
@@ -1335,6 +1377,8 @@ module Temporalio
             "use_workflow_build_id" => bool?,
             priority: (::Temporalio::Api::Common::V1::Priority | ::Temporalio::Api::Common::V1::Priority::init_map)?,
             "priority" => (::Temporalio::Api::Common::V1::Priority | ::Temporalio::Api::Common::V1::Priority::init_map)?,
+            session_options: (::Temporalio::Api::Session::V1::ActivitySessionOptions | ::Temporalio::Api::Session::V1::ActivitySessionOptions::init_map)?,
+            "session_options" => (::Temporalio::Api::Session::V1::ActivitySessionOptions | ::Temporalio::Api::Session::V1::ActivitySessionOptions::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -1353,6 +1397,7 @@ module Temporalio
             | ("retry_policy" name) -> ::Temporalio::Api::Common::V1::RetryPolicy?
             | ("use_workflow_build_id" name) -> bool
             | ("priority" name) -> ::Temporalio::Api::Common::V1::Priority?
+            | ("session_options" name) -> ::Temporalio::Api::Session::V1::ActivitySessionOptions?
 
           def []=:
               ("activity_id" name, (::String | ::Symbol) value) -> void
@@ -1368,6 +1413,7 @@ module Temporalio
             | ("retry_policy" name, ::Temporalio::Api::Common::V1::RetryPolicy? value) -> void
             | ("use_workflow_build_id" name, bool value) -> void
             | ("priority" name, ::Temporalio::Api::Common::V1::Priority? value) -> void
+            | ("session_options" name, ::Temporalio::Api::Session::V1::ActivitySessionOptions? value) -> void
         end
 
         class ActivityTaskStartedEventAttributes < ::Google::Protobuf::AbstractMessage
@@ -1549,6 +1595,12 @@ module Temporalio
           def has_worker_version?: () -> bool
           def clear_worker_version: () -> void
 
+          # Why did the task fail? When unset, the failure is treated as an unspecified activity failure.
+          attr_reader cause(): ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer
+          attr_writer cause(): ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float
+          attr_reader cause_const(): ::Integer
+          def clear_cause: () -> void
+
           type init_map = {
             failure: (::Temporalio::Api::Failure::V1::Failure | ::Temporalio::Api::Failure::V1::Failure::init_map)?,
             "failure" => (::Temporalio::Api::Failure::V1::Failure | ::Temporalio::Api::Failure::V1::Failure::init_map)?,
@@ -1562,6 +1614,8 @@ module Temporalio
             "retry_state" => (::Temporalio::Api::Enums::V1::RetryState::names | ::Temporalio::Api::Enums::V1::RetryState::strings | ::Integer | ::Float)?,
             worker_version: (::Temporalio::Api::Common::V1::WorkerVersionStamp | ::Temporalio::Api::Common::V1::WorkerVersionStamp::init_map)?,
             "worker_version" => (::Temporalio::Api::Common::V1::WorkerVersionStamp | ::Temporalio::Api::Common::V1::WorkerVersionStamp::init_map)?,
+            cause: (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
+            "cause" => (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -1573,6 +1627,7 @@ module Temporalio
             | ("identity" name) -> ::String
             | ("retry_state" name) -> (::Temporalio::Api::Enums::V1::RetryState::names | ::Integer)
             | ("worker_version" name) -> ::Temporalio::Api::Common::V1::WorkerVersionStamp?
+            | ("cause" name) -> (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer)
 
           def []=:
               ("failure" name, ::Temporalio::Api::Failure::V1::Failure? value) -> void
@@ -1581,6 +1636,7 @@ module Temporalio
             | ("identity" name, (::String | ::Symbol) value) -> void
             | ("retry_state" name, (::Temporalio::Api::Enums::V1::RetryState::names | ::Temporalio::Api::Enums::V1::RetryState::strings | ::Integer | ::Float) value) -> void
             | ("worker_version" name, ::Temporalio::Api::Common::V1::WorkerVersionStamp? value) -> void
+            | ("cause" name, (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float) value) -> void
         end
 
         class ActivityTaskTimedOutEventAttributes < ::Google::Protobuf::AbstractMessage
@@ -2683,13 +2739,15 @@ module Temporalio
           def has_priority?: () -> bool
           def clear_priority: () -> void
 
+          # Experimental.
           # The propagated time-skipping configuration for the child workflow.
           attr_accessor time_skipping_config(): ::Temporalio::Api::Common::V1::TimeSkippingConfig?
           def has_time_skipping_config?: () -> bool
           def clear_time_skipping_config: () -> void
 
-          # The time-skipping state propagated from the parent workflow. This can be nil if no time skipping
-          # has occurred or there is no previous run.
+          # Experimental.
+          # The time-skipping state propagated from the parent workflow.
+          # Unset if no time-skipping state was propagated.
           attr_accessor time_skipping_state_propagation(): ::Temporalio::Api::Common::V1::TimeSkippingStatePropagation?
           def has_time_skipping_state_propagation?: () -> bool
           def clear_time_skipping_state_propagation: () -> void
@@ -3381,11 +3439,13 @@ module Temporalio
           def has_priority?: () -> bool
           def clear_priority: () -> void
 
+          # Experimental.
           # TimeSkippingConfig override upserted in this event. Represents the full config.
           attr_accessor time_skipping_config(): ::Temporalio::Api::Common::V1::TimeSkippingConfig?
           def has_time_skipping_config?: () -> bool
           def clear_time_skipping_config: () -> void
 
+          # Experimental.
           # Indicates the time skipping config was updated by the recent call to update
           # workflow execution options.
           attr_accessor time_skipping_config_updated(): bool
@@ -3795,8 +3855,9 @@ module Temporalio
         end
 
         # Attributes for an event indicating that time skipping state changed for a workflow execution:
-        # either time was advanced, or time skipping was stopped automatically due to the fast_forward completing.
+        # either time was advanced, or time skipping was stopped automatically when the fast-forward completed.
         # The worker_may_ignore field in HistoryEvent should always be set true for this event.
+        # Experimental. Might change in the future.
         class WorkflowExecutionTimeSkippingTransitionedEventAttributes < ::Google::Protobuf::AbstractMessage
 
           # The virtual time point that time skipping advanced to.
@@ -3805,7 +3866,7 @@ module Temporalio
           def has_target_time?: () -> bool
           def clear_target_time: () -> void
 
-          # When true, time skipping has been stopped automatically due to a call to fast_forward completing.
+          # When true, time skipping has been stopped automatically because the fast-forward reached its target time.
           # (-- api-linter: core::0140::prepositions=disabled
           #     aip.dev/not-precedent: "after" is used to indicate temporal ordering. --)
           attr_accessor disabled_after_fast_forward(): bool
@@ -4607,6 +4668,7 @@ module Temporalio
           def has_workflow_execution_unpaused_event_attributes?: () -> bool
           def clear_workflow_execution_unpaused_event_attributes: () -> void
 
+          # Experimental.
           attr_accessor workflow_execution_time_skipping_transitioned_event_attributes(): ::Temporalio::Api::History::V1::WorkflowExecutionTimeSkippingTransitionedEventAttributes?
           def has_workflow_execution_time_skipping_transitioned_event_attributes?: () -> bool
           def clear_workflow_execution_time_skipping_transitioned_event_attributes: () -> void

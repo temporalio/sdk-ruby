@@ -41,6 +41,7 @@ module Temporalio
         attr_reader in_query_or_validator: bool
         attr_reader random_disabled: bool
         attr_reader patch_activation_callback: Proc?
+        attr_reader check_conditions: bool
 
         attr_accessor io_enabled: bool
         attr_accessor current_details: String?
@@ -61,7 +62,7 @@ module Temporalio
 
         def illegal_call_tracing_disabled: [T] { -> T } -> T
 
-        def patch: (patch_id: Symbol | String, deprecated: bool) -> bool
+        def patch: (patch_id: Symbol | String, deprecated: bool, ?event_groups: Array[Workflow::EventGroup]?) -> bool
 
         def patch_activated?: (String patch_id) -> bool
 

@@ -41,6 +41,9 @@ jobs:
       artifact_name: release-dist-${{ steps.validate.outputs.version }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
 
       - uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
         with:
@@ -56,12 +59,13 @@ jobs:
             --sha "$(git rev-parse HEAD)" \
             --github-output "$GITHUB_OUTPUT"
 
-      - name: Extract changelog release notes
+      - name: Generate changelog and Core commit release notes
         env:
           VERSION: ${{ steps.validate.outputs.version }}
         run: |
           set -euo pipefail
-          ruby .github/scripts/release_verify.rb changelog-notes \
+          ruby temporalio/extra/release/scripts/changelog.rb release-notes \
+            --submodule temporalio/ext/sdk-core \
             --version "$VERSION" \
             --output release-notes.md
 
@@ -95,7 +99,7 @@ jobs:
             --dist dist
 
       - name: Upload consolidated release-dist artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-dist-${{ steps.validate.outputs.version }}
           path: dist
@@ -103,7 +107,7 @@ jobs:
           retention-days: 14
 
       - name: Upload release notes
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-notes-${{ steps.validate.outputs.version }}
           path: release-notes.md
@@ -161,7 +165,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download release-notes artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-notes-${{ needs.verify.outputs.version }}
 

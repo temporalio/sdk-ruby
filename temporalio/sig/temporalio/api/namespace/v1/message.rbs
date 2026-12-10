@@ -85,6 +85,15 @@ module Temporalio
             attr_accessor standalone_activity_operator_commands(): bool
             def clear_standalone_activity_operator_commands: () -> void
 
+            # True if the namespace supports batch operations on standalone Nexus operations.
+            attr_accessor standalone_nexus_operation_batch_operations(): bool
+            def clear_standalone_nexus_operation_batch_operations: () -> void
+
+            # True if the namespace supports attaching NexusHandler-variant callbacks
+            # to standalone Nexus operations.
+            attr_accessor standalone_nexus_operation_nexus_handler_callbacks(): bool
+            def clear_standalone_nexus_operation_nexus_handler_callbacks: () -> void
+
             type init_map = {
               eager_workflow_start: bool?,
               "eager_workflow_start" => bool?,
@@ -120,6 +129,10 @@ module Temporalio
               "standalone_activity_batch_operations" => bool?,
               standalone_activity_operator_commands: bool?,
               "standalone_activity_operator_commands" => bool?,
+              standalone_nexus_operation_batch_operations: bool?,
+              "standalone_nexus_operation_batch_operations" => bool?,
+              standalone_nexus_operation_nexus_handler_callbacks: bool?,
+              "standalone_nexus_operation_nexus_handler_callbacks" => bool?,
             }
 
             def initialize: (?init_map initial_value) -> void
@@ -142,6 +155,8 @@ module Temporalio
               | ("standalone_activity_start_delay" name) -> bool
               | ("standalone_activity_batch_operations" name) -> bool
               | ("standalone_activity_operator_commands" name) -> bool
+              | ("standalone_nexus_operation_batch_operations" name) -> bool
+              | ("standalone_nexus_operation_nexus_handler_callbacks" name) -> bool
 
             def []=:
                 ("eager_workflow_start" name, bool value) -> void
@@ -161,6 +176,8 @@ module Temporalio
               | ("standalone_activity_start_delay" name, bool value) -> void
               | ("standalone_activity_batch_operations" name, bool value) -> void
               | ("standalone_activity_operator_commands" name, bool value) -> void
+              | ("standalone_nexus_operation_batch_operations" name, bool value) -> void
+              | ("standalone_nexus_operation_nexus_handler_callbacks" name, bool value) -> void
           end
 
           class Limits < ::Google::Protobuf::AbstractMessage

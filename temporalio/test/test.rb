@@ -19,6 +19,8 @@ require 'workflow_utils'
 if ENV['TEMPORAL_SORBET_RUNTIME_CHECK']
   # Load modules that are lazy-loaded so their types can be instrumented
   require 'temporalio/common_enums'
+  require 'temporalio/contrib/aws/s3_driver'
+  require 'temporalio/contrib/aws/s3_driver/aws_sdk_s3_storage_driver_client'
   require 'temporalio/contrib/open_telemetry'
   require 'temporalio/converters/payload_codec'
   require 'temporalio/simple_plugin'
@@ -101,7 +103,7 @@ class Test < Minitest::Test
       return exclusion if exclusion
 
       exclusions = ancestor.instance_variable_get(:@cloud_test_exclusions)
-      return exclusions[method_name] if exclusions&.key?(method_name) # steep:ignore
+      return exclusions[method_name] if exclusions&.key?(method_name)
     end
     nil
   end
@@ -151,16 +153,6 @@ class Test < Minitest::Test
     end
   end
 
-  def self.build_cloud_test_exclusion(reason, note)
-    unless CLOUD_TEST_EXCLUSION_REASONS.key?(reason)
-      raise ArgumentError, "Unknown Cloud test exclusion reason: #{reason.inspect}"
-    end
-    raise ArgumentError, 'Cloud test exclusion note cannot be blank' unless note.is_a?(String) && !note.strip.empty?
-
-    CloudTestExclusion.new(reason, note.dup.freeze)
-  end
-  private_class_method :build_cloud_test_exclusion
-
   def skip_if_fibers_not_supported!
     return if Temporalio::Internal::Bridge.fibers_supported
 
@@ -177,9 +169,9 @@ class Test < Minitest::Test
 
   def run_in_background(&)
     if Fiber.current_scheduler
-      Fiber.schedule(&) # steep:ignore
+      Fiber.schedule(&)
     else
-      Thread.new(&) # steep:ignore
+      Thread.new(&)
     end
   end
 
@@ -225,6 +217,16 @@ class Test < Minitest::Test
     err.encode!('UTF-8', invalid: :replace)
     [out, err]
   end
+
+  def self.build_cloud_test_exclusion(reason, note)
+    unless CLOUD_TEST_EXCLUSION_REASONS.key?(reason)
+      raise ArgumentError, "Unknown Cloud test exclusion reason: #{reason.inspect}"
+    end
+    raise ArgumentError, 'Cloud test exclusion note cannot be blank' unless note.is_a?(String) && !note.strip.empty?
+
+    CloudTestExclusion.new(reason, note.dup.freeze)
+  end
+  private_class_method :build_cloud_test_exclusion
 
   class TestEnvironment
     include Singleton

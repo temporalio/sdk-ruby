@@ -26,7 +26,7 @@ use magnus::{
 };
 use prost::Message;
 use temporalio_common::protos::temporal::api::history::v1::History;
-use temporalio_common::protos::temporal::api::worker::v1::PluginInfo;
+use temporalio_common::protos::temporal::api::worker::v1::{PluginInfo, StorageDriverInfo};
 use temporalio_common::protos::{
     coresdk::{
         ActivityHeartbeat, ActivitySlotInfo, ActivityTaskCompletion, LocalActivitySlotInfo,
@@ -480,10 +480,10 @@ fn build_config(options: Struct, runtime_handle: &RuntimeHandle) -> Result<Worke
                 let version = dopts
                     .child(id!("version"))?
                     .ok_or(error!("Worker::DeploymentOptions must set version"))?;
-                let deployment_version = WorkerDeploymentVersion {
-                    deployment_name: version.member::<String>(id!("deployment_name"))?,
-                    build_id: version.member::<String>(id!("build_id"))?,
-                };
+                let deployment_version = WorkerDeploymentVersion::builder()
+                    .deployment_name(version.member::<String>(id!("deployment_name"))?)
+                    .build_id(version.member::<String>(id!("build_id"))?)
+                    .build();
                 let default_versioning_behavior = {
                     let val = dopts.member::<i32>(id!("default_versioning_behavior"))?;
                     if val == 0 {
@@ -511,21 +511,21 @@ fn build_config(options: Struct, runtime_handle: &RuntimeHandle) -> Result<Worke
         })
         .maybe_client_identity_override(options.member::<Option<String>>(id!("identity_override"))?)
         .max_cached_workflows(options.member::<usize>(id!("max_cached_workflows"))?)
-        .workflow_task_poller_behavior({
-            let poller_behavior = options
+        .maybe_workflow_task_poller_behavior(
+            options
                 .child(id!("workflow_task_poller_behavior"))?
-                .ok_or_else(|| error!("Worker options must have workflow_task_poller_behavior"))?;
-            extract_poller_behavior(poller_behavior)?
-        })
+                .map(extract_poller_behavior)
+                .transpose()?,
+        )
         .nonsticky_to_sticky_poll_ratio(
             options.member::<f32>(id!("nonsticky_to_sticky_poll_ratio"))?,
         )
-        .activity_task_poller_behavior({
-            let poller_behavior = options
+        .maybe_activity_task_poller_behavior(
+            options
                 .child(id!("activity_task_poller_behavior"))?
-                .ok_or_else(|| error!("Worker options must have activity_task_poller_behavior"))?;
-            extract_poller_behavior(poller_behavior)?
-        })
+                .map(extract_poller_behavior)
+                .transpose()?,
+        )
         .task_types(WorkerTaskTypes {
             enable_workflows: options.member(id!("enable_workflows"))?,
             enable_local_activities: options.member(id!("enable_local_activities"))?,
@@ -580,6 +580,15 @@ fn build_config(options: Struct, runtime_handle: &RuntimeHandle) -> Result<Worke
                 .map(|name| PluginInfo {
                     name,
                     version: String::new(),
+                })
+                .collect::<HashSet<_>>(),
+        )
+        .storage_drivers(
+            options
+                .member::<Vec<String>>(id!("storage_drivers"))?
+                .into_iter()
+                .map(|driver_type| StorageDriverInfo {
+                    r#type: driver_type,
                 })
                 .collect::<HashSet<_>>(),
         )

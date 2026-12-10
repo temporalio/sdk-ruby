@@ -33,12 +33,24 @@ gems:
     revision: 291289079f2e89ffb397d73f2da371b2e13555b6
     remote: https://github.com/ruby/gem_rbs_collection.git
     repo_dir: gems
+- name: aws-sdk-core
+  version: 3.260.0
+  source:
+    type: rubygems
+- name: aws-sdk-kms
+  version: 1.135.0
+  source:
+    type: rubygems
+- name: aws-sdk-s3
+  version: 1.235.0
+  source:
+    type: rubygems
 - name: base64
   version: 0.3.0
   source:
     type: rubygems
 - name: bigdecimal
-  version: 4.1.1
+  version: 4.1.3
   source:
     type: rubygems
 - name: concurrent-ruby
@@ -109,6 +121,10 @@ gems:
   version: '0'
   source:
     type: stdlib
+- name: language_server-protocol
+  version: 3.17.0.6
+  source:
+    type: rubygems
 - name: logger
   version: '1.7'
   source:
@@ -129,14 +145,26 @@ gems:
   version: '0'
   source:
     type: stdlib
-- name: mutex_m
-  version: 0.3.0
-  source:
-    type: rubygems
 - name: openssl
   version: '0'
   source:
     type: stdlib
+- name: opentelemetry-api
+  version: '1.11'
+  source:
+    type: git
+    name: ruby/gem_rbs_collection
+    revision: b1e941e6f9ea54a36694ed7913f12db8ffb9c432
+    remote: https://github.com/ruby/gem_rbs_collection.git
+    repo_dir: gems
+- name: opentelemetry-sdk
+  version: '1.13'
+  source:
+    type: git
+    name: ruby/gem_rbs_collection
+    revision: b1e941e6f9ea54a36694ed7913f12db8ffb9c432
+    remote: https://github.com/ruby/gem_rbs_collection.git
+    repo_dir: gems
 - name: optparse
   version: '0'
   source:
@@ -161,8 +189,12 @@ gems:
   version: '0'
   source:
     type: stdlib
+- name: random-formatter
+  version: '0'
+  source:
+    type: stdlib
 - name: rbs
-  version: 3.10.4
+  version: 4.2.0
   source:
     type: rubygems
 - name: rdoc
