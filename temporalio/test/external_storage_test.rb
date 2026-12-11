@@ -427,21 +427,22 @@ class ExternalStorageTest < Test
     refute_kind_of Temporalio::Error::ExternalStorageError, err
   end
 
-  def test_data_converter_writes_plain_references_by_default
+  def test_data_converter_writes_plain_references_when_disabled
     storage = Temporalio::Converters::ExternalStorage.new(drivers: [InMemoryStorageDriver.new],
                                                           payload_size_threshold: 0)
+    storage._encode_references = false
     converter = Temporalio::Converters::DataConverter.new(payload_codec: Base64Codec.new, external_storage: storage)
 
     reference = converter.to_payload('stored-value')
 
     assert References.reference?(reference)
     refute References.marked_reference?(reference)
+    assert_equal 'stored-value', converter.from_payload(reference)
   end
 
-  def test_data_converter_writes_encoded_references_when_enabled
+  def test_data_converter_writes_encoded_references_by_default
     storage = Temporalio::Converters::ExternalStorage.new(drivers: [InMemoryStorageDriver.new],
                                                           payload_size_threshold: 0)
-    storage._encode_references = true
     converter = Temporalio::Converters::DataConverter.new(payload_codec: Base64Codec.new, external_storage: storage)
 
     single = converter.to_payload('single')
