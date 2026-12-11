@@ -16,6 +16,16 @@ class WorkerExternalStorageTest < Test
     def echo_update: (untyped input) -> untyped
   end
 
+  class ReferenceCountingCodec < Temporalio::Converters::PayloadCodec
+    @codec: Temporalio::Converters::PayloadCodec
+    @mutex: Mutex
+    @references_seen: Integer
+
+    def initialize: () -> void
+    def references_seen: () -> Integer
+    private def count_references: (Enumerable[Temporalio::Api::Common::V1::Payload] payloads) -> void
+  end
+
   class HeartbeatRetryActivity < Temporalio::Activity::Definition
     def execute: (*untyped raw_args) -> untyped
   end
@@ -193,7 +203,7 @@ class WorkerExternalStorageTest < Test
     Temporalio::Converters::StorageDriver driver,
     ?payload_codec: Temporalio::Converters::PayloadCodec?,
     ?failure_converter: Temporalio::Converters::FailureConverter,
-    ?encode_references: bool
+    ?plain_references: bool
   ) -> Temporalio::Client
   def encoded_reference: (
     Temporalio::Converters::StorageDriver driver,
@@ -214,5 +224,6 @@ class WorkerExternalStorageTest < Test
   ) -> Temporalio::Client::AsyncActivityHandle
   def first_attrs: (Enumerable[untyped] events, Symbol attrs_method) -> untyped
   def assert_reference: (Temporalio::Api::Common::V1::Payload payload) -> void
+  def assert_plain_reference: (Temporalio::Api::Common::V1::Payload payload) -> void
   def assert_encoded_reference: (Temporalio::Api::Common::V1::Payload payload) -> void
 end
