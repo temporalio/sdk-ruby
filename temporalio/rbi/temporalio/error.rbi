@@ -300,7 +300,7 @@ class Temporalio::Error::ExternalStorageNotConfiguredError < ::Temporalio::Error
   def initialize(message = T.unsafe(nil)); end
 end
 
-class Temporalio::Error::ExternalStorageReferenceDecodeError < ::Temporalio::Error
+class Temporalio::Error::ExternalStorageReferenceDecodeError < ::Temporalio::Error::ExternalStorageError
   extend T::Sig
 
   sig { params(message: String).void }

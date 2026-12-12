@@ -29,6 +29,14 @@ module Temporalio::Internal::ExternalStorageReferences
 
   sig do
     params(
+      payloads: T::Array[Temporalio::Api::Common::V1::Payload],
+      payload_codec: T.nilable(Temporalio::Converters::PayloadCodec)
+    ).returns(T::Array[Temporalio::Api::Common::V1::Payload])
+  end
+  def self.encode_references(payloads, payload_codec:); end
+
+  sig do
+    params(
       driver_name: String,
       claim_data: T::Hash[String, String],
       original_size_bytes: Integer

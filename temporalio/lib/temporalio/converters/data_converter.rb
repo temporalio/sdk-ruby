@@ -5,6 +5,7 @@ require 'temporalio/converters/external_storage'
 require 'temporalio/converters/failure_converter'
 require 'temporalio/converters/payload_codec'
 require 'temporalio/converters/payload_converter'
+require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
 
 module Temporalio
@@ -75,6 +76,19 @@ module Temporalio
         dup.tap { |converter| converter.send(:set_storage, nil, namespace: nil, target: nil) }
       end
 
+      # Store payloads that are already encoded, as {to_payloads} does after encoding.
+      #
+      # @param payloads [Array<Api::Common::V1::Payload>] Encoded payloads. Not mutated.
+      # @return [Array<Api::Common::V1::Payload>] Payloads with every one at or over the threshold replaced by a
+      #   reference.
+      #
+      # @!visibility private
+      def _store_encoded(payloads)
+        return payloads unless external_storage && !payloads.empty?
+
+        encode_references(@external_storage_runner.store(payloads, target: @storage_target))
+      end
+
       # Convert a Ruby value to a payload and encode it.
       #
       # @param value [Object] Ruby value.
@@ -83,7 +97,9 @@ module Temporalio
       def to_payload(value, hint: nil)
         payload = payload_converter.to_payload(value, hint:)
         payload = payload_codec.encode([payload]).first if payload_codec
-        payload = @external_storage_runner.store([payload], target: @storage_target).first if external_storage
+        if external_storage
+          payload = encode_references(@external_storage_runner.store([payload], target: @storage_target)).first
+        end
         payload
       end
 
@@ -99,7 +115,9 @@ module Temporalio
         payloads = payload_converter.to_payloads(values, hints:)
         payloads.payloads.replace(payload_codec.encode(payloads.payloads)) if payload_codec && !payloads.payloads.empty?
         if external_storage && !payloads.payloads.empty?
-          payloads.payloads.replace(@external_storage_runner.store(payloads.payloads.to_a, target: @storage_target))
+          payloads.payloads.replace(
+            encode_references(@external_storage_runner.store(payloads.payloads.to_a, target: @storage_target))
+          )
         end
         payloads
       end
@@ -155,6 +173,12 @@ module Temporalio
       end
 
       private
+
+      def encode_references(payloads)
+        return payloads unless external_storage&._encode_references
+
+        Internal::ExternalStorageReferences.encode_references(payloads, payload_codec:)
+      end
 
       def set_storage(external_storage, namespace:, target:)
         @external_storage = external_storage

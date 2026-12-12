@@ -25,6 +25,10 @@ module Temporalio
 
       def _without_storage: -> DataConverter
 
+      def _store_encoded: (
+        Array[Temporalio::Api::Common::V1::Payload] payloads
+      ) -> Array[Temporalio::Api::Common::V1::Payload]
+
       def to_payload: (Object? value, ?hint: Object?) -> Temporalio::Api::Common::V1::Payload
       def to_payloads: (
         Array[Object?] values,
@@ -39,6 +43,10 @@ module Temporalio
 
       def to_failure: (Exception error) -> Api::Failure::V1::Failure
       def from_failure: (Api::Failure::V1::Failure failure) -> Exception
+
+      private def encode_references: (
+        Array[Api::Common::V1::Payload] payloads
+      ) -> Array[Api::Common::V1::Payload]
 
       private def set_storage: (
         ExternalStorage? external_storage,

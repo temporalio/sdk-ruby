@@ -378,6 +378,85 @@ class ExternalStorageTest < Test
     )
   end
 
+  def test_encode_references_encodes_and_marks_reference_and_keeps_its_size
+    reference = References.create_reference_payload(
+      driver_name: 'mem', claim_data: { 'key' => 'k' }, original_size_bytes: 385
+    )
+    ordinary = payload('"ordinary"')
+
+    encoded = References.encode_references([reference, ordinary], payload_codec: Base64Codec.new)
+
+    assert References.marked_reference?(encoded[0])
+    assert_equal 'test/base64', encoded[0].metadata['encoding']
+    assert_equal reference.external_payloads.to_a, encoded[0].external_payloads.to_a
+    assert_same ordinary, encoded[1]
+    assert_equal [reference], References.decode_references([encoded[0]], payload_codec: Base64Codec.new)
+  end
+
+  def test_encode_references_without_codec_only_marks_references
+    reference = References.create_reference_payload(
+      driver_name: 'mem', claim_data: { 'key' => 'k' }, original_size_bytes: 385
+    )
+
+    marked = References.encode_references([reference], payload_codec: nil).first
+
+    assert References.marked_reference?(marked)
+    assert References.reference?(marked)
+    assert_equal reference.data, marked.data
+    assert_equal reference.external_payloads.to_a, marked.external_payloads.to_a
+    refute References.marked_reference?(reference)
+  end
+
+  def test_encode_references_leaves_marked_references_alone
+    marked = References.encode_references(
+      [References.create_reference_payload(driver_name: 'mem', claim_data: {}, original_size_bytes: 1)],
+      payload_codec: nil
+    ).first
+
+    assert_same marked, References.encode_references([marked], payload_codec: Base64Codec.new).first
+  end
+
+  def test_encode_references_fails_as_a_codec_error_when_codec_returns_other_than_one_payload
+    duplicating = Class.new(Temporalio::Converters::PayloadCodec) do
+      def encode(payloads) = payloads + payloads
+      def decode(payloads) = payloads
+    end.new
+    reference = References.create_reference_payload(driver_name: 'mem', claim_data: {}, original_size_bytes: 1)
+
+    err = assert_raises(RuntimeError) { References.encode_references([reference], payload_codec: duplicating) }
+    refute_kind_of Temporalio::Error::ExternalStorageError, err
+  end
+
+  def test_data_converter_writes_plain_references_by_default
+    storage = Temporalio::Converters::ExternalStorage.new(drivers: [InMemoryStorageDriver.new],
+                                                          payload_size_threshold: 0)
+    converter = Temporalio::Converters::DataConverter.new(payload_codec: Base64Codec.new, external_storage: storage)
+
+    reference = converter.to_payload('stored-value')
+
+    assert References.reference?(reference)
+    refute References.marked_reference?(reference)
+  end
+
+  def test_data_converter_writes_encoded_references_when_enabled
+    storage = Temporalio::Converters::ExternalStorage.new(drivers: [InMemoryStorageDriver.new],
+                                                          payload_size_threshold: 0)
+    storage._encode_references = true
+    converter = Temporalio::Converters::DataConverter.new(payload_codec: Base64Codec.new, external_storage: storage)
+
+    single = converter.to_payload('single')
+    multiple = converter.to_payloads(%w[first second]).payloads.to_a
+    stored_encoded = converter._store_encoded([Base64Codec.new.encode([payload('"pre-encoded"')]).first])
+
+    [single, *multiple, *stored_encoded].each do |encoded|
+      assert References.marked_reference?(encoded)
+      refute References.reference?(encoded)
+    end
+    assert_equal 'single', converter.from_payload(single)
+    assert_equal %w[first second],
+                 converter.from_payloads(Temporalio::Api::Common::V1::Payloads.new(payloads: multiple))
+  end
+
   private
 
   # Encodes the payload without its size and marks it, so decoding must restore the size from the outer payload

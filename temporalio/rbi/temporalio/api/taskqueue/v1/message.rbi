@@ -178,19 +178,19 @@ class Temporalio::Api::TaskQueue::V1::PollerPoolInfo
   end
 
   # Number of pollers this worker is targeting for this task queue and task type.
-# 0 if unknown, such as a poller pool of fixed size.
+# 0 if the SDK does not report a target.
   sig { returns(Integer) }
   def target_pollers
   end
 
   # Number of pollers this worker is targeting for this task queue and task type.
-# 0 if unknown, such as a poller pool of fixed size.
+# 0 if the SDK does not report a target.
   sig { params(value: Integer).void }
   def target_pollers=(value)
   end
 
   # Number of pollers this worker is targeting for this task queue and task type.
-# 0 if unknown, such as a poller pool of fixed size.
+# 0 if the SDK does not report a target.
   sig { void }
   def clear_target_pollers
   end
@@ -2097,14 +2097,23 @@ class Temporalio::Api::TaskQueue::V1::PollerGroupInfo
   def clear_id
   end
 
+  # Weight for the worker to use to allocate polls. If using poller groups,
+# the worker should keep at least one pending poll per advertised poller group
+# (even if a poller's weight is 0), then allocate remaining pollers based upon weight.
   sig { returns(Float) }
   def weight
   end
 
+  # Weight for the worker to use to allocate polls. If using poller groups,
+# the worker should keep at least one pending poll per advertised poller group
+# (even if a poller's weight is 0), then allocate remaining pollers based upon weight.
   sig { params(value: Float).void }
   def weight=(value)
   end
 
+  # Weight for the worker to use to allocate polls. If using poller groups,
+# the worker should keep at least one pending poll per advertised poller group
+# (even if a poller's weight is 0), then allocate remaining pollers based upon weight.
   sig { void }
   def clear_weight
   end

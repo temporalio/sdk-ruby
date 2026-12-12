@@ -5,6 +5,7 @@ require 'temporalio/client'
 require 'temporalio/converters/data_converter'
 require 'temporalio/testing'
 require 'temporalio/worker'
+require 'temporalio/worker/workflow_replayer'
 require 'temporalio/workflow'
 require 'test'
 
@@ -280,10 +281,29 @@ class WorkerWorkflowActivityTest < Test
   def test_local_backoff
     execute_workflow(LocalBackoffWorkflow, activities: [LocalBackoffActivity]) do |handle|
       assert_equal 'done', handle.result
+      history = handle.fetch_history
       # Make sure there were two 200ms timers
-      assert_equal(2, handle.fetch_history_events.count do |e|
+      assert_equal(2, history.events.count do |e|
         e.timer_started_event_attributes&.start_to_fire_timeout&.to_f == 0.2 # rubocop:disable Lint/FloatComparison
       end)
+
+      backoffs = history.events.filter_map do |event|
+        marker = event.marker_recorded_event_attributes
+        next unless marker&.marker_name == 'core_local_activity'
+
+        data = JSON.parse(marker.details['data'].payloads.first.data)
+        data if data['backoff']
+      end
+      assert_equal 2, backoffs.size
+      first, retry_marker = backoffs
+      refute_equal first['seq'], retry_marker['seq']
+      # The retry's marker shows whether lang preserved the origin from the first backoff.
+      backoffs.each do |marker|
+        assert_equal({ 'seq' => first['seq'], 'activity_id' => first['activity_id'] }, marker['local_activity_origin'])
+      end
+      assert_nil Temporalio::Worker::WorkflowReplayer.new(workflows: [LocalBackoffWorkflow])
+                                                     .replay_workflow(history)
+                                                     .replay_failure
     end
   end
 

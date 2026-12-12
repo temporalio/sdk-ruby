@@ -313,7 +313,6 @@ module Temporalio
 
           # @!visibility private
           def _to_proto(data_converter, namespace, described = nil)
-            raw_info = described&.raw_info
             workflow_type = workflow #: String
             workflow_data_converter = data_converter._with_storage_target(
               namespace:, target: Converters::StorageDriverWorkflowInfo.new(namespace:, id:, type: workflow_type)
@@ -324,7 +323,7 @@ module Temporalio
                 workflow_type: Api::Common::V1::WorkflowType.new(name: workflow),
                 task_queue: Api::TaskQueue::V1::TaskQueue.new(name: task_queue),
                 input: if described&.unchanged?(:args, args)
-                         raw_info&.input
+                         described.input(workflow_data_converter)
                        else
                          workflow_data_converter.to_payloads(args, hints: arg_hints)
                        end,
@@ -333,20 +332,20 @@ module Temporalio
                 workflow_task_timeout: Internal::ProtoUtils.seconds_to_duration(task_timeout),
                 retry_policy: retry_policy&._to_proto,
                 memo: if described&.unchanged?(:memo, memo)
-                        raw_info&.memo
+                        described.memo(workflow_data_converter)
                       else
                         Internal::ProtoUtils.memo_to_proto(memo, workflow_data_converter)
                       end,
                 search_attributes: search_attributes&._to_proto,
                 header: if described&.unchanged?(:headers, headers)
-                          raw_info&.header
+                          described.header(workflow_data_converter)
                         else
                           Internal::ProtoUtils.headers_to_proto(headers, workflow_data_converter)
                         end,
                 priority: priority._to_proto,
                 user_metadata: _user_metadata_to_proto(workflow_data_converter, described),
                 # There is no member for this, so keep what an update started from
-                versioning_override: raw_info&.versioning_override
+                versioning_override: described&.raw_info&.versioning_override
               )
             )
           end
@@ -368,10 +367,9 @@ module Temporalio
             )
             return metadata unless summary_unchanged || details_unchanged
 
-            raw_metadata = described&.raw_info&.user_metadata
             metadata ||= Api::Sdk::V1::UserMetadata.new
-            metadata.summary = raw_metadata&.summary if summary_unchanged
-            metadata.details = raw_metadata&.details if details_unchanged
+            metadata.summary = described&.user_metadata_payload(:summary, data_converter) if summary_unchanged
+            metadata.details = described&.user_metadata_payload(:details, data_converter) if details_unchanged
             metadata
           end
         end

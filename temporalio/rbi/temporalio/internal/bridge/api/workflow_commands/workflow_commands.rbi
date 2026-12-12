@@ -880,7 +880,8 @@ class Temporalio::Internal::Bridge::Api::WorkflowCommands::ScheduleLocalActivity
       retry_policy: T.nilable(Temporalio::Api::Common::V1::RetryPolicy),
       local_retry_threshold: T.nilable(Google::Protobuf::Duration),
       cancellation_type: T.nilable(T.any(Symbol, String, Integer)),
-      include_arguments_in_marker: T.nilable(T::Boolean)
+      include_arguments_in_marker: T.nilable(T::Boolean),
+      local_activity_origin: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)
     ).void
   end
   def initialize(
@@ -897,7 +898,8 @@ class Temporalio::Internal::Bridge::Api::WorkflowCommands::ScheduleLocalActivity
     retry_policy: nil,
     local_retry_threshold: nil,
     cancellation_type: :TRY_CANCEL,
-    include_arguments_in_marker: false
+    include_arguments_in_marker: false,
+    local_activity_origin: nil
   )
   end
 
@@ -1157,6 +1159,24 @@ class Temporalio::Internal::Bridge::Api::WorkflowCommands::ScheduleLocalActivity
 # SDK explicitly chooses to expose it.
   sig { void }
   def clear_include_arguments_in_marker
+  end
+
+  # Pass the `local_activity_origin` from `DoBackoff` if this LA is scheduled because of a
+# timer-backed backoff attempt.
+  sig { returns(T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)) }
+  def local_activity_origin
+  end
+
+  # Pass the `local_activity_origin` from `DoBackoff` if this LA is scheduled because of a
+# timer-backed backoff attempt.
+  sig { params(value: T.nilable(Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin)).void }
+  def local_activity_origin=(value)
+  end
+
+  # Pass the `local_activity_origin` from `DoBackoff` if this LA is scheduled because of a
+# timer-backed backoff attempt.
+  sig { void }
+  def clear_local_activity_origin
   end
 
   sig { params(field: String).returns(T.untyped) }

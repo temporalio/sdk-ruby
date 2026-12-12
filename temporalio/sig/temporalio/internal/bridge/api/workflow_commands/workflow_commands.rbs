@@ -521,6 +521,12 @@ module Temporalio
             attr_accessor include_arguments_in_marker(): bool
             def clear_include_arguments_in_marker: () -> void
 
+            # Pass the `local_activity_origin` from `DoBackoff` if this LA is scheduled because of a
+            # timer-backed backoff attempt.
+            attr_accessor local_activity_origin(): ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin?
+            def has_local_activity_origin?: () -> bool
+            def clear_local_activity_origin: () -> void
+
             type init_map = {
               seq: (::Integer | ::Float)?,
               "seq" => (::Integer | ::Float)?,
@@ -550,6 +556,8 @@ module Temporalio
               "cancellation_type" => (::Temporalio::Internal::Bridge::Api::WorkflowCommands::ActivityCancellationType::names | ::Temporalio::Internal::Bridge::Api::WorkflowCommands::ActivityCancellationType::strings | ::Integer | ::Float)?,
               include_arguments_in_marker: bool?,
               "include_arguments_in_marker" => bool?,
+              local_activity_origin: (::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin | ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin::init_map)?,
+              "local_activity_origin" => (::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin | ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin::init_map)?,
             }
 
             def initialize: (?init_map initial_value) -> void
@@ -569,6 +577,7 @@ module Temporalio
               | ("local_retry_threshold" name) -> ::Google::Protobuf::Duration?
               | ("cancellation_type" name) -> (::Temporalio::Internal::Bridge::Api::WorkflowCommands::ActivityCancellationType::names | ::Integer)
               | ("include_arguments_in_marker" name) -> bool
+              | ("local_activity_origin" name) -> ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin?
 
             def []=:
                 ("seq" name, (::Integer | ::Float) value) -> void
@@ -585,6 +594,7 @@ module Temporalio
               | ("local_retry_threshold" name, ((::Google::Protobuf::Duration | ::int)?) value) -> void
               | ("cancellation_type" name, (::Temporalio::Internal::Bridge::Api::WorkflowCommands::ActivityCancellationType::names | ::Temporalio::Internal::Bridge::Api::WorkflowCommands::ActivityCancellationType::strings | ::Integer | ::Float) value) -> void
               | ("include_arguments_in_marker" name, bool value) -> void
+              | ("local_activity_origin" name, ::Temporalio::Internal::Bridge::Api::Common::LocalActivityOrigin? value) -> void
           end
 
           class RequestCancelActivity < ::Google::Protobuf::AbstractMessage

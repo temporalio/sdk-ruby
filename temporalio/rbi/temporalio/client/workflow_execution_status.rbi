@@ -8,4 +8,5 @@ module Temporalio::Client::WorkflowExecutionStatus
   TERMINATED = T.let(T.unsafe(nil), Integer)
   CONTINUED_AS_NEW = T.let(T.unsafe(nil), Integer)
   TIMED_OUT = T.let(T.unsafe(nil), Integer)
+  PAUSED = T.let(T.unsafe(nil), Integer)
 end

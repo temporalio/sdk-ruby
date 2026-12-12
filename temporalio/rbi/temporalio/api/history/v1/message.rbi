@@ -50,7 +50,8 @@ class Temporalio::Api::History::V1::WorkflowExecutionStartedEventAttributes
       declined_target_version_upgrade: T.nilable(Temporalio::Api::History::V1::DeclinedTargetVersionUpgrade),
       time_skipping_config: T.nilable(Temporalio::Api::Common::V1::TimeSkippingConfig),
       time_skipping_state_propagation: T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation),
-      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext),
+      inherited_session_info: T.nilable(Temporalio::Api::Session::V1::SessionInfo)
     ).void
   end
   def initialize(
@@ -95,7 +96,8 @@ class Temporalio::Api::History::V1::WorkflowExecutionStartedEventAttributes
     declined_target_version_upgrade: nil,
     time_skipping_config: nil,
     time_skipping_state_propagation: nil,
-    propagated_nexus_serialization_context: nil
+    propagated_nexus_serialization_context: nil,
+    inherited_session_info: nil
   )
   end
 
@@ -958,22 +960,22 @@ class Temporalio::Api::History::V1::WorkflowExecutionStartedEventAttributes
   end
 
   # Experimental.
-# The time-skipping state propagated from a previous run of this workflow. This can be nil
-# if no time skipping has occurred or there is no previous run.
+# The time-skipping state inherited from the execution or previous run that started this run.
+# Unset if no time-skipping state was propagated.
   sig { returns(T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation)) }
   def time_skipping_state_propagation
   end
 
   # Experimental.
-# The time-skipping state propagated from a previous run of this workflow. This can be nil
-# if no time skipping has occurred or there is no previous run.
+# The time-skipping state inherited from the execution or previous run that started this run.
+# Unset if no time-skipping state was propagated.
   sig { params(value: T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation)).void }
   def time_skipping_state_propagation=(value)
   end
 
   # Experimental.
-# The time-skipping state propagated from a previous run of this workflow. This can be nil
-# if no time skipping has occurred or there is no previous run.
+# The time-skipping state inherited from the execution or previous run that started this run.
+# Unset if no time-skipping state was propagated.
   sig { void }
   def clear_time_skipping_state_propagation
   end
@@ -991,6 +993,33 @@ class Temporalio::Api::History::V1::WorkflowExecutionStartedEventAttributes
   # Serialization context propagated from the Nexus caller that started this workflow.
   sig { void }
   def clear_propagated_nexus_serialization_context
+  end
+
+  # Session info this run inherited from the previous run (continue-as-new or retry), so the server
+# can rebuild it from history. Nil when the previous run was not bound or this run is on a different
+# task queue. Child workflows never inherit it.
+# Used internally by the server; SDKs should not read or interpret this field.
+# EXPERIMENTAL. Subject to redesign or removal.
+  sig { returns(T.nilable(Temporalio::Api::Session::V1::SessionInfo)) }
+  def inherited_session_info
+  end
+
+  # Session info this run inherited from the previous run (continue-as-new or retry), so the server
+# can rebuild it from history. Nil when the previous run was not bound or this run is on a different
+# task queue. Child workflows never inherit it.
+# Used internally by the server; SDKs should not read or interpret this field.
+# EXPERIMENTAL. Subject to redesign or removal.
+  sig { params(value: T.nilable(Temporalio::Api::Session::V1::SessionInfo)).void }
+  def inherited_session_info=(value)
+  end
+
+  # Session info this run inherited from the previous run (continue-as-new or retry), so the server
+# can rebuild it from history. Nil when the previous run was not bound or this run is on a different
+# task queue. Child workflows never inherit it.
+# Used internally by the server; SDKs should not read or interpret this field.
+# EXPERIMENTAL. Subject to redesign or removal.
+  sig { void }
+  def clear_inherited_session_info
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -1837,7 +1866,8 @@ class Temporalio::Api::History::V1::WorkflowTaskStartedEventAttributes
       target_worker_deployment_version_changed: T.nilable(T::Boolean),
       history_size_bytes: T.nilable(Integer),
       worker_version: T.nilable(Temporalio::Api::Common::V1::WorkerVersionStamp),
-      build_id_redirect_counter: T.nilable(Integer)
+      build_id_redirect_counter: T.nilable(Integer),
+      session_info: T.nilable(Temporalio::Api::Session::V1::SessionInfo)
     ).void
   end
   def initialize(
@@ -1849,7 +1879,8 @@ class Temporalio::Api::History::V1::WorkflowTaskStartedEventAttributes
     target_worker_deployment_version_changed: false,
     history_size_bytes: 0,
     worker_version: nil,
-    build_id_redirect_counter: 0
+    build_id_redirect_counter: 0,
+    session_info: nil
   )
   end
 
@@ -2025,6 +2056,30 @@ class Temporalio::Api::History::V1::WorkflowTaskStartedEventAttributes
 # Deprecated. This field should be cleaned up when versioning-2 API is removed. [cleanup-experimental-wv]
   sig { void }
   def clear_build_id_redirect_counter
+  end
+
+  # Session info of this workflow as of this task start, so the server can rebuild it from history (for
+# example on reset). Nil when the workflow is not bound to a worker.
+# Used internally by the server; SDKs should not read or interpret this field.
+# EXPERIMENTAL. Subject to redesign or removal.
+  sig { returns(T.nilable(Temporalio::Api::Session::V1::SessionInfo)) }
+  def session_info
+  end
+
+  # Session info of this workflow as of this task start, so the server can rebuild it from history (for
+# example on reset). Nil when the workflow is not bound to a worker.
+# Used internally by the server; SDKs should not read or interpret this field.
+# EXPERIMENTAL. Subject to redesign or removal.
+  sig { params(value: T.nilable(Temporalio::Api::Session::V1::SessionInfo)).void }
+  def session_info=(value)
+  end
+
+  # Session info of this workflow as of this task start, so the server can rebuild it from history (for
+# example on reset). Nil when the workflow is not bound to a worker.
+# Used internally by the server; SDKs should not read or interpret this field.
+# EXPERIMENTAL. Subject to redesign or removal.
+  sig { void }
+  def clear_session_info
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -2692,7 +2747,8 @@ class Temporalio::Api::History::V1::ActivityTaskScheduledEventAttributes
       workflow_task_completed_event_id: T.nilable(Integer),
       retry_policy: T.nilable(Temporalio::Api::Common::V1::RetryPolicy),
       use_workflow_build_id: T.nilable(T::Boolean),
-      priority: T.nilable(Temporalio::Api::Common::V1::Priority)
+      priority: T.nilable(Temporalio::Api::Common::V1::Priority),
+      session_options: T.nilable(Temporalio::Api::Session::V1::ActivitySessionOptions)
     ).void
   end
   def initialize(
@@ -2708,7 +2764,8 @@ class Temporalio::Api::History::V1::ActivityTaskScheduledEventAttributes
     workflow_task_completed_event_id: 0,
     retry_policy: nil,
     use_workflow_build_id: false,
-    priority: nil
+    priority: nil,
+    session_options: nil
   )
   end
 
@@ -2953,6 +3010,24 @@ class Temporalio::Api::History::V1::ActivityTaskScheduledEventAttributes
 # present, they inherit the values from the workflow.
   sig { void }
   def clear_priority
+  end
+
+  # Preserves the scheduling command's session routing options so activity state
+# can be reconstructed from history.
+  sig { returns(T.nilable(Temporalio::Api::Session::V1::ActivitySessionOptions)) }
+  def session_options
+  end
+
+  # Preserves the scheduling command's session routing options so activity state
+# can be reconstructed from history.
+  sig { params(value: T.nilable(Temporalio::Api::Session::V1::ActivitySessionOptions)).void }
+  def session_options=(value)
+  end
+
+  # Preserves the scheduling command's session routing options so activity state
+# can be reconstructed from history.
+  sig { void }
+  def clear_session_options
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -6132,22 +6207,22 @@ class Temporalio::Api::History::V1::StartChildWorkflowExecutionInitiatedEventAtt
   end
 
   # Experimental.
-# The time-skipping state propagated from the parent workflow. This can be nil if no time skipping
-# has occurred or there is no previous run.
+# The time-skipping state propagated from the parent workflow.
+# Unset if no time-skipping state was propagated.
   sig { returns(T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation)) }
   def time_skipping_state_propagation
   end
 
   # Experimental.
-# The time-skipping state propagated from the parent workflow. This can be nil if no time skipping
-# has occurred or there is no previous run.
+# The time-skipping state propagated from the parent workflow.
+# Unset if no time-skipping state was propagated.
   sig { params(value: T.nilable(Temporalio::Api::Common::V1::TimeSkippingStatePropagation)).void }
   def time_skipping_state_propagation=(value)
   end
 
   # Experimental.
-# The time-skipping state propagated from the parent workflow. This can be nil if no time skipping
-# has occurred or there is no previous run.
+# The time-skipping state propagated from the parent workflow.
+# Unset if no time-skipping state was propagated.
   sig { void }
   def clear_time_skipping_state_propagation
   end
@@ -8348,7 +8423,7 @@ class Temporalio::Api::History::V1::WorkflowExecutionUnpausedEventAttributes
 end
 
 # Attributes for an event indicating that time skipping state changed for a workflow execution:
-# either time was advanced, or time skipping was stopped automatically due to the fast_forward completing.
+# either time was advanced, or time skipping was stopped automatically when the fast-forward completed.
 # The worker_may_ignore field in HistoryEvent should always be set true for this event.
 # Experimental. Might change in the future.
 class Temporalio::Api::History::V1::WorkflowExecutionTimeSkippingTransitionedEventAttributes
@@ -8384,21 +8459,21 @@ class Temporalio::Api::History::V1::WorkflowExecutionTimeSkippingTransitionedEve
   def clear_target_time
   end
 
-  # When true, time skipping has been stopped automatically due to a call to fast_forward completing.
+  # When true, time skipping has been stopped automatically because the fast-forward reached its target time.
 # (-- api-linter: core::0140::prepositions=disabled
 #     aip.dev/not-precedent: "after" is used to indicate temporal ordering. --)
   sig { returns(T::Boolean) }
   def disabled_after_fast_forward
   end
 
-  # When true, time skipping has been stopped automatically due to a call to fast_forward completing.
+  # When true, time skipping has been stopped automatically because the fast-forward reached its target time.
 # (-- api-linter: core::0140::prepositions=disabled
 #     aip.dev/not-precedent: "after" is used to indicate temporal ordering. --)
   sig { params(value: T::Boolean).void }
   def disabled_after_fast_forward=(value)
   end
 
-  # When true, time skipping has been stopped automatically due to a call to fast_forward completing.
+  # When true, time skipping has been stopped automatically because the fast-forward reached its target time.
 # (-- api-linter: core::0140::prepositions=disabled
 #     aip.dev/not-precedent: "after" is used to indicate temporal ordering. --)
   sig { void }

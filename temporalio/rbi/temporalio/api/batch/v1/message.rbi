@@ -298,6 +298,87 @@ class Temporalio::Api::Batch::V1::BatchOperationTerminateActivities
   end
 end
 
+# BatchOperationTerminateNexusOperations sends terminate requests to a batch of Nexus operations.
+# Keep the parameter in sync with temporal.api.workflowservice.v1.TerminateNexusOperationExecutionRequest.
+class Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      identity: T.nilable(String),
+      reason: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    identity: "",
+    reason: ""
+  )
+  end
+
+  # The identity of the worker/client.
+  sig { returns(String) }
+  def identity
+  end
+
+  # The identity of the worker/client.
+  sig { params(value: String).void }
+  def identity=(value)
+  end
+
+  # The identity of the worker/client.
+  sig { void }
+  def clear_identity
+  end
+
+  # Reason for requesting the termination, recorded in the operation's result failure outcome.
+  sig { returns(String) }
+  def reason
+  end
+
+  # Reason for requesting the termination, recorded in the operation's result failure outcome.
+  sig { params(value: String).void }
+  def reason=(value)
+  end
+
+  # Reason for requesting the termination, recorded in the operation's result failure outcome.
+  sig { void }
+  def clear_reason
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Batch::V1::BatchOperationTerminateNexusOperations, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
 # BatchOperationSignal sends signals to batch workflows.
 # Keep the parameter in sync with temporal.api.workflowservice.v1.SignalWorkflowExecutionRequest.
 class Temporalio::Api::Batch::V1::BatchOperationSignal
@@ -565,6 +646,87 @@ class Temporalio::Api::Batch::V1::BatchOperationCancelActivities
   end
 end
 
+# BatchOperationCancelNexusOperations sends cancel requests to a batch of Nexus operations.
+# Keep the parameter in sync with temporal.api.workflowservice.v1.RequestCancelNexusOperationExecutionRequest.
+class Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      identity: T.nilable(String),
+      reason: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    identity: "",
+    reason: ""
+  )
+  end
+
+  # The identity of the worker/client.
+  sig { returns(String) }
+  def identity
+  end
+
+  # The identity of the worker/client.
+  sig { params(value: String).void }
+  def identity=(value)
+  end
+
+  # The identity of the worker/client.
+  sig { void }
+  def clear_identity
+  end
+
+  # Reason for requesting the cancellation, recorded and available via the DescribeNexusOperationExecution API.
+  sig { returns(String) }
+  def reason
+  end
+
+  # Reason for requesting the cancellation, recorded and available via the DescribeNexusOperationExecution API.
+  sig { params(value: String).void }
+  def reason=(value)
+  end
+
+  # Reason for requesting the cancellation, recorded and available via the DescribeNexusOperationExecution API.
+  sig { void }
+  def clear_reason
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Batch::V1::BatchOperationCancelNexusOperations, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
 # BatchOperationDeletion sends deletion requests to batch workflows.
 # Keep the parameter in sync with temporal.api.workflowservice.v1.DeleteWorkflowExecutionRequest.
 class Temporalio::Api::Batch::V1::BatchOperationDeletion
@@ -663,6 +825,48 @@ class Temporalio::Api::Batch::V1::BatchOperationDeleteActivities
   end
 
   sig { params(msg: Temporalio::Api::Batch::V1::BatchOperationDeleteActivities, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+# BatchOperationDeleteNexusOperations sends deletion requests to a batch of Nexus operations.
+# Keep the parameter in sync with temporal.api.workflowservice.v1.DeleteNexusOperationExecutionRequest.
+class Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig {void}
+  def initialize; end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::Batch::V1::BatchOperationDeleteNexusOperations, kw: T.untyped).returns(String) }
   def self.encode_json(msg, **kw)
   end
 

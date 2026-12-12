@@ -21,6 +21,9 @@ class Temporalio::Converters::ExternalStorage
   sig { returns(Integer) }
   attr_reader :payload_size_threshold
 
+  sig { returns(T::Boolean) }
+  attr_accessor :_encode_references
+
   sig do
     params(
       drivers: T::Array[Temporalio::Converters::StorageDriver],
