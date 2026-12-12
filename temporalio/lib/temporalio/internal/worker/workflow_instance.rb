@@ -703,9 +703,20 @@ module Temporalio
             # a state not an event.
             @logger.debug('Workflow requested to cancel and properly raised cancel')
             @logger.debug(err)
+            # Only details on the CanceledError the workflow itself raised belong on the completion.
+            # Activity and child cancellations are also Error.canceled?, but their details are not.
+            cancel_details = err.details if err.is_a?(Error::CanceledError) && err.details && !err.details.empty?
+            cancel_workflow_execution =
+              if cancel_details
+                Bridge::Api::WorkflowCommands::CancelWorkflowExecution.new(
+                  details: @payload_converter.to_payloads(cancel_details)
+                )
+              else
+                Bridge::Api::WorkflowCommands::CancelWorkflowExecution.new
+              end
             add_command(
               Bridge::Api::WorkflowCommands::WorkflowCommand.new(
-                cancel_workflow_execution: Bridge::Api::WorkflowCommands::CancelWorkflowExecution.new
+                cancel_workflow_execution:
               )
             )
           elsif failure_exception?(err)
