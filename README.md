@@ -400,7 +400,8 @@ Notes about external storage:
 * External storage applies to the same payloads a payload codec does, such as workflow and activity inputs and results,
   signal, query, and update arguments and results, and failure details. Search attributes are never offloaded.
 * The payload codec, if any, runs before storage. The driver receives and stores codec-encoded payloads, and the
-  reference written to history is not passed through the codec. On read, the payload is retrieved and then decoded.
+  reference written to history is encoded with the codec, like any other payload. On read, the reference is decoded,
+  and the payload is retrieved and then decoded.
 * Like a payload codec, external storage may block, so a worker that is not fiber based must set
   `workflow_payload_codec_thread_pool`.
 

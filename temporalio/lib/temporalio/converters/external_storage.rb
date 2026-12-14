@@ -9,6 +9,8 @@ module Temporalio
     # This is validated when constructed rather than when used, so a misconfiguration surfaces at startup instead of on
     # the first payload large enough to offload.
     #
+    # The reference that replaces an offloaded payload is encoded with the payload codec, like any other payload.
+    #
     # @note WARNING: This API is experimental and may change in the future.
     class ExternalStorage
       # Shared with every other SDK, so the same payload offloads regardless of which one wrote it.
@@ -27,7 +29,10 @@ module Temporalio
       attr_reader :payload_size_threshold
 
       # @return [Boolean] Whether references written with this storage are encoded with the payload codec and marked.
-      #   Off by default, because SDK releases that cannot read encoded references are still in use.
+      #   On by default. SDK releases that predate encoded references cannot read them: Ruby before v1.13.0, Go before
+      #   v1.53.0, Java before v1.42.0, Python before 1.38.0, TypeScript before v1.28.0, .NET before 1.23.0 and Rust
+      #   before v1.4.0. Turning it off writes plain, unmarked references like those in histories written before
+      #   references were encoded.
       #
       # @!visibility private
       attr_accessor :_encode_references
@@ -76,7 +81,7 @@ module Temporalio
         # Normalized so callers never have to distinguish the single-driver case.
         @driver_selector = driver_selector || ->(_context, _payload) { @drivers.first }
         @payload_size_threshold = payload_size_threshold
-        @_encode_references = false
+        @_encode_references = true
       end
 
       # Get the driver registered under the given name.

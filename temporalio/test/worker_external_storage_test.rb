@@ -78,8 +78,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_payloads_are_stored_as_encoded_references_when_enabled
-    client = client_with_storage(InMemoryStorageDriver.new, payload_codec: Base64Codec.new, encode_references: true)
+  def test_workflow_payloads_are_stored_as_encoded_references
+    client = client_with_storage(InMemoryStorageDriver.new, payload_codec: Base64Codec.new)
     execute_workflow(
       StorageWorkflow, 'start-input',
       activities: [StorageActivity],
@@ -105,6 +105,76 @@ class WorkerExternalStorageTest < Test
         .outcome.success.payloads.first
       assert_encoded_reference first_attrs(events, :workflow_execution_completed_event_attributes)
         .result.payloads.first
+    end
+  end
+
+  # Counts the references it is handed, so a test can check that plain references never reach it
+  class ReferenceCountingCodec < Temporalio::Converters::PayloadCodec
+    def initialize
+      super
+      @codec = Base64Codec.new
+      @mutex = Mutex.new
+      @references_seen = 0
+    end
+
+    def references_seen
+      @mutex.synchronize { @references_seen }
+    end
+
+    def encode(payloads)
+      count_references(payloads)
+      @codec.encode(payloads)
+    end
+
+    def decode(payloads)
+      count_references(payloads)
+      @codec.decode(payloads)
+    end
+
+    private
+
+    def count_references(payloads)
+      count = payloads.count { |p| References.reference?(p) || References.marked_reference?(p) }
+      @mutex.synchronize { @references_seen += count }
+    end
+  end
+
+  # Histories written before references were encoded hold plain references, and must stay readable
+  def test_plain_references_are_resolved
+    codec = ReferenceCountingCodec.new
+    client = client_with_storage(InMemoryStorageDriver.new, payload_codec: codec, plain_references: true)
+    execute_workflow(
+      StorageWorkflow, 'start-input',
+      activities: [StorageActivity],
+      memo: { 'memo-key' => 'memo-value' },
+      client:,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      assert_equal 'query got query-input', handle.query(StorageWorkflow.echo_query, 'query-input')
+      assert_equal 'update got update-input', handle.execute_update(StorageWorkflow.echo_update, 'update-input')
+      handle.signal(StorageWorkflow.finish, 'signal-input')
+      assert_equal 'activity got start-input signal-input', handle.result
+      assert_equal 'memo-value', handle.describe.memo['memo-key']
+
+      events = handle.fetch_history_events
+      attrs = first_attrs(events, :workflow_execution_started_event_attributes)
+      assert_plain_reference attrs.input.payloads.first
+      assert_plain_reference attrs.memo.fields['memo-key']
+      assert_plain_reference first_attrs(events, :activity_task_scheduled_event_attributes).input.payloads.first
+      assert_plain_reference first_attrs(events, :activity_task_completed_event_attributes).result.payloads.first
+      assert_plain_reference first_attrs(events, :workflow_execution_signaled_event_attributes).input.payloads.first
+      assert_plain_reference first_attrs(events, :workflow_execution_update_accepted_event_attributes)
+        .accepted_request.input.args.payloads.first
+      assert_plain_reference first_attrs(events, :workflow_execution_update_completed_event_attributes)
+        .outcome.success.payloads.first
+      assert_plain_reference first_attrs(events, :workflow_execution_completed_event_attributes)
+        .result.payloads.first
+
+      Temporalio::Worker::WorkflowReplayer.new(
+        workflows: [StorageWorkflow], data_converter: client.data_converter,
+        workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+      ).replay_workflow(handle.fetch_history)
+      assert_equal 0, codec.references_seen
     end
   end
 
@@ -136,10 +206,10 @@ class WorkerExternalStorageTest < Test
       handle.signal(StorageWorkflow.finish, 'signal-input')
       assert_equal 'activity got start-input signal-input', handle.result
 
-      # The reference itself is not encoded, but the payload it points at is
-      reference = first_attrs(handle.fetch_history_events, :workflow_execution_started_event_attributes)
-                  .input.payloads.first
-      assert_reference reference
+      history_reference = first_attrs(handle.fetch_history_events, :workflow_execution_started_event_attributes)
+                          .input.payloads.first
+      assert_encoded_reference history_reference
+      reference = Base64Codec.new.decode([history_reference]).first
       stored = Temporalio::Api::Common::V1::Payload.decode(
         driver.stored.fetch(References.parse_reference(reference).claim_data['key'])
       )
@@ -269,7 +339,7 @@ class WorkerExternalStorageTest < Test
   def test_worker_reads_encoded_reference
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver, payload_codec: Base64Codec.new)
-    # Ruby writes plain references by default, so the input is written as another SDK would
+    # Written as another SDK would, so reading does not depend on how this SDK writes references
     execute_workflow(
       EchoWorkflow, Temporalio::Converters::RawValue.new(encoded_reference(driver, 'start-input')),
       client:,
@@ -1330,10 +1400,10 @@ class WorkerExternalStorageTest < Test
     driver,
     payload_codec: nil,
     failure_converter: Temporalio::Converters::FailureConverter.default,
-    encode_references: false
+    plain_references: false
   )
     external_storage = Temporalio::Converters::ExternalStorage.new(drivers: [driver], payload_size_threshold: 0)
-    external_storage._encode_references = encode_references
+    external_storage._encode_references = false if plain_references
     data_converter = Temporalio::Converters::DataConverter.new(failure_converter:, payload_codec:, external_storage:)
     Temporalio::Client.new(**env.client.options.with(data_converter:).to_h) # steep:ignore InsufficientKeywordArguments
   end
@@ -1401,6 +1471,11 @@ class WorkerExternalStorageTest < Test
 
   def assert_reference(payload)
     assert References.reference?(payload), "Expected a reference, got metadata #{payload.metadata.to_h}"
+  end
+
+  def assert_plain_reference(payload)
+    assert_reference payload
+    refute References.marked_reference?(payload), "Expected no marker, got metadata #{payload.metadata.to_h}"
   end
 
   def assert_encoded_reference(payload)
