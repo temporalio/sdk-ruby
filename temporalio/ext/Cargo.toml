@@ -19,7 +19,7 @@ prost = { workspace = true }
 rb-sys = "0.9"
 temporalio-client = { version = "1.4.0", path = "./sdk-core/crates/client", default-features = false, features = ["envconfig", "experimental"] }
 temporalio-common = { version = "1.4.0", path = "./sdk-core/crates/common", features = ["envconfig", "prometheus"] }
-temporalio-sdk-core = { version = "0.13.0", path = "./sdk-core/crates/sdk-core", default-features = false, features = ["ephemeral-server"] }
+temporalio-sdk-core = { version = "0.13.0", path = "./sdk-core/crates/sdk-core", default-features = false, features = ["disable_workflow_task_chunking", "ephemeral-server"] }
 tokio = "1.47"
 tokio-stream = "0.1"
 tokio-util = "0.7"
