@@ -1,16 +1,20 @@
 # frozen_string_literal: true
 
+require 'base64'
 require 'base64_codec'
 require 'in_memory_storage_driver'
+require 'one_shot_barrier'
 require 'securerandom'
 require 'temporalio/client'
 require 'temporalio/converters/external_storage'
+require 'temporalio/converters/external_storage_concurrency'
 require 'temporalio/converters/storage_driver_activity_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
 require 'temporalio/worker'
+require 'temporalio/worker/workflow_replayer'
 require 'temporalio/workflow'
 require 'test'
 
@@ -18,6 +22,7 @@ class WorkerExternalStorageTest < Test
   References = Temporalio::Internal::ExternalStorageReferences
   WorkflowTarget = Temporalio::Converters::StorageDriverWorkflowInfo
   ActivityTarget = Temporalio::Converters::StorageDriverActivityInfo
+  GATED_TEXT = 'gated-'
 
   class StorageActivity < Temporalio::Activity::Definition
     def execute(input)
@@ -1332,7 +1337,222 @@ class WorkerExternalStorageTest < Test
     end
   end
 
+  # Holds back each store, or each retrieve, of a payload containing GATED_TEXT until a given number are in flight at
+  # once, so a test can see how many the worker runs together
+  class GatedStorageDriver < InMemoryStorageDriver
+    attr_reader :barrier
+
+    def initialize(parties:, gated_operation:)
+      super()
+      @barrier = OneShotBarrier.new(parties:)
+      @gated_operation = gated_operation
+    end
+
+    def store(context, payloads)
+      return super unless @gated_operation == :store && payloads.any? { |payload| gated?(payload) }
+
+      @barrier.pass { super }
+    end
+
+    def retrieve(context, claims)
+      gated = @gated_operation == :retrieve && claims.any? do |claim|
+        gated?(Temporalio::Api::Common::V1::Payload.decode(stored.fetch(claim.claim_data.fetch('key'))))
+      end
+      return super unless gated
+
+      @barrier.pass { super }
+    end
+
+    private
+
+    def gated?(payload)
+      data = payload.metadata['encoding'] == 'test/base64' ? Base64.strict_decode64(payload.data) : payload.data
+      data.include?(GATED_TEXT)
+    end
+  end
+
+  # Fails the first store of a payload containing the given text once the given number of other stores of gated
+  # payloads are in flight, which it holds until their cancellation is canceled. Every store after that failure,
+  # including those of the retried task, passes through.
+  class FailingWithSiblingsStorageDriver < InMemoryStorageDriver
+    def initialize(fail_containing:, sibling_count:)
+      super()
+      @fail_containing = fail_containing
+      @sibling_count = sibling_count
+      @siblings_started = Queue.new
+      @canceled_siblings = Queue.new
+      @failed = false
+    end
+
+    def canceled_sibling_count
+      @canceled_siblings.size
+    end
+
+    def store(context, payloads)
+      return super if @failed || payloads.none? { |payload| payload.data.include?(GATED_TEXT) }
+      return fail_store if payloads.any? { |payload| payload.data.include?(@fail_containing) }
+
+      canceled = Queue.new
+      context.cancellation.add_cancel_callback { canceled << true }
+      @siblings_started << true
+      canceled.pop(timeout: 5) or raise 'Never canceled'
+      @canceled_siblings << true
+      raise Temporalio::Error::CanceledError, 'Canceled'
+    end
+
+    private
+
+    def fail_store
+      # Waits less than the task timeout, so that when the other stores never start the task fails on this rather
+      # than timing out
+      @sibling_count.times { @siblings_started.pop(timeout: 5) or raise 'Other stores never started' }
+      raise 'Intentional store failure'
+    ensure
+      @failed = true
+    end
+  end
+
+  # Base64 codec that records the fiber of each encode given a payload containing GATED_TEXT
+  class FiberRecordingCodec < Base64Codec
+    def initialize
+      super
+      @mutex = Mutex.new
+      @gated_encode_fibers = []
+    end
+
+    def gated_encode_fibers
+      @mutex.synchronize { @gated_encode_fibers.dup }
+    end
+
+    def encode(payloads)
+      if payloads.any? { |payload| payload.data.include?(GATED_TEXT) }
+        @mutex.synchronize { @gated_encode_fibers << Fiber.current }
+      end
+      super
+    end
+  end
+
+  class LengthActivity < Temporalio::Activity::Definition
+    def execute(input)
+      input.size
+    end
+  end
+
+  class GatedChildWorkflow < Temporalio::Workflow::Definition
+    def execute(input)
+      input.size
+    end
+  end
+
+  # Sends a command per activity and one for a child, in one completion, each with a gated argument
+  class ManyGatedCommandsWorkflow < Temporalio::Workflow::Definition
+    def execute(activity_count)
+      futures = Array.new(activity_count) do |index|
+        Temporalio::Workflow::Future.new do
+          Temporalio::Workflow.execute_activity(
+            LengthActivity, "#{GATED_TEXT}activity-#{index}", start_to_close_timeout: 10
+          )
+        end
+      end
+      futures << Temporalio::Workflow::Future.new do
+        Temporalio::Workflow.execute_child_workflow(
+          GatedChildWorkflow, "#{GATED_TEXT}child", id: "#{Temporalio::Workflow.info.workflow_id}-child"
+        )
+      end
+      Temporalio::Workflow::Future.all_of(*futures).wait
+      futures.sum(&:result)
+    end
+  end
+
+  class MemoCountWorkflow < Temporalio::Workflow::Definition
+    def execute
+      Temporalio::Workflow.memo.size
+    end
+  end
+
+  def test_workflow_task_stores_fields_of_different_commands_at_once_up_to_the_limit
+    limit = Temporalio::Converters::ExternalStorageConcurrency::DEFAULT_MAX_OPERATIONS_PER_MESSAGE
+    driver = GatedStorageDriver.new(parties: limit, gated_operation: :store)
+    # One more field than the limit, each in its own command
+    execute_workflow(
+      ManyGatedCommandsWorkflow, limit,
+      activities: [LengthActivity],
+      more_workflows: [GatedChildWorkflow],
+      client: client_with_storage(driver),
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      assert_equal gated_lengths(limit), handle.result
+      refute driver.barrier.timed_out?, 'Stores of different commands did not run at once'
+      assert_equal limit, driver.barrier.peak
+
+      assert_equal [workflow_target(handle)], targets_of(driver, "#{GATED_TEXT}activity-0")
+      child_target = WorkflowTarget.new(
+        namespace: env.client.namespace, id: "#{handle.id}-child",
+        type: Temporalio::Workflow::Definition::Info.from_class(GatedChildWorkflow).name
+      )
+      assert_equal [child_target], targets_of(driver, "#{GATED_TEXT}child")
+    end
+  end
+
+  def test_codec_encodes_one_field_at_a_time_while_stores_run_at_once
+    limit = Temporalio::Converters::ExternalStorageConcurrency::DEFAULT_MAX_OPERATIONS_PER_MESSAGE
+    driver = GatedStorageDriver.new(parties: limit, gated_operation: :store)
+    codec = FiberRecordingCodec.new
+    execute_workflow(
+      ManyGatedCommandsWorkflow, limit,
+      activities: [LengthActivity],
+      more_workflows: [GatedChildWorkflow],
+      client: client_with_storage(driver, payload_codec: codec),
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      assert_equal gated_lengths(limit), handle.result
+      refute driver.barrier.timed_out?, 'Stores did not run at once'
+      # Stores ran on several threads, so a codec called alongside them would have been too
+      assert_equal limit + 1, codec.gated_encode_fibers.size
+      assert_equal 1, codec.gated_encode_fibers.uniq.size
+    end
+  end
+
+  def test_workflow_activation_retrieves_fields_at_once_up_to_the_limit
+    limit = Temporalio::Converters::ExternalStorageConcurrency::DEFAULT_MAX_OPERATIONS_PER_MESSAGE
+    driver = GatedStorageDriver.new(parties: limit, gated_operation: :retrieve)
+    # Each memo value is its own field
+    memo = Array.new(limit + 1) { |index| ["key-#{index}", "#{GATED_TEXT}memo-#{index}"] }.to_h
+    execute_workflow(
+      MemoCountWorkflow,
+      memo:,
+      client: client_with_storage(driver),
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      assert_equal limit + 1, handle.result
+      refute driver.barrier.timed_out?, 'Retrieves did not run at once'
+      assert_equal limit, driver.barrier.peak
+    end
+  end
+
+  def test_store_failure_cancels_the_other_stores_of_the_task
+    driver = FailingWithSiblingsStorageDriver.new(fail_containing: "#{GATED_TEXT}activity-0", sibling_count: 3)
+    execute_workflow(
+      ManyGatedCommandsWorkflow, 3,
+      activities: [LengthActivity],
+      more_workflows: [GatedChildWorkflow],
+      client: client_with_storage(driver),
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      assert_equal gated_lengths(3), handle.result
+      task_failed_attrs = first_attrs(handle.fetch_history_events, :workflow_task_failed_event_attributes)
+      assert_equal "Failed encoding completion: External storage driver 'mem' failed to store payloads: " \
+                   'Intentional store failure', task_failed_attrs.failure.message
+      assert_equal :WORKFLOW_TASK_FAILED_CAUSE_EXTERNAL_STORAGE_FAILURE, task_failed_attrs.cause
+      assert_equal 3, driver.canceled_sibling_count
+    end
+  end
+
   private
+
+  def gated_lengths(activity_count)
+    Array.new(activity_count) { |index| "#{GATED_TEXT}activity-#{index}".size }.sum + "#{GATED_TEXT}child".size
+  end
 
   def run_echo_workflow_capturing_completions(driver)
     client = client_with_storage(driver)

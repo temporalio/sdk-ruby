@@ -41,14 +41,14 @@ module Temporalio
       # @param target [Converters::StorageDriverWorkflowInfo, Converters::StorageDriverActivityInfo, nil] The
       #   execution every one of these payloads is stored on behalf of, or nil when there is none.
       # @param metrics [StorageOperationMetrics, nil] Records each driver call that stores payloads.
+      # @param cancellation [Cancellation] Given to the selector and drivers, so they can stop early once it is
+      #   canceled.
       # @return [Array<Api::Common::V1::Payload>] Payloads with every eligible one replaced by a reference.
-      def store(payloads, target: nil, metrics: nil)
+      def store(payloads, target: nil, metrics: nil, cancellation: Cancellation.new)
         storage = @storage
         return payloads unless storage
 
-        select_context = Converters::StorageDriverSelectContext.new(
-          target:, cancellation: Cancellation.new, namespace: @namespace
-        )
+        select_context = Converters::StorageDriverSelectContext.new(target:, cancellation:, namespace: @namespace)
 
         # Driver => [[index, serialized payload], ...] for each payload that driver stores
         payloads_by_driver = Hash.new { |hash, driver| hash[driver] = [] }
@@ -72,9 +72,7 @@ module Temporalio
 
         result = payloads.dup
         payloads_by_driver.each do |driver, indexes_and_serialized|
-          context = Converters::StorageDriverStoreContext.new(
-            target:, cancellation: Cancellation.new, namespace: @namespace
-          )
+          context = Converters::StorageDriverStoreContext.new(target:, cancellation:, namespace: @namespace)
           # Drivers get copies, since a driver may keep a payload after returning and the SDK modifies some payloads in
           # place
           copies = indexes_and_serialized.map { |_index, serialized| Api::Common::V1::Payload.decode(serialized) }
@@ -103,10 +101,11 @@ module Temporalio
 
       # @param payloads [Array<Api::Common::V1::Payload>] Payloads that may contain references. Not mutated.
       # @param metrics [StorageOperationMetrics, nil] Records each driver call that retrieves payloads.
+      # @param cancellation [Cancellation] Given to drivers, so they can stop early once it is canceled.
       # @return [Array<Api::Common::V1::Payload>] Payloads with every reference replaced by what it points at.
       # @raise [Error::ExternalStorageNotConfiguredError] If there is a reference but no storage is configured.
       # @raise [Error::ExternalStorageError] If a reference cannot be read or retrieved.
-      def retrieve(payloads, metrics: nil)
+      def retrieve(payloads, metrics: nil, cancellation: Cancellation.new)
         storage = @storage
         # Driver => [[index, claim], ...] for each reference that driver stored. Every driver is looked up here, so an
         # unregistered name fails before any request is made.
@@ -128,7 +127,7 @@ module Temporalio
 
         result = payloads.dup
         claims_by_driver.each do |driver, indexes_and_claims|
-          context = Converters::StorageDriverRetrieveContext.new(cancellation: Cancellation.new)
+          context = Converters::StorageDriverRetrieveContext.new(cancellation:)
           start_time = @clock.call
           retrieved = raise_as_storage_error("External storage driver '#{driver.name}' failed to retrieve payloads") do
             driver.retrieve(context, indexes_and_claims.map { |_index, claim| claim })

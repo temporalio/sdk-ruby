@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 require 'temporalio/api/payload_visitor'
+require 'temporalio/cancellation'
+require 'temporalio/converters/external_storage_concurrency'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/bridge/api'
+require 'temporalio/internal/concurrent_jobs'
 require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
 require 'temporalio/internal/proto_utils'
@@ -19,6 +22,10 @@ module Temporalio
     module Worker
       # Worker for handling workflow activations. Most activation work is delegated to the workflow executor.
       class WorkflowWorker
+        # Not configurable, because ExternalStorage takes concurrency limits only once the SDK enforces all of them
+        STORAGE_OPERATIONS_PER_MESSAGE = Converters::ExternalStorageConcurrency::DEFAULT_MAX_OPERATIONS_PER_MESSAGE
+        private_constant :STORAGE_OPERATIONS_PER_MESSAGE
+
         def self.workflow_definitions(workflows, should_enforce_versioning_behavior:)
           workflows.each_with_object({}) do |workflow, hash|
             # Load definition
@@ -94,9 +101,8 @@ module Temporalio
                                  'storage and not using fibers'
           end
 
-          # If there is a payload codec or external storage, payloads are encoded and decoded by visitors built per
-          # pass, so each pass can measure its own storage operations. Storage comes after the codec when encoding and
-          # before it when decoding. These may block, so they run in the background.
+          # If there is a payload codec or external storage, payloads are encoded and decoded in the background, since
+          # either may block. Storage comes after the codec when encoding and before it when decoding.
           @payload_codec = payload_codec
           @external_storage = external_storage
           @storage_runner = ExternalStorageRunner.new(external_storage, namespace:)
@@ -155,11 +161,7 @@ module Temporalio
             decode_activation(runner, activation)
           # Decode in background if not decoded but it needs to be
           elsif !decoded
-            if Fiber.current_scheduler
-              Fiber.schedule { decode_activation(runner, activation) }
-            else
-              @workflow_payload_codec_thread_pool.execute { decode_activation(runner, activation) }
-            end
+            run_in_background { decode_activation(runner, activation) }
           else
             @executor._activate(activation, @state) do |activation_completion|
               runner.apply_workflow_activation_complete(workflow_worker: self, activation_completion:, encoded: false)
@@ -175,13 +177,7 @@ module Temporalio
         # rubocop:disable-next Naming/PredicateMethod
         def handle_activation_complete(runner:, activation_completion:, encoded:, completion_complete_queue:)
           if @decode_in_background && !encoded
-            if Fiber.current_scheduler
-              Fiber.schedule { encode_activation_completion(runner, activation_completion) }
-            else
-              @workflow_payload_codec_thread_pool.execute do
-                encode_activation_completion(runner, activation_completion)
-              end
-            end
+            run_in_background { encode_activation_completion(runner, activation_completion) }
             false
           else
             @state.bridge_worker.async_complete_workflow_activation(
@@ -209,7 +205,9 @@ module Temporalio
               @pending_download_metrics_mutex.synchronize { @pending_download_metrics[activation.run_id] = metrics }
               remember_initial_target(activation)
             end
-            payload_decoding_visitor(metrics).run(activation)
+            fields = []
+            Api::PayloadVisitor.new(skip_search_attributes: true) { |field| fields << field }.run(activation)
+            decode_payload_fields(fields, metrics)
           else
             @payload_rejecting_visitor&.run(activation)
           end
@@ -283,15 +281,20 @@ module Temporalio
         def encode_completion_payloads(activation_completion, metrics, initial_target)
           workflow_info = @state.running_workflow_info(activation_completion.run_id)
           current_workflow_target = workflow_info ? storage_target_for_workflow(workflow_info) : initial_target
+          # Every field is gathered before any is processed, so that one limit on concurrent storage operations covers
+          # the whole completion rather than each command
+          fields = []
+          targets = []
           if activation_completion.has_successful?
             activation_completion.successful.commands.each do |command|
               command_target = storage_target_for_command(command, workflow_info, current_workflow_target)
-              payload_encoding_visitor(metrics, command_target).run(command)
+              gather_payload_fields(command, command_target, fields, targets)
             end
           end
-          return unless activation_completion.has_failed?
-
-          payload_encoding_visitor(metrics, current_workflow_target).run(activation_completion.failed)
+          if activation_completion.has_failed?
+            gather_payload_fields(activation_completion.failed, current_workflow_target, fields, targets)
+          end
+          encode_payload_fields(fields, targets, metrics)
         end
 
         def storage_target_for_workflow(workflow_info)
@@ -349,46 +352,87 @@ module Temporalio
           )
         end
 
-        def payload_encoding_visitor(metrics, target)
+        def gather_payload_fields(message, target, fields, targets)
+          Api::PayloadVisitor.new(skip_search_attributes: true) do |field|
+            fields << field
+            targets << target
+          end.run(message)
+        end
+
+        # Codec calls, including those that encode references, stay one at a time, as user codecs have always been
+        # called. Only storage operations run concurrently.
+        def encode_payload_fields(fields, targets, metrics)
           payload_codec = @payload_codec
           external_storage = @external_storage
-          storage_runner = @storage_runner
-          encode_references = external_storage&._encode_references
-          Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
-            replace_payloads_on_visit(payload_or_payloads) do |payloads|
-              payloads = payload_codec.encode(payloads) if payload_codec
-              payloads = storage_runner.store(payloads.to_a, target:, metrics:) if external_storage
-              payloads = ExternalStorageReferences.encode_references(payloads, payload_codec:) if encode_references
-              payloads
-            end
+          if payload_codec
+            fields.each { |field| replace_field_payloads(field, payload_codec.encode(field_payloads(field))) }
+          end
+          return unless external_storage
+
+          stored = run_storage_operations(fields.size) do |index, cancellation|
+            @storage_runner.store(field_payloads(fields[index]).to_a, target: targets[index], metrics:, cancellation:)
+          end
+          stored.each_with_index { |payloads, index| replace_field_payloads(fields[index], payloads) }
+          return unless external_storage._encode_references
+
+          fields.each do |field|
+            payloads = ExternalStorageReferences.encode_references(field_payloads(field).to_a, payload_codec:)
+            replace_field_payloads(field, payloads)
           end
         end
 
-        def payload_decoding_visitor(metrics)
+        def decode_payload_fields(fields, metrics)
           payload_codec = @payload_codec
-          external_storage = @external_storage
-          storage_runner = @storage_runner
-          Api::PayloadVisitor.new(skip_search_attributes: true) do |payload_or_payloads|
-            replace_payloads_on_visit(payload_or_payloads) do |payloads|
-              payloads = payloads.to_a
-              payloads = ExternalStorageReferences.decode_references(payloads, payload_codec:) if external_storage
-              payloads = storage_runner.retrieve(payloads, metrics:)
-              payloads = payload_codec.decode(payloads) if payload_codec
-              payloads
+          if @external_storage
+            fields.each do |field|
+              payloads = ExternalStorageReferences.decode_references(field_payloads(field).to_a, payload_codec:)
+              replace_field_payloads(field, payloads)
             end
+          end
+          # Run even without storage, since that is what rejects a reference that cannot be retrieved
+          retrieved = run_storage_operations(fields.size) do |index, cancellation|
+            @storage_runner.retrieve(field_payloads(fields[index]).to_a, metrics:, cancellation:)
+          end
+          retrieved.each_with_index { |payloads, index| replace_field_payloads(fields[index], payloads) }
+          return unless payload_codec
+
+          fields.each { |field| replace_field_payloads(field, payload_codec.decode(field_payloads(field).to_a)) }
+        end
+
+        # Results are written back only after every operation has finished, so no two threads mutate the message at
+        # once. A failed operation cancels the others, so drivers watching the cancellation can stop early.
+        def run_storage_operations(count, &operation)
+          cancellation, cancel = Cancellation.new
+          ConcurrentJobs.run(
+            count,
+            # Without storage there is no I/O to overlap
+            concurrency: @external_storage ? STORAGE_OPERATIONS_PER_MESSAGE : 1,
+            spawn: ->(job) { run_in_background(&job) },
+            on_failure: -> { cancel.call(reason: 'Another external storage operation for this message failed') }
+          ) { |index| operation.call(index, cancellation) }
+        end
+
+        def run_in_background(&)
+          if Fiber.current_scheduler
+            Fiber.schedule(&)
+          else
+            @workflow_payload_codec_thread_pool.execute(&)
           end
         end
 
-        def replace_payloads_on_visit(payload_or_payloads, &)
-          case payload_or_payloads
-          when Temporalio::Api::Common::V1::Payload
-            new_payloads = yield [payload_or_payloads]
-            payload_or_payloads.metadata = new_payloads.first.metadata
-            payload_or_payloads.data = new_payloads.first.data
+        def field_payloads(field)
+          field.is_a?(Api::Common::V1::Payload) ? [field] : field
+        end
+
+        def replace_field_payloads(field, payloads)
+          case field
+          when Api::Common::V1::Payload
+            field.metadata = payloads.first.metadata
+            field.data = payloads.first.data
             # External storage records the original size of a stored payload here
-            payload_or_payloads.external_payloads.replace(new_payloads.first.external_payloads.to_a)
+            field.external_payloads.replace(payloads.first.external_payloads.to_a)
           when Enumerable
-            payload_or_payloads.replace(yield payload_or_payloads) # steep:ignore
+            field.replace(payloads) # steep:ignore
           else
             raise 'Unrecognized visitor type'
           end

@@ -140,17 +140,43 @@ class Temporalio::Internal::Worker::WorkflowWorker
 
   sig do
     params(
-      metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics),
-      target: T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo)
-    ).returns(Temporalio::Api::PayloadVisitor)
+      message: Object,
+      target: T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo),
+      fields: T::Array[Object],
+      targets: T::Array[T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo)]
+    ).void
   end
-  def payload_encoding_visitor(metrics, target); end
+  def gather_payload_fields(message, target, fields, targets); end
 
-  sig { params(metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics)).returns(Temporalio::Api::PayloadVisitor) }
-  def payload_decoding_visitor(metrics); end
+  sig do
+    params(
+      fields: T::Array[Object],
+      targets: T::Array[T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo)],
+      metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics)
+    ).void
+  end
+  def encode_payload_fields(fields, targets, metrics); end
 
-  sig { params(payload_or_payloads: Object, block: T.proc.params(arg0: Object).returns(Object)).void }
-  def replace_payloads_on_visit(payload_or_payloads, &block); end
+  sig { params(fields: T::Array[Object], metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics)).void }
+  def decode_payload_fields(fields, metrics); end
+
+  sig do
+    params(
+      count: Integer,
+      operation: T.proc.params(index: Integer, cancellation: Temporalio::Cancellation)
+        .returns(T::Array[Temporalio::Api::Common::V1::Payload])
+    ).returns(T::Array[T::Array[Temporalio::Api::Common::V1::Payload]])
+  end
+  def run_storage_operations(count, &operation); end
+
+  sig { params(block: T.proc.void).void }
+  def run_in_background(&block); end
+
+  sig { params(field: Object).returns(T::Enumerable[Temporalio::Api::Common::V1::Payload]) }
+  def field_payloads(field); end
+
+  sig { params(field: Object, payloads: T::Enumerable[Temporalio::Api::Common::V1::Payload]).void }
+  def replace_field_payloads(field, payloads); end
 end
 
 class Temporalio::Internal::Worker::WorkflowWorker::State

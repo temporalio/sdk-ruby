@@ -1,0 +1,3 @@
+class ConcurrentJobsTest < Test
+  private def drain: [T] (Thread::Queue queue) -> Array[T]
+end

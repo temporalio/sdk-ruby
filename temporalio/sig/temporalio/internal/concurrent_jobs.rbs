@@ -1,0 +1,33 @@
+module Temporalio
+  module Internal
+    class ConcurrentJobs
+      @count: Integer
+      @on_failure: (^() -> void)?
+      @job: ^(Integer index) -> untyped
+      @mutex: Mutex
+      @helpers_done: Thread::ConditionVariable
+      @next_index: Integer
+      @running_helpers: Integer
+      @results: Array[untyped]
+      @errors: Hash[Integer, Exception]
+
+      def self.run: [T] (
+        Integer count,
+        concurrency: Integer,
+        spawn: ^(^() -> void job) -> void,
+        ?on_failure: (^() -> void)?
+      ) { (Integer index) -> T } -> Array[T]
+
+      def initialize: (Integer count, (^() -> void)? on_failure) { (Integer index) -> untyped } -> void
+
+      def run: (Integer concurrency, ^(^() -> void job) -> void spawn) -> Array[untyped]
+
+      private def help: -> void
+      private def run_jobs_from: (Integer? index) -> void
+      private def take_next_index: -> Integer?
+      private def locked_take_index: -> Integer?
+      private def run_job: (Integer index) -> void
+      private def first_error: -> Exception?
+    end
+  end
+end
