@@ -317,6 +317,7 @@ class WorkerWorkflowTest < Test
       err = assert_raises(Temporalio::Error::WorkflowFailedError) { handle.result }
       assert_equal 'Workflow execution canceled', err.message
       assert_instance_of Temporalio::Error::CanceledError, err.cause
+      assert_empty err.cause.details
     end
 
     err = assert_raises(Temporalio::Error::WorkflowFailedError) { execute_workflow(WaitConditionWorkflow, :timeout) }
@@ -960,6 +961,12 @@ class WorkerWorkflowTest < Test
         rescue Temporalio::Error::CanceledError
           'done'
         end
+      when :with_details
+        begin
+          Temporalio::Workflow.wait_condition { false }
+        rescue Temporalio::Error::CanceledError
+          raise Temporalio::Error::CanceledError.new('stopped', details: ['user-left'])
+        end
       else
         raise NotImplementedError
       end
@@ -971,6 +978,16 @@ class WorkerWorkflowTest < Test
       assert_eventually { assert handle.fetch_history_events.any?(&:workflow_task_completed_event_attributes) }
       handle.cancel
       assert_equal 'done', handle.result
+    end
+  end
+
+  def test_cancel_with_details
+    execute_workflow(CancelWorkflow, :with_details) do |handle|
+      handle.cancel
+      err = assert_raises(Temporalio::Error::WorkflowFailedError) { handle.result }
+      assert_equal 'Workflow execution canceled', err.message
+      assert_instance_of Temporalio::Error::CanceledError, err.cause
+      assert_equal ['user-left'], err.cause.details
     end
   end
 
