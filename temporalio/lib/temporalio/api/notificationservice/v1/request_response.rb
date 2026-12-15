@@ -8,7 +8,7 @@ require 'temporalio/api/common/v1/message'
 require 'temporalio/api/failure/v1/message'
 
 
-descriptor_data = "\n:temporal/api/notificationservice/v1/request_response.proto\x12#temporal.api.notificationservice.v1\x1a$temporal/api/common/v1/message.proto\x1a%temporal/api/failure/v1/message.proto\"\xbf\x01\n\x11OnCompleteRequest\x12\x32\n\x07success\x18\x01 \x01(\x0b\x32\x1f.temporal.api.common.v1.PayloadH\x00\x12\x33\n\x07\x66\x61ilure\x18\x02 \x01(\x0b\x32 .temporal.api.failure.v1.FailureH\x00\x12\x37\n\x0esource_context\x18\x03 \x01(\x0b\x32\x1f.temporal.api.common.v1.PayloadB\x08\n\x06result\"\x14\n\x12OnCompleteResponseB\xd2\x01\n&io.temporal.api.notificationservice.v1B\x14RequestResponseProtoP\x01Z=go.temporal.io/api/notificationservice/v1;notificationservice\xaa\x02%Temporalio.Api.NotificationService.V1\xea\x02(Temporalio::Api::NotificationService::V1b\x06proto3"
+descriptor_data = "\n:temporal/api/notificationservice/v1/request_response.proto\x12#temporal.api.notificationservice.v1\x1a$temporal/api/common/v1/message.proto\x1a%temporal/api/failure/v1/message.proto\"c\n\x15NexusCompletionSource\x12\x10\n\x08\x65ndpoint\x18\x01 \x01(\t\x12\x0f\n\x07service\x18\x02 \x01(\t\x12\x11\n\toperation\x18\x03 \x01(\t\x12\x14\n\x0coperation_id\x18\x04 \x01(\t\"g\n\x10\x43ompletionSource\x12K\n\x05nexus\x18\x01 \x01(\x0b\x32:.temporal.api.notificationservice.v1.NexusCompletionSourceH\x00\x42\x06\n\x04kind\"\x86\x02\n\x11OnCompleteRequest\x12\x32\n\x07success\x18\x01 \x01(\x0b\x32\x1f.temporal.api.common.v1.PayloadH\x00\x12\x33\n\x07\x66\x61ilure\x18\x02 \x01(\x0b\x32 .temporal.api.failure.v1.FailureH\x00\x12\x37\n\x0esource_context\x18\x03 \x01(\x0b\x32\x1f.temporal.api.common.v1.Payload\x12\x45\n\x06source\x18\x04 \x01(\x0b\x32\x35.temporal.api.notificationservice.v1.CompletionSourceB\x08\n\x06result\"\x14\n\x12OnCompleteResponseB\xd2\x01\n&io.temporal.api.notificationservice.v1B\x14RequestResponseProtoP\x01Z=go.temporal.io/api/notificationservice/v1;notificationservice\xaa\x02%Temporalio.Api.NotificationService.V1\xea\x02(Temporalio::Api::NotificationService::V1b\x06proto3"
 
 pool = ::Google::Protobuf::DescriptorPool.generated_pool
 pool.add_serialized_file(descriptor_data)
@@ -17,6 +17,8 @@ module Temporalio
   module Api
     module NotificationService
       module V1
+        NexusCompletionSource = ::Google::Protobuf::DescriptorPool.generated_pool.lookup("temporal.api.notificationservice.v1.NexusCompletionSource").msgclass
+        CompletionSource = ::Google::Protobuf::DescriptorPool.generated_pool.lookup("temporal.api.notificationservice.v1.CompletionSource").msgclass
         OnCompleteRequest = ::Google::Protobuf::DescriptorPool.generated_pool.lookup("temporal.api.notificationservice.v1.OnCompleteRequest").msgclass
         OnCompleteResponse = ::Google::Protobuf::DescriptorPool.generated_pool.lookup("temporal.api.notificationservice.v1.OnCompleteResponse").msgclass
       end

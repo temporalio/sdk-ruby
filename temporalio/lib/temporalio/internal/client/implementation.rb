@@ -892,6 +892,7 @@ module Temporalio
                        **Implementation._activity_id_reference_request_fields(ref),
                        namespace: @client.namespace,
                        identity: @client.connection.identity,
+                       propagated_nexus_serialization_context: input.nexus_serialization_context,
                        details: async_activity_data_converter.to_payloads(input.details, hints: input.detail_hints)
                      ),
                      rpc_options: Implementation.with_default_rpc_options(input.rpc_options)
@@ -902,6 +903,7 @@ module Temporalio
                        task_token: ref,
                        namespace: @client.namespace,
                        identity: @client.connection.identity,
+                       propagated_nexus_serialization_context: input.nexus_serialization_context,
                        details: async_activity_data_converter.to_payloads(input.details, hints: input.detail_hints)
                      ),
                      rpc_options: Implementation.with_default_rpc_options(input.rpc_options)
@@ -925,6 +927,7 @@ module Temporalio
                 **Implementation._activity_id_reference_request_fields(ref),
                 namespace: @client.namespace,
                 identity: @client.connection.identity,
+                propagated_nexus_serialization_context: input.nexus_serialization_context,
                 result: async_activity_data_converter.to_payloads([input.result], hints: Array(input.result_hint))
               ),
               rpc_options: Implementation.with_default_rpc_options(input.rpc_options)
@@ -935,6 +938,7 @@ module Temporalio
                 task_token: ref,
                 namespace: @client.namespace,
                 identity: @client.connection.identity,
+                propagated_nexus_serialization_context: input.nexus_serialization_context,
                 result: async_activity_data_converter.to_payloads([input.result], hints: Array(input.result_hint))
               ),
               rpc_options: Implementation.with_default_rpc_options(input.rpc_options)
@@ -960,6 +964,7 @@ module Temporalio
                 **Implementation._activity_id_reference_request_fields(ref),
                 namespace: @client.namespace,
                 identity: @client.connection.identity,
+                propagated_nexus_serialization_context: input.nexus_serialization_context,
                 failure: async_activity_data_converter.to_failure(input.error),
                 last_heartbeat_details:
               ),
@@ -971,6 +976,7 @@ module Temporalio
                 task_token: ref,
                 namespace: @client.namespace,
                 identity: @client.connection.identity,
+                propagated_nexus_serialization_context: input.nexus_serialization_context,
                 failure: async_activity_data_converter.to_failure(input.error),
                 last_heartbeat_details:
               ),
@@ -989,6 +995,7 @@ module Temporalio
                 **Implementation._activity_id_reference_request_fields(ref),
                 namespace: @client.namespace,
                 identity: @client.connection.identity,
+                propagated_nexus_serialization_context: input.nexus_serialization_context,
                 details: async_activity_data_converter.to_payloads(input.details, hints: input.detail_hints)
               ),
               rpc_options: Implementation.with_default_rpc_options(input.rpc_options)
@@ -999,6 +1006,7 @@ module Temporalio
                 task_token: ref,
                 namespace: @client.namespace,
                 identity: @client.connection.identity,
+                propagated_nexus_serialization_context: input.nexus_serialization_context,
                 details: async_activity_data_converter.to_payloads(input.details, hints: input.detail_hints)
               ),
               rpc_options: Implementation.with_default_rpc_options(input.rpc_options)

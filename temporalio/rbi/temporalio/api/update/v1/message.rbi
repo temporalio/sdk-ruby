@@ -750,12 +750,14 @@ class Temporalio::Api::Update::V1::Response
   sig do
     params(
       meta: T.nilable(Temporalio::Api::Update::V1::Meta),
-      outcome: T.nilable(Temporalio::Api::Update::V1::Outcome)
+      outcome: T.nilable(Temporalio::Api::Update::V1::Outcome),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
     meta: nil,
-    outcome: nil
+    outcome: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -781,6 +783,21 @@ class Temporalio::Api::Update::V1::Response
 
   sig { void }
   def clear_outcome
+  end
+
+  # Nexus serialization context used for the outcome of this update, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the outcome of this update, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the outcome of this update, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }

@@ -380,12 +380,14 @@ module Temporalio
         attr_reader details: Array[Object?]
         attr_reader detail_hints: Array[Object]?
         attr_reader rpc_options: RPCOptions?
+        attr_reader nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
 
         def initialize: (
           task_token_or_id_reference: String | ActivityIDReference,
           details: Array[Object?],
           detail_hints: Array[Object]?,
-          rpc_options: RPCOptions?
+          rpc_options: RPCOptions?,
+          ?nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
         ) -> void
       end
 
@@ -394,12 +396,14 @@ module Temporalio
         attr_reader result: Object?
         attr_reader result_hint: Object?
         attr_reader rpc_options: RPCOptions?
+        attr_reader nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
 
         def initialize: (
           task_token_or_id_reference: String | ActivityIDReference,
           result: Object?,
           result_hint: Object?,
-          rpc_options: RPCOptions?
+          rpc_options: RPCOptions?,
+          ?nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
         ) -> void
       end
 
@@ -409,13 +413,15 @@ module Temporalio
         attr_reader last_heartbeat_details: Array[Object?]
         attr_reader last_heartbeat_detail_hints: Array[Object]?
         attr_reader rpc_options: RPCOptions?
+        attr_reader nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
 
         def initialize: (
           task_token_or_id_reference: String | ActivityIDReference,
           error: Exception,
           last_heartbeat_details: Array[Object?],
           last_heartbeat_detail_hints: Array[Object]?,
-          rpc_options: RPCOptions?
+          rpc_options: RPCOptions?,
+          ?nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
         ) -> void
       end
 
@@ -424,11 +430,14 @@ module Temporalio
         attr_reader details: Array[Object?]
         attr_reader detail_hints: Array[Object]?
         attr_reader rpc_options: RPCOptions?
+        attr_reader nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
 
         def initialize: (
           task_token_or_id_reference: String | ActivityIDReference,
           details: Array[Object?],
-          detail_hints: Array[Object]?,          rpc_options: RPCOptions?
+          detail_hints: Array[Object]?,
+          rpc_options: RPCOptions?,
+          ?nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
         ) -> void
       end
 

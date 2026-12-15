@@ -664,6 +664,9 @@ class Temporalio::Client::Interceptor::HeartbeatAsyncActivityInput < ::Data
   sig { returns(T.nilable(Temporalio::Client::RPCOptions)) }
   def rpc_options; end
 
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def nexus_serialization_context; end
+
   class << self
     sig { params(args: T.untyped).returns(Temporalio::Client::Interceptor::HeartbeatAsyncActivityInput) }
     def new(*args); end
@@ -688,6 +691,9 @@ class Temporalio::Client::Interceptor::CompleteAsyncActivityInput < ::Data
 
   sig { returns(T.nilable(Temporalio::Client::RPCOptions)) }
   def rpc_options; end
+
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def nexus_serialization_context; end
 
   class << self
     sig { params(args: T.untyped).returns(Temporalio::Client::Interceptor::CompleteAsyncActivityInput) }
@@ -717,6 +723,9 @@ class Temporalio::Client::Interceptor::FailAsyncActivityInput < ::Data
   sig { returns(T.nilable(Temporalio::Client::RPCOptions)) }
   def rpc_options; end
 
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def nexus_serialization_context; end
+
   class << self
     sig { params(args: T.untyped).returns(Temporalio::Client::Interceptor::FailAsyncActivityInput) }
     def new(*args); end
@@ -741,6 +750,9 @@ class Temporalio::Client::Interceptor::ReportCancellationAsyncActivityInput < ::
 
   sig { returns(T.nilable(Temporalio::Client::RPCOptions)) }
   def rpc_options; end
+
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def nexus_serialization_context; end
 
   class << self
     sig { params(args: T.untyped).returns(Temporalio::Client::Interceptor::ReportCancellationAsyncActivityInput) }

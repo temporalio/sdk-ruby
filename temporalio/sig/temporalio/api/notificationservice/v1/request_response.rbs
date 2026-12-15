@@ -9,6 +9,81 @@ module Temporalio
   module Api
     module NotificationService
       module V1
+        # NexusCompletionSource identifies the Nexus operation that completed.
+        class NexusCompletionSource < ::Google::Protobuf::AbstractMessage
+
+          # The endpoint targeted by the completing operation.
+          attr_reader endpoint(): ::String
+          attr_writer endpoint(): ::String | ::Symbol
+          def clear_endpoint: () -> void
+
+          # The service targeted by the completing operation.
+          attr_reader service(): ::String
+          attr_writer service(): ::String | ::Symbol
+          def clear_service: () -> void
+
+          # The operation name within the service.
+          attr_reader operation(): ::String
+          attr_writer operation(): ::String | ::Symbol
+          def clear_operation: () -> void
+
+          # The execution ID of the completing standalone Nexus operation.
+          attr_reader operation_id(): ::String
+          attr_writer operation_id(): ::String | ::Symbol
+          def clear_operation_id: () -> void
+
+          type init_map = {
+            endpoint: (::String | ::Symbol)?,
+            "endpoint" => (::String | ::Symbol)?,
+            service: (::String | ::Symbol)?,
+            "service" => (::String | ::Symbol)?,
+            operation: (::String | ::Symbol)?,
+            "operation" => (::String | ::Symbol)?,
+            operation_id: (::String | ::Symbol)?,
+            "operation_id" => (::String | ::Symbol)?,
+          }
+
+          def initialize: (?init_map initial_value) -> void
+
+          def []:
+              ("endpoint" name) -> ::String
+            | ("service" name) -> ::String
+            | ("operation" name) -> ::String
+            | ("operation_id" name) -> ::String
+
+          def []=:
+              ("endpoint" name, (::String | ::Symbol) value) -> void
+            | ("service" name, (::String | ::Symbol) value) -> void
+            | ("operation" name, (::String | ::Symbol) value) -> void
+            | ("operation_id" name, (::String | ::Symbol) value) -> void
+        end
+
+        # CompletionSource identifies the execution that produced the result.
+        class CompletionSource < ::Google::Protobuf::AbstractMessage
+
+          # A completed standalone Nexus operation.
+          attr_accessor nexus(): ::Temporalio::Api::NotificationService::V1::NexusCompletionSource?
+          def has_nexus?: () -> bool
+          def clear_nexus: () -> void
+
+          attr_reader kind(): ::Temporalio::Api::NotificationService::V1::NexusCompletionSource?
+          def has_kind?: () -> bool
+          def clear_kind: () -> void
+
+          type init_map = {
+            nexus: (::Temporalio::Api::NotificationService::V1::NexusCompletionSource | ::Temporalio::Api::NotificationService::V1::NexusCompletionSource::init_map)?,
+            "nexus" => (::Temporalio::Api::NotificationService::V1::NexusCompletionSource | ::Temporalio::Api::NotificationService::V1::NexusCompletionSource::init_map)?,
+          }
+
+          def initialize: (?init_map initial_value) -> void
+
+          def []:
+              ("nexus" name) -> ::Temporalio::Api::NotificationService::V1::NexusCompletionSource?
+
+          def []=:
+              ("nexus" name, ::Temporalio::Api::NotificationService::V1::NexusCompletionSource? value) -> void
+        end
+
         # OnCompleteRequest is the request type to the NotificationService's OnComplete operation,
         # allowing for defining completion handlers for arbitrary operations.
         # Information about the source operation will be available in the form of a commonpb.Link,
@@ -32,6 +107,11 @@ module Temporalio
           def has_source_context?: () -> bool
           def clear_source_context: () -> void
 
+          # The completing execution. Absent on legacy notifications.
+          attr_accessor source(): ::Temporalio::Api::NotificationService::V1::CompletionSource?
+          def has_source?: () -> bool
+          def clear_source: () -> void
+
           # The result of the source operation.
           attr_reader result(): (::Temporalio::Api::Common::V1::Payload | ::Temporalio::Api::Failure::V1::Failure)?
           def has_result?: () -> bool
@@ -44,6 +124,8 @@ module Temporalio
             "failure" => (::Temporalio::Api::Failure::V1::Failure | ::Temporalio::Api::Failure::V1::Failure::init_map)?,
             source_context: (::Temporalio::Api::Common::V1::Payload | ::Temporalio::Api::Common::V1::Payload::init_map)?,
             "source_context" => (::Temporalio::Api::Common::V1::Payload | ::Temporalio::Api::Common::V1::Payload::init_map)?,
+            source: (::Temporalio::Api::NotificationService::V1::CompletionSource | ::Temporalio::Api::NotificationService::V1::CompletionSource::init_map)?,
+            "source" => (::Temporalio::Api::NotificationService::V1::CompletionSource | ::Temporalio::Api::NotificationService::V1::CompletionSource::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -52,11 +134,13 @@ module Temporalio
               ("success" name) -> ::Temporalio::Api::Common::V1::Payload?
             | ("failure" name) -> ::Temporalio::Api::Failure::V1::Failure?
             | ("source_context" name) -> ::Temporalio::Api::Common::V1::Payload?
+            | ("source" name) -> ::Temporalio::Api::NotificationService::V1::CompletionSource?
 
           def []=:
               ("success" name, ::Temporalio::Api::Common::V1::Payload? value) -> void
             | ("failure" name, ::Temporalio::Api::Failure::V1::Failure? value) -> void
             | ("source_context" name, ::Temporalio::Api::Common::V1::Payload? value) -> void
+            | ("source" name, ::Temporalio::Api::NotificationService::V1::CompletionSource? value) -> void
         end
 
         # OnCompleteResponse is the return type of the OnComplete operation.

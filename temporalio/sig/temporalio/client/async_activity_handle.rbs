@@ -7,8 +7,11 @@ module Temporalio
       def initialize: (
         client: Client,
         task_token: String?,
-        id_reference: ActivityIDReference?
+        id_reference: ActivityIDReference?,
+        ?nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext?
       ) -> void
+
+      def with_nexus_serialization_context: (endpoint: String, service: String, operation: String) -> AsyncActivityHandle
 
       def heartbeat: (
         *Object? details,

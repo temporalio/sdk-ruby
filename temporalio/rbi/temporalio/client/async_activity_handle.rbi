@@ -1,8 +1,18 @@
 # typed: true
 
 class Temporalio::Client::AsyncActivityHandle
-  sig { params(client: Temporalio::Client, task_token: T.nilable(String), id_reference: T.nilable(Temporalio::Client::ActivityIDReference)).void }
-  def initialize(client:, task_token:, id_reference:); end
+  sig do
+    params(
+      client: Temporalio::Client,
+      task_token: T.nilable(String),
+      id_reference: T.nilable(Temporalio::Client::ActivityIDReference),
+      nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
+    ).void
+  end
+  def initialize(client:, task_token:, id_reference:, nexus_serialization_context: nil); end
+
+  sig { params(endpoint: String, service: String, operation: String).returns(Temporalio::Client::AsyncActivityHandle) }
+  def with_nexus_serialization_context(endpoint:, service:, operation:); end
 
   sig { returns(T.nilable(String)) }
   attr_reader :task_token

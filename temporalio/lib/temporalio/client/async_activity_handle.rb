@@ -18,10 +18,27 @@ module Temporalio
       attr_reader :id_reference
 
       # @!visibility private
-      def initialize(client:, task_token:, id_reference:)
+      def initialize(client:, task_token:, id_reference:, nexus_serialization_context: nil)
         @client = client
         @task_token = task_token
         @id_reference = id_reference
+        @nexus_serialization_context = nexus_serialization_context
+      end
+
+      # Return a handle that reports with the original Nexus operation's endpoint context.
+      #
+      # Use this when an Activity backing a Nexus operation is completed by a separate process.
+      # @param endpoint [String] Nexus endpoint name.
+      # @param service [String] Nexus service name.
+      # @param operation [String] Nexus operation name.
+      # @return [AsyncActivityHandle] A handle for the same Activity.
+      def with_nexus_serialization_context(endpoint:, service:, operation:)
+        self.class.new(
+          client: @client, task_token: @task_token, id_reference: @id_reference,
+          nexus_serialization_context: Api::Nexus::V1::PropagatedSerializationContext.new(
+            endpoint:, service:, operation:
+          ).freeze
+        )
       end
 
       # Record a heartbeat for the activity.
@@ -35,7 +52,8 @@ module Temporalio
                                                  task_token_or_id_reference:,
                                                  details:,
                                                  detail_hints:,
-                                                 rpc_options:
+                                                 rpc_options:,
+                                                 nexus_serialization_context: @nexus_serialization_context
                                                ))
       end
 
@@ -49,7 +67,8 @@ module Temporalio
                                                 task_token_or_id_reference:,
                                                 result:,
                                                 result_hint:,
-                                                rpc_options:
+                                                rpc_options:,
+                                                nexus_serialization_context: @nexus_serialization_context
                                               ))
       end
 
@@ -65,7 +84,8 @@ module Temporalio
                                             error:,
                                             last_heartbeat_details:,
                                             last_heartbeat_detail_hints:,
-                                            rpc_options:
+                                            rpc_options:,
+                                            nexus_serialization_context: @nexus_serialization_context
                                           ))
       end
 
@@ -80,7 +100,8 @@ module Temporalio
                                                            task_token_or_id_reference:,
                                                            details:,
                                                            detail_hints:,
-                                                           rpc_options:
+                                                           rpc_options:,
+                                                           nexus_serialization_context: @nexus_serialization_context
                                                          ))
       end
 

@@ -2,6 +2,187 @@
 # source: temporal/api/notificationservice/v1/request_response.proto
 # typed: strict
 
+# NexusCompletionSource identifies the Nexus operation that completed.
+class Temporalio::Api::NotificationService::V1::NexusCompletionSource
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      endpoint: T.nilable(String),
+      service: T.nilable(String),
+      operation: T.nilable(String),
+      operation_id: T.nilable(String)
+    ).void
+  end
+  def initialize(
+    endpoint: "",
+    service: "",
+    operation: "",
+    operation_id: ""
+  )
+  end
+
+  # The endpoint targeted by the completing operation.
+  sig { returns(String) }
+  def endpoint
+  end
+
+  # The endpoint targeted by the completing operation.
+  sig { params(value: String).void }
+  def endpoint=(value)
+  end
+
+  # The endpoint targeted by the completing operation.
+  sig { void }
+  def clear_endpoint
+  end
+
+  # The service targeted by the completing operation.
+  sig { returns(String) }
+  def service
+  end
+
+  # The service targeted by the completing operation.
+  sig { params(value: String).void }
+  def service=(value)
+  end
+
+  # The service targeted by the completing operation.
+  sig { void }
+  def clear_service
+  end
+
+  # The operation name within the service.
+  sig { returns(String) }
+  def operation
+  end
+
+  # The operation name within the service.
+  sig { params(value: String).void }
+  def operation=(value)
+  end
+
+  # The operation name within the service.
+  sig { void }
+  def clear_operation
+  end
+
+  # The execution ID of the completing standalone Nexus operation.
+  sig { returns(String) }
+  def operation_id
+  end
+
+  # The execution ID of the completing standalone Nexus operation.
+  sig { params(value: String).void }
+  def operation_id=(value)
+  end
+
+  # The execution ID of the completing standalone Nexus operation.
+  sig { void }
+  def clear_operation_id
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::NotificationService::V1::NexusCompletionSource) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::NotificationService::V1::NexusCompletionSource).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::NotificationService::V1::NexusCompletionSource) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::NotificationService::V1::NexusCompletionSource, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
+# CompletionSource identifies the execution that produced the result.
+class Temporalio::Api::NotificationService::V1::CompletionSource
+  include ::Google::Protobuf::MessageExts
+  extend ::Google::Protobuf::MessageExts::ClassMethods
+
+  sig do
+    params(
+      nexus: T.nilable(Temporalio::Api::NotificationService::V1::NexusCompletionSource)
+    ).void
+  end
+  def initialize(
+    nexus: nil
+  )
+  end
+
+  # A completed standalone Nexus operation.
+  sig { returns(T.nilable(Temporalio::Api::NotificationService::V1::NexusCompletionSource)) }
+  def nexus
+  end
+
+  # A completed standalone Nexus operation.
+  sig { params(value: T.nilable(Temporalio::Api::NotificationService::V1::NexusCompletionSource)).void }
+  def nexus=(value)
+  end
+
+  # A completed standalone Nexus operation.
+  sig { void }
+  def clear_nexus
+  end
+
+  sig { returns(T.nilable(Symbol)) }
+  def kind
+  end
+
+  sig { params(field: String).returns(T.untyped) }
+  def [](field)
+  end
+
+  sig { params(field: String, value: T.untyped).void }
+  def []=(field, value)
+  end
+
+  sig { returns(T::Hash[Symbol, T.untyped]) }
+  def to_h
+  end
+
+  sig { params(str: String).returns(Temporalio::Api::NotificationService::V1::CompletionSource) }
+  def self.decode(str)
+  end
+
+  sig { params(msg: Temporalio::Api::NotificationService::V1::CompletionSource).returns(String) }
+  def self.encode(msg)
+  end
+
+  sig { params(str: String, kw: T.untyped).returns(Temporalio::Api::NotificationService::V1::CompletionSource) }
+  def self.decode_json(str, **kw)
+  end
+
+  sig { params(msg: Temporalio::Api::NotificationService::V1::CompletionSource, kw: T.untyped).returns(String) }
+  def self.encode_json(msg, **kw)
+  end
+
+  sig { returns(::Google::Protobuf::Descriptor) }
+  def self.descriptor
+  end
+end
+
 # OnCompleteRequest is the request type to the NotificationService's OnComplete operation,
 # allowing for defining completion handlers for arbitrary operations.
 #
@@ -17,13 +198,15 @@ class Temporalio::Api::NotificationService::V1::OnCompleteRequest
     params(
       success: T.nilable(Temporalio::Api::Common::V1::Payload),
       failure: T.nilable(Temporalio::Api::Failure::V1::Failure),
-      source_context: T.nilable(Temporalio::Api::Common::V1::Payload)
+      source_context: T.nilable(Temporalio::Api::Common::V1::Payload),
+      source: T.nilable(Temporalio::Api::NotificationService::V1::CompletionSource)
     ).void
   end
   def initialize(
     success: nil,
     failure: nil,
-    source_context: nil
+    source_context: nil,
+    source: nil
   )
   end
 
@@ -70,6 +253,21 @@ class Temporalio::Api::NotificationService::V1::OnCompleteRequest
   # User-supplied data which was added to the source invocation. (As applicable.)
   sig { void }
   def clear_source_context
+  end
+
+  # The completing execution. Absent on legacy notifications.
+  sig { returns(T.nilable(Temporalio::Api::NotificationService::V1::CompletionSource)) }
+  def source
+  end
+
+  # The completing execution. Absent on legacy notifications.
+  sig { params(value: T.nilable(Temporalio::Api::NotificationService::V1::CompletionSource)).void }
+  def source=(value)
+  end
+
+  # The completing execution. Absent on legacy notifications.
+  sig { void }
+  def clear_source
   end
 
   sig { returns(T.nilable(Symbol)) }

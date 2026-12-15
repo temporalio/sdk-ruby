@@ -2285,6 +2285,11 @@ module Temporalio
           attr_writer resource_id(): ::String | ::Symbol
           def clear_resource_id: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             task_token: ::String?,
             "task_token" => ::String?,
@@ -2296,6 +2301,8 @@ module Temporalio
             "namespace" => (::String | ::Symbol)?,
             resource_id: (::String | ::Symbol)?,
             "resource_id" => (::String | ::Symbol)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2306,6 +2313,7 @@ module Temporalio
             | ("identity" name) -> ::String
             | ("namespace" name) -> ::String
             | ("resource_id" name) -> ::String
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("task_token" name, ::String value) -> void
@@ -2313,6 +2321,7 @@ module Temporalio
             | ("identity" name, (::String | ::Symbol) value) -> void
             | ("namespace" name, (::String | ::Symbol) value) -> void
             | ("resource_id" name, (::String | ::Symbol) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RecordActivityTaskHeartbeatResponse < ::Google::Protobuf::AbstractMessage
@@ -2391,6 +2400,11 @@ module Temporalio
           attr_writer resource_id(): ::String | ::Symbol
           def clear_resource_id: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -2406,6 +2420,8 @@ module Temporalio
             "identity" => (::String | ::Symbol)?,
             resource_id: (::String | ::Symbol)?,
             "resource_id" => (::String | ::Symbol)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2418,6 +2434,7 @@ module Temporalio
             | ("details" name) -> ::Temporalio::Api::Common::V1::Payloads?
             | ("identity" name) -> ::String
             | ("resource_id" name) -> ::String
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -2427,6 +2444,7 @@ module Temporalio
             | ("details" name, ::Temporalio::Api::Common::V1::Payloads? value) -> void
             | ("identity" name, (::String | ::Symbol) value) -> void
             | ("resource_id" name, (::String | ::Symbol) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RecordActivityTaskHeartbeatByIdResponse < ::Google::Protobuf::AbstractMessage
@@ -2514,6 +2532,11 @@ module Temporalio
           def has_deployment_options?: () -> bool
           def clear_deployment_options: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             task_token: ::String?,
             "task_token" => ::String?,
@@ -2531,6 +2554,8 @@ module Temporalio
             "deployment" => (::Temporalio::Api::Deployment::V1::Deployment | ::Temporalio::Api::Deployment::V1::Deployment::init_map)?,
             deployment_options: (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2544,6 +2569,7 @@ module Temporalio
             | ("worker_version" name) -> ::Temporalio::Api::Common::V1::WorkerVersionStamp?
             | ("deployment" name) -> ::Temporalio::Api::Deployment::V1::Deployment?
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("task_token" name, ::String value) -> void
@@ -2554,6 +2580,7 @@ module Temporalio
             | ("worker_version" name, ::Temporalio::Api::Common::V1::WorkerVersionStamp? value) -> void
             | ("deployment" name, ::Temporalio::Api::Deployment::V1::Deployment? value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondActivityTaskCompletedResponse < ::Google::Protobuf::AbstractMessage
@@ -2602,6 +2629,11 @@ module Temporalio
           attr_writer resource_id(): ::String | ::Symbol
           def clear_resource_id: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -2617,6 +2649,8 @@ module Temporalio
             "identity" => (::String | ::Symbol)?,
             resource_id: (::String | ::Symbol)?,
             "resource_id" => (::String | ::Symbol)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2629,6 +2663,7 @@ module Temporalio
             | ("result" name) -> ::Temporalio::Api::Common::V1::Payloads?
             | ("identity" name) -> ::String
             | ("resource_id" name) -> ::String
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -2638,6 +2673,7 @@ module Temporalio
             | ("result" name, ::Temporalio::Api::Common::V1::Payloads? value) -> void
             | ("identity" name, (::String | ::Symbol) value) -> void
             | ("resource_id" name, (::String | ::Symbol) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondActivityTaskCompletedByIdResponse < ::Google::Protobuf::AbstractMessage
@@ -2706,6 +2742,11 @@ module Temporalio
           attr_reader cause_const(): ::Integer
           def clear_cause: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             task_token: ::String?,
             "task_token" => ::String?,
@@ -2727,6 +2768,8 @@ module Temporalio
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             cause: (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
             "cause" => (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2742,6 +2785,7 @@ module Temporalio
             | ("deployment" name) -> ::Temporalio::Api::Deployment::V1::Deployment?
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
             | ("cause" name) -> (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer)
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("task_token" name, ::String value) -> void
@@ -2754,6 +2798,7 @@ module Temporalio
             | ("deployment" name, ::Temporalio::Api::Deployment::V1::Deployment? value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
             | ("cause" name, (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondActivityTaskFailedResponse < ::Google::Protobuf::AbstractMessage
@@ -2827,6 +2872,11 @@ module Temporalio
           attr_reader cause_const(): ::Integer
           def clear_cause: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -2846,6 +2896,8 @@ module Temporalio
             "resource_id" => (::String | ::Symbol)?,
             cause: (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
             "cause" => (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2860,6 +2912,7 @@ module Temporalio
             | ("last_heartbeat_details" name) -> ::Temporalio::Api::Common::V1::Payloads?
             | ("resource_id" name) -> ::String
             | ("cause" name) -> (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Integer)
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -2871,6 +2924,7 @@ module Temporalio
             | ("last_heartbeat_details" name, ::Temporalio::Api::Common::V1::Payloads? value) -> void
             | ("resource_id" name, (::String | ::Symbol) value) -> void
             | ("cause" name, (::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::names | ::Temporalio::Api::Enums::V1::ActivityTaskFailedCause::strings | ::Integer | ::Float) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondActivityTaskFailedByIdResponse < ::Google::Protobuf::AbstractMessage
@@ -2941,6 +2995,11 @@ module Temporalio
           def has_deployment_options?: () -> bool
           def clear_deployment_options: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             task_token: ::String?,
             "task_token" => ::String?,
@@ -2958,6 +3017,8 @@ module Temporalio
             "deployment" => (::Temporalio::Api::Deployment::V1::Deployment | ::Temporalio::Api::Deployment::V1::Deployment::init_map)?,
             deployment_options: (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -2971,6 +3032,7 @@ module Temporalio
             | ("worker_version" name) -> ::Temporalio::Api::Common::V1::WorkerVersionStamp?
             | ("deployment" name) -> ::Temporalio::Api::Deployment::V1::Deployment?
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("task_token" name, ::String value) -> void
@@ -2981,6 +3043,7 @@ module Temporalio
             | ("worker_version" name, ::Temporalio::Api::Common::V1::WorkerVersionStamp? value) -> void
             | ("deployment" name, ::Temporalio::Api::Deployment::V1::Deployment? value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondActivityTaskCanceledResponse < ::Google::Protobuf::AbstractMessage
@@ -3034,6 +3097,11 @@ module Temporalio
           attr_writer resource_id(): ::String | ::Symbol
           def clear_resource_id: () -> void
 
+          # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -3051,6 +3119,8 @@ module Temporalio
             "deployment_options" => (::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions | ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions::init_map)?,
             resource_id: (::String | ::Symbol)?,
             "resource_id" => (::String | ::Symbol)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -3064,6 +3134,7 @@ module Temporalio
             | ("identity" name) -> ::String
             | ("deployment_options" name) -> ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions?
             | ("resource_id" name) -> ::String
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -3074,6 +3145,7 @@ module Temporalio
             | ("identity" name, (::String | ::Symbol) value) -> void
             | ("deployment_options" name, ::Temporalio::Api::Deployment::V1::WorkerDeploymentOptions? value) -> void
             | ("resource_id" name, (::String | ::Symbol) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondActivityTaskCanceledByIdResponse < ::Google::Protobuf::AbstractMessage
@@ -7660,6 +7732,13 @@ module Temporalio
           attr_writer poller_group_id(): ::String | ::Symbol
           def clear_poller_group_id: () -> void
 
+          # Serialization context of the Nexus operation this task belongs to, taken from the
+          # PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+          # Unset when the poll response carried no endpoint.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -7671,6 +7750,8 @@ module Temporalio
             "response" => (::Temporalio::Api::Nexus::V1::Response | ::Temporalio::Api::Nexus::V1::Response::init_map)?,
             poller_group_id: (::String | ::Symbol)?,
             "poller_group_id" => (::String | ::Symbol)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -7681,6 +7762,7 @@ module Temporalio
             | ("task_token" name) -> ::String
             | ("response" name) -> ::Temporalio::Api::Nexus::V1::Response?
             | ("poller_group_id" name) -> ::String
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -7688,6 +7770,7 @@ module Temporalio
             | ("task_token" name, ::String value) -> void
             | ("response" name, ::Temporalio::Api::Nexus::V1::Response? value) -> void
             | ("poller_group_id" name, (::String | ::Symbol) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondNexusTaskCompletedResponse < ::Google::Protobuf::AbstractMessage
@@ -7730,6 +7813,13 @@ module Temporalio
           attr_writer poller_group_id(): ::String | ::Symbol
           def clear_poller_group_id: () -> void
 
+          # Serialization context of the Nexus operation this task belongs to, taken from the
+          # PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+          # Unset when the poll response carried no endpoint.
+          attr_accessor propagated_nexus_serialization_context(): ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
+          def has_propagated_nexus_serialization_context?: () -> bool
+          def clear_propagated_nexus_serialization_context: () -> void
+
           type init_map = {
             namespace: (::String | ::Symbol)?,
             "namespace" => (::String | ::Symbol)?,
@@ -7743,6 +7833,8 @@ module Temporalio
             "failure" => (::Temporalio::Api::Failure::V1::Failure | ::Temporalio::Api::Failure::V1::Failure::init_map)?,
             poller_group_id: (::String | ::Symbol)?,
             "poller_group_id" => (::String | ::Symbol)?,
+            propagated_nexus_serialization_context: (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
+            "propagated_nexus_serialization_context" => (::Temporalio::Api::Nexus::V1::PropagatedSerializationContext | ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext::init_map)?,
           }
 
           def initialize: (?init_map initial_value) -> void
@@ -7754,6 +7846,7 @@ module Temporalio
             | ("error" name) -> ::Temporalio::Api::Nexus::V1::HandlerError?
             | ("failure" name) -> ::Temporalio::Api::Failure::V1::Failure?
             | ("poller_group_id" name) -> ::String
+            | ("propagated_nexus_serialization_context" name) -> ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext?
 
           def []=:
               ("namespace" name, (::String | ::Symbol) value) -> void
@@ -7762,6 +7855,7 @@ module Temporalio
             | ("error" name, ::Temporalio::Api::Nexus::V1::HandlerError? value) -> void
             | ("failure" name, ::Temporalio::Api::Failure::V1::Failure? value) -> void
             | ("poller_group_id" name, (::String | ::Symbol) value) -> void
+            | ("propagated_nexus_serialization_context" name, ::Temporalio::Api::Nexus::V1::PropagatedSerializationContext? value) -> void
         end
 
         class RespondNexusTaskFailedResponse < ::Google::Protobuf::AbstractMessage

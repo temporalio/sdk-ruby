@@ -4824,7 +4824,8 @@ class Temporalio::Api::WorkflowService::V1::RecordActivityTaskHeartbeatRequest
       details: T.nilable(Temporalio::Api::Common::V1::Payloads),
       identity: T.nilable(String),
       namespace: T.nilable(String),
-      resource_id: T.nilable(String)
+      resource_id: T.nilable(String),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -4832,7 +4833,8 @@ class Temporalio::Api::WorkflowService::V1::RecordActivityTaskHeartbeatRequest
     details: nil,
     identity: "",
     namespace: "",
-    resource_id: ""
+    resource_id: "",
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -4906,6 +4908,21 @@ class Temporalio::Api::WorkflowService::V1::RecordActivityTaskHeartbeatRequest
   # Resource ID for routing. Contains the workflow ID or activity ID for standalone activities.
   sig { void }
   def clear_resource_id
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -5055,7 +5072,8 @@ class Temporalio::Api::WorkflowService::V1::RecordActivityTaskHeartbeatByIdReque
       activity_id: T.nilable(String),
       details: T.nilable(Temporalio::Api::Common::V1::Payloads),
       identity: T.nilable(String),
-      resource_id: T.nilable(String)
+      resource_id: T.nilable(String),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -5065,7 +5083,8 @@ class Temporalio::Api::WorkflowService::V1::RecordActivityTaskHeartbeatByIdReque
     activity_id: "",
     details: nil,
     identity: "",
-    resource_id: ""
+    resource_id: "",
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -5175,6 +5194,21 @@ class Temporalio::Api::WorkflowService::V1::RecordActivityTaskHeartbeatByIdReque
   # Resource ID for routing. Contains "workflow:workflow_id" or "activity:activity_id" for standalone activities.
   sig { void }
   def clear_resource_id
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -5325,7 +5359,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCompletedRequest
       resource_id: T.nilable(String),
       worker_version: T.nilable(Temporalio::Api::Common::V1::WorkerVersionStamp),
       deployment: T.nilable(Temporalio::Api::Deployment::V1::Deployment),
-      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions)
+      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -5336,7 +5371,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCompletedRequest
     resource_id: "",
     worker_version: nil,
     deployment: nil,
-    deployment_options: nil
+    deployment_options: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -5472,6 +5508,21 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCompletedRequest
   def clear_deployment_options
   end
 
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -5557,7 +5608,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCompletedByIdRequ
       activity_id: T.nilable(String),
       result: T.nilable(Temporalio::Api::Common::V1::Payloads),
       identity: T.nilable(String),
-      resource_id: T.nilable(String)
+      resource_id: T.nilable(String),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -5567,7 +5619,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCompletedByIdRequ
     activity_id: "",
     result: nil,
     identity: "",
-    resource_id: ""
+    resource_id: "",
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -5679,6 +5732,21 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCompletedByIdRequ
   def clear_resource_id
   end
 
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -5767,7 +5835,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedRequest
       worker_version: T.nilable(Temporalio::Api::Common::V1::WorkerVersionStamp),
       deployment: T.nilable(Temporalio::Api::Deployment::V1::Deployment),
       deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
-      cause: T.nilable(T.any(Symbol, String, Integer))
+      cause: T.nilable(T.any(Symbol, String, Integer)),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -5780,7 +5849,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedRequest
     worker_version: nil,
     deployment: nil,
     deployment_options: nil,
-    cause: :ACTIVITY_TASK_FAILED_CAUSE_UNSPECIFIED
+    cause: :ACTIVITY_TASK_FAILED_CAUSE_UNSPECIFIED,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -5944,6 +6014,21 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedRequest
   # Why did the task fail? When unset, the failure is treated as an unspecified activity failure.
   sig { void }
   def clear_cause
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -6058,7 +6143,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedByIdRequest
       identity: T.nilable(String),
       last_heartbeat_details: T.nilable(Temporalio::Api::Common::V1::Payloads),
       resource_id: T.nilable(String),
-      cause: T.nilable(T.any(Symbol, String, Integer))
+      cause: T.nilable(T.any(Symbol, String, Integer)),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -6070,7 +6156,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedByIdRequest
     identity: "",
     last_heartbeat_details: nil,
     resource_id: "",
-    cause: :ACTIVITY_TASK_FAILED_CAUSE_UNSPECIFIED
+    cause: :ACTIVITY_TASK_FAILED_CAUSE_UNSPECIFIED,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -6215,6 +6302,21 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskFailedByIdRequest
   def clear_cause
   end
 
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -6326,7 +6428,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCanceledRequest
       resource_id: T.nilable(String),
       worker_version: T.nilable(Temporalio::Api::Common::V1::WorkerVersionStamp),
       deployment: T.nilable(Temporalio::Api::Deployment::V1::Deployment),
-      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions)
+      deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -6337,7 +6440,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCanceledRequest
     resource_id: "",
     worker_version: nil,
     deployment: nil,
-    deployment_options: nil
+    deployment_options: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -6473,6 +6577,21 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCanceledRequest
   def clear_deployment_options
   end
 
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
+  end
+
   sig { params(field: String).returns(T.untyped) }
   def [](field)
   end
@@ -6559,7 +6678,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCanceledByIdReque
       details: T.nilable(Temporalio::Api::Common::V1::Payloads),
       identity: T.nilable(String),
       deployment_options: T.nilable(Temporalio::Api::Deployment::V1::WorkerDeploymentOptions),
-      resource_id: T.nilable(String)
+      resource_id: T.nilable(String),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -6570,7 +6690,8 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCanceledByIdReque
     details: nil,
     identity: "",
     deployment_options: nil,
-    resource_id: ""
+    resource_id: "",
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -6695,6 +6816,21 @@ class Temporalio::Api::WorkflowService::V1::RespondActivityTaskCanceledByIdReque
   # Resource ID for routing. Contains "workflow:workflow_id" or "activity:activity_id" for standalone activities.
   sig { void }
   def clear_resource_id
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the reported standalone activity payloads, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -16471,7 +16607,8 @@ class Temporalio::Api::WorkflowService::V1::RespondNexusTaskCompletedRequest
       identity: T.nilable(String),
       task_token: T.nilable(String),
       response: T.nilable(Temporalio::Api::Nexus::V1::Response),
-      poller_group_id: T.nilable(String)
+      poller_group_id: T.nilable(String),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -16479,7 +16616,8 @@ class Temporalio::Api::WorkflowService::V1::RespondNexusTaskCompletedRequest
     identity: "",
     task_token: "",
     response: nil,
-    poller_group_id: ""
+    poller_group_id: "",
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -16556,6 +16694,27 @@ class Temporalio::Api::WorkflowService::V1::RespondNexusTaskCompletedRequest
 # routing of the response.
   sig { void }
   def clear_poller_group_id
+  end
+
+  # Serialization context of the Nexus operation this task belongs to, taken from the
+# PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+# Unset when the poll response carried no endpoint.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context of the Nexus operation this task belongs to, taken from the
+# PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+# Unset when the poll response carried no endpoint.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context of the Nexus operation this task belongs to, taken from the
+# PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+# Unset when the poll response carried no endpoint.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -16642,7 +16801,8 @@ class Temporalio::Api::WorkflowService::V1::RespondNexusTaskFailedRequest
       task_token: T.nilable(String),
       error: T.nilable(Temporalio::Api::Nexus::V1::HandlerError),
       failure: T.nilable(Temporalio::Api::Failure::V1::Failure),
-      poller_group_id: T.nilable(String)
+      poller_group_id: T.nilable(String),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
@@ -16651,7 +16811,8 @@ class Temporalio::Api::WorkflowService::V1::RespondNexusTaskFailedRequest
     task_token: "",
     error: nil,
     failure: nil,
-    poller_group_id: ""
+    poller_group_id: "",
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -16743,6 +16904,27 @@ class Temporalio::Api::WorkflowService::V1::RespondNexusTaskFailedRequest
 # routing of the response.
   sig { void }
   def clear_poller_group_id
+  end
+
+  # Serialization context of the Nexus operation this task belongs to, taken from the
+# PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+# Unset when the poll response carried no endpoint.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Serialization context of the Nexus operation this task belongs to, taken from the
+# PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+# Unset when the poll response carried no endpoint.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Serialization context of the Nexus operation this task belongs to, taken from the
+# PollNexusTaskQueueResponse request. The payloads in this request were encoded with it.
+# Unset when the poll response carried no endpoint.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }

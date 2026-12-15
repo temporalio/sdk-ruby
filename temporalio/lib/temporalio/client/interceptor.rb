@@ -231,16 +231,38 @@ module Temporalio
         :task_token_or_id_reference,
         :details,
         :detail_hints,
-        :rpc_options
-      )
+        :rpc_options,
+        :nexus_serialization_context
+      ) do
+        def initialize(*args, **kwargs)
+          if args.length == self.class.members.length - 1
+            super(*args, nil)
+          elsif args.empty?
+            super(nexus_serialization_context: nil, **kwargs)
+          else
+            super
+          end
+        end
+      end
 
       # Input for {Outbound.complete_async_activity}.
       CompleteAsyncActivityInput = Data.define(
         :task_token_or_id_reference,
         :result,
         :result_hint,
-        :rpc_options
-      )
+        :rpc_options,
+        :nexus_serialization_context
+      ) do
+        def initialize(*args, **kwargs)
+          if args.length == self.class.members.length - 1
+            super(*args, nil)
+          elsif args.empty?
+            super(nexus_serialization_context: nil, **kwargs)
+          else
+            super
+          end
+        end
+      end
 
       # Input for {Outbound.fail_async_activity}.
       FailAsyncActivityInput = Data.define(
@@ -248,16 +270,38 @@ module Temporalio
         :error,
         :last_heartbeat_details,
         :last_heartbeat_detail_hints,
-        :rpc_options
-      )
+        :rpc_options,
+        :nexus_serialization_context
+      ) do
+        def initialize(*args, **kwargs)
+          if args.length == self.class.members.length - 1
+            super(*args, nil)
+          elsif args.empty?
+            super(nexus_serialization_context: nil, **kwargs)
+          else
+            super
+          end
+        end
+      end
 
       # Input for {Outbound.report_cancellation_async_activity}.
       ReportCancellationAsyncActivityInput = Data.define(
         :task_token_or_id_reference,
         :details,
         :detail_hints,
-        :rpc_options
-      )
+        :rpc_options,
+        :nexus_serialization_context
+      ) do
+        def initialize(*args, **kwargs)
+          if args.length == self.class.members.length - 1
+            super(*args, nil)
+          elsif args.empty?
+            super(nexus_serialization_context: nil, **kwargs)
+          else
+            super
+          end
+        end
+      end
 
       # Input for {Outbound.start_activity}.
       StartActivityInput = Data.define(

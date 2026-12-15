@@ -498,11 +498,13 @@ class Temporalio::Api::Command::V1::CompleteWorkflowExecutionCommandAttributes
 
   sig do
     params(
-      result: T.nilable(Temporalio::Api::Common::V1::Payloads)
+      result: T.nilable(Temporalio::Api::Common::V1::Payloads),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
-    result: nil
+    result: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -516,6 +518,21 @@ class Temporalio::Api::Command::V1::CompleteWorkflowExecutionCommandAttributes
 
   sig { void }
   def clear_result
+  end
+
+  # Nexus serialization context used for the result, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the result, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the result, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -557,11 +574,13 @@ class Temporalio::Api::Command::V1::FailWorkflowExecutionCommandAttributes
 
   sig do
     params(
-      failure: T.nilable(Temporalio::Api::Failure::V1::Failure)
+      failure: T.nilable(Temporalio::Api::Failure::V1::Failure),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
-    failure: nil
+    failure: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -575,6 +594,21 @@ class Temporalio::Api::Command::V1::FailWorkflowExecutionCommandAttributes
 
   sig { void }
   def clear_failure
+  end
+
+  # Nexus serialization context used for the failure, when applicable.
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  # Nexus serialization context used for the failure, when applicable.
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  # Nexus serialization context used for the failure, when applicable.
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
@@ -678,11 +712,13 @@ class Temporalio::Api::Command::V1::CancelWorkflowExecutionCommandAttributes
 
   sig do
     params(
-      details: T.nilable(Temporalio::Api::Common::V1::Payloads)
+      details: T.nilable(Temporalio::Api::Common::V1::Payloads),
+      propagated_nexus_serialization_context: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
     ).void
   end
   def initialize(
-    details: nil
+    details: nil,
+    propagated_nexus_serialization_context: nil
   )
   end
 
@@ -696,6 +732,18 @@ class Temporalio::Api::Command::V1::CancelWorkflowExecutionCommandAttributes
 
   sig { void }
   def clear_details
+  end
+
+  sig { returns(T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)) }
+  def propagated_nexus_serialization_context
+  end
+
+  sig { params(value: T.nilable(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)).void }
+  def propagated_nexus_serialization_context=(value)
+  end
+
+  sig { void }
+  def clear_propagated_nexus_serialization_context
   end
 
   sig { params(field: String).returns(T.untyped) }
