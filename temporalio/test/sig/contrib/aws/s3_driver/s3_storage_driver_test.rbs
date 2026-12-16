@@ -24,7 +24,7 @@ module Contrib
 
         def workflow_target: -> Temporalio::Converters::StorageDriverWorkflowInfo
         def store_context: (
-          ?target: (Temporalio::Converters::StorageDriverWorkflowInfo | Temporalio::Converters::StorageDriverActivityInfo)?,
+          ?target: Temporalio::Converters::storageDriverTargetInfo?,
           ?limiter: Temporalio::Converters::StorageDriverLimiter,
           ?namespace: String?
         ) -> Temporalio::Converters::StorageDriverStoreContext
@@ -34,7 +34,7 @@ module Contrib
         def payload: (String data) -> Temporalio::Api::Common::V1::Payload
         def hash_of: (String data) -> String
         def store_key: (
-          (Temporalio::Converters::StorageDriverWorkflowInfo | Temporalio::Converters::StorageDriverActivityInfo)? target,
+          Temporalio::Converters::storageDriverTargetInfo? target,
           String data,
           ?namespace: String?
         ) -> String

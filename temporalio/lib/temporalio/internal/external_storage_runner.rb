@@ -38,8 +38,9 @@ module Temporalio
       end
 
       # @param payloads [Array<Api::Common::V1::Payload>] Codec-encoded payloads. Not mutated.
-      # @param target [Converters::StorageDriverWorkflowInfo, Converters::StorageDriverActivityInfo, nil] The
-      #   execution every one of these payloads is stored on behalf of, or nil when there is none.
+      # @param target [Converters::StorageDriverWorkflowInfo, Converters::StorageDriverActivityInfo,
+      #   Converters::StorageDriverNexusInfo, nil] The workflow, standalone activity or Nexus operation every one of
+      #   these payloads is stored on behalf of, or nil when there is none.
       # @param metrics [StorageOperationMetrics, nil] Records each driver call that stores payloads.
       # @param cancellation [Cancellation] Given to the selector and drivers, so they can stop early once it is
       #   canceled.

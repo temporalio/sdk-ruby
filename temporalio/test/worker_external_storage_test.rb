@@ -9,10 +9,12 @@ require 'temporalio/client'
 require 'temporalio/converters/external_storage'
 require 'temporalio/converters/external_storage_concurrency'
 require 'temporalio/converters/storage_driver_activity_info'
+require 'temporalio/converters/storage_driver_nexus_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/external_storage_references'
 require 'temporalio/internal/external_storage_runner'
+require 'temporalio/internal/worker/activity_worker'
 require 'temporalio/worker'
 require 'temporalio/worker/workflow_replayer'
 require 'temporalio/workflow'
@@ -22,6 +24,8 @@ class WorkerExternalStorageTest < Test
   References = Temporalio::Internal::ExternalStorageReferences
   WorkflowTarget = Temporalio::Converters::StorageDriverWorkflowInfo
   ActivityTarget = Temporalio::Converters::StorageDriverActivityInfo
+  NexusTarget = Temporalio::Converters::StorageDriverNexusInfo
+  NexusContext = Temporalio::Api::Nexus::V1::PropagatedSerializationContext
   GATED_TEXT = 'gated-'
 
   class StorageActivity < Temporalio::Activity::Definition
@@ -852,17 +856,23 @@ class WorkerExternalStorageTest < Test
   class NexusWorkflow < Temporalio::Workflow::Definition
     def execute(endpoint)
       client = Temporalio::Workflow.create_nexus_client(endpoint:, service: 'test-service')
-      client.execute_operation('echo', 'nexus-input')
+      client.execute_operation(
+        'echo', 'nexus-input',
+        summary: 'nexus-summary',
+        event_groups: [Temporalio::Workflow.create_event_group('nexus', label: 'nexus-label')]
+      )
     end
   end
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires Cloud Nexus endpoint setup and a Go worker with Cloud TLS configuration.'
-  def test_nexus_operation_input_is_stored
+  def test_nexus_operation_input_is_stored_for_the_operation
+    driver = InMemoryStorageDriver.new
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
+      endpoint = "nexus-endpoint-#{task_queue}"
       execute_workflow(
-        NexusWorkflow, "nexus-endpoint-#{task_queue}",
-        client: client_with_storage(InMemoryStorageDriver.new),
+        NexusWorkflow, endpoint,
+        client: client_with_storage(driver),
         workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
       ) do |handle|
         # The Go handler worker has no storage, so it rejects the reference it receives and the operation fails
@@ -871,7 +881,33 @@ class WorkerExternalStorageTest < Test
 
         scheduled = first_attrs(handle.fetch_history_events, :nexus_operation_scheduled_event_attributes)
         assert_reference scheduled.input
+        assert_equal [NexusTarget.new(endpoint:, service: 'test-service', operation: 'echo')],
+                     targets_of(driver, 'nexus-input')
+        # Only the calling workflow's history keeps the summary and the label
+        assert_equal [workflow_target(handle)], targets_of(driver, 'nexus-summary')
+        assert_equal [workflow_target(handle)], targets_of(driver, 'nexus-label')
       end
+    end
+  end
+
+  class SystemNexusWorkflow < Temporalio::Workflow::Definition
+    def execute
+      client = Temporalio::Workflow.create_nexus_client(endpoint: '__temporal_system', service: 'system-service')
+      client.execute_operation('system-operation', 'system-nexus-input')
+    end
+  end
+
+  def test_system_nexus_operation_input_is_stored_for_this_run
+    driver = InMemoryStorageDriver.new
+    execute_workflow(
+      SystemNexusWorkflow,
+      client: client_with_storage(driver),
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |handle|
+      assert_eventually { refute_empty targets_of(driver, 'system-nexus-input') }
+      # The server rejects the unknown system service, so each retried task stores the input again
+      assert_equal [workflow_target(handle)], targets_of(driver, 'system-nexus-input').uniq
+      terminate_if_running(handle.id)
     end
   end
 
@@ -1193,6 +1229,190 @@ class WorkerExternalStorageTest < Test
         type: child_description.workflow_type
       )
       assert_equal [continued_child_run], targets_of(driver, 'child finished continued-child')
+    end
+  end
+
+  # Core adding a command, or a field beside a command, fails this until someone decides where its payloads go
+  def test_every_part_of_a_workflow_command_has_a_decided_storage_target
+    commands_with_their_own_target = %w[
+      complete_workflow_execution continue_as_new_workflow_execution fail_workflow_execution schedule_nexus_operation
+      signal_external_workflow_execution start_child_workflow_execution update_response
+    ]
+    commands_stored_for_the_run = %w[
+      cancel_child_workflow_execution cancel_signal_workflow cancel_timer cancel_workflow_execution
+      modify_workflow_properties request_cancel_activity request_cancel_external_workflow_execution
+      request_cancel_local_activity request_cancel_nexus_operation respond_to_query schedule_activity
+      schedule_local_activity set_patch_marker start_timer upsert_workflow_search_attributes
+    ]
+    descriptor = Temporalio::Internal::Bridge::Api::WorkflowCommands::WorkflowCommand.descriptor
+    commands = descriptor.lookup_oneof('variant').map(&:name)
+    assert_equal (commands_with_their_own_target + commands_stored_for_the_run).sort, commands.sort
+    assert_equal %w[event_group_markers user_metadata], (descriptor.map(&:name) - commands).sort
+  end
+
+  class CommandMetadataWorkflow < Temporalio::Workflow::Definition
+    def execute(signaled_workflow_id)
+      return 'done' if Temporalio::Workflow.info.continued_run_id
+
+      Temporalio::Workflow.execute_child_workflow(
+        ChildWorkflow, 'metadata-child-input',
+        id: "#{Temporalio::Workflow.info.workflow_id}-child", static_summary: 'child-summary',
+        event_groups: [Temporalio::Workflow.create_event_group('child', label: 'child-label')]
+      )
+      Temporalio::Workflow.external_workflow_handle(signaled_workflow_id).signal(
+        HandlerWorkflow.notify, 'metadata-signal-input',
+        event_groups: [Temporalio::Workflow.create_event_group('signal', label: 'signal-label')]
+      )
+      raise Temporalio::Workflow::ContinueAsNewError.new(
+        signaled_workflow_id,
+        event_groups: [Temporalio::Workflow.create_event_group('continue', label: 'continue-label')]
+      )
+    end
+  end
+
+  def test_summaries_and_event_group_labels_stay_with_this_run_except_a_child_starts_summary
+    driver = InMemoryStorageDriver.new
+    client = client_with_storage(driver)
+    execute_workflow(
+      HandlerWorkflow,
+      more_workflows: [CommandMetadataWorkflow, ChildWorkflow],
+      client:,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ) do |signaled, worker|
+      handle = client.start_workflow(
+        CommandMetadataWorkflow, signaled.id, id: "wf-#{SecureRandom.uuid}", task_queue: worker.task_queue
+      )
+      assert_equal 'done', handle.result
+
+      child = WorkflowTarget.new(
+        namespace: client.namespace, id: "#{handle.id}-child",
+        type: Temporalio::Workflow::Definition::Info.from_class(ChildWorkflow).name
+      )
+      assert_equal [child], targets_of(driver, 'metadata-child-input')
+      assert_equal [child], targets_of(driver, 'child-summary')
+      this_run = workflow_target(handle)
+      assert_equal [this_run], targets_of(driver, 'child-label')
+      assert_equal [this_run], targets_of(driver, 'signal-label')
+      assert_equal [this_run], targets_of(driver, 'continue-label')
+      signaled.terminate
+    end
+  end
+
+  class NexusStartedWorkflow < Temporalio::Workflow::Definition
+    def execute(outcome)
+      Temporalio::Workflow.wait_condition { @finished }
+      raise Temporalio::Error::ApplicationError.new('Failed', "#{outcome}-run-failure") if outcome == 'fail'
+
+      "#{outcome}-run-result"
+    end
+
+    workflow_update
+    def change(input)
+      @finished = true if input.end_with?('finish')
+      "changed #{input}"
+    end
+  end
+
+  def test_results_of_a_run_and_an_update_started_by_a_nexus_operation_are_stored_for_the_operation
+    driver = InMemoryStorageDriver.new
+    client = client_with_storage(driver)
+    { 'complete' => 'complete-run-result', 'fail' => 'fail-run-failure' }.each do |outcome, result|
+      execute_workflow(
+        NexusStartedWorkflow, outcome,
+        client:,
+        workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+      ) do |handle|
+        handle.execute_update(NexusStartedWorkflow.change, "#{outcome}-from-nexus", id: 'update-from-nexus')
+        handle.execute_update(NexusStartedWorkflow.change, "#{outcome}-finish")
+        begin
+          handle.result
+        rescue Temporalio::Error::WorkflowFailedError
+          nil
+        end
+        values = [result, "changed #{outcome}-from-nexus", "changed #{outcome}-finish"]
+        live = values.to_h { |value| [value, targets_of(driver, value)] }
+        assert(live.values.all? { |targets| targets == [workflow_target(handle)] })
+
+        replay_as_started_by_nexus(
+          client, handle.fetch_history,
+          run_caller: NexusContext.new(endpoint: 'caller-endpoint', service: 'caller-service', operation: 'start-run'),
+          update_caller: NexusContext.new(service: 'caller-service', operation: 'send-update'),
+          update_id: 'update-from-nexus'
+        )
+
+        replayed = values.to_h { |value| [value, targets_of(driver, value).drop(1)] }
+        assert_equal(
+          {
+            result => [NexusTarget.new(endpoint: 'caller-endpoint', service: 'caller-service', operation: 'start-run')],
+            "changed #{outcome}-from-nexus" => [NexusTarget.new(service: 'caller-service', operation: 'send-update')],
+            "changed #{outcome}-finish" => [workflow_target(handle)]
+          },
+          replayed
+        )
+      end
+    end
+  end
+
+  # The dev server does not record a Nexus caller, so the history is rewritten as if one started the run and sent an
+  # update, then replayed through storage
+  def replay_as_started_by_nexus(client, history, run_caller:, update_caller:, update_id:)
+    history.events.each do |event|
+      event.workflow_execution_started_event_attributes&.propagated_nexus_serialization_context = run_caller
+      request = event.workflow_execution_update_accepted_event_attributes&.accepted_request
+      request.propagated_nexus_serialization_context = update_caller if request&.meta&.update_id == update_id
+    end
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusStartedWorkflow], namespace: client.namespace, data_converter: client.data_converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    ).replay_workflow(history)
+  end
+
+  class NexusStartedActivity < Temporalio::Activity::Definition
+    def execute(outcome)
+      Temporalio::Activity::Context.current.heartbeat("#{outcome}-heartbeat")
+      raise Temporalio::Error::ApplicationError.new('Failed', 'activity-failure') if outcome == 'fail'
+
+      'activity-result'
+    end
+  end
+
+  def test_result_of_an_activity_started_by_a_nexus_operation_is_stored_for_the_operation
+    driver = InMemoryStorageDriver.new
+    client = client_with_storage(driver)
+    worker = Temporalio::Worker.new(client:, task_queue: "tq-#{SecureRandom.uuid}", activities: [NexusStartedActivity])
+    # The dev server does not give an activity the Nexus operation that started it, so the task is handed to the
+    # activity worker directly and its completion is caught before it reaches core
+    bridge_worker = worker._bridge_worker
+    completions = Queue.new
+    %i[complete_activity_task complete_activity_task_in_background].each do |name|
+      bridge_worker.define_singleton_method(name) { |completion| completions << completion }
+    end
+    bridge_worker.define_singleton_method(:record_activity_heartbeat) { |_heartbeat| nil }
+    activity_worker = Temporalio::Internal::Worker::ActivityWorker.new(worker:, bridge_worker:)
+    caller = NexusTarget.new(endpoint: 'caller-endpoint', service: 'caller-service', operation: 'start-activity')
+    activity = ActivityTarget.new(
+      namespace: client.namespace, id: 'act-id', run_id: 'act-run', type: 'NexusStartedActivity'
+    )
+    now = Google::Protobuf::Timestamp.from_time(Time.now)
+    { 'complete' => 'activity-result', 'fail' => 'activity-failure' }.each do |outcome, result|
+      activity_worker.handle_task(
+        Temporalio::Internal::Bridge::Api::ActivityTask::ActivityTask.new(
+          task_token: "token-#{outcome}",
+          start: Temporalio::Internal::Bridge::Api::ActivityTask::Start.new(
+            workflow_execution: Temporalio::Api::Common::V1::WorkflowExecution.new,
+            activity_id: 'act-id', run_id: 'act-run', activity_type: 'NexusStartedActivity',
+            scheduled_time: now, current_attempt_scheduled_time: now, started_time: now,
+            input: [Temporalio::Converters::DataConverter.default.to_payload(outcome)],
+            propagated_nexus_serialization_context: NexusContext.new(
+              endpoint: caller.endpoint, service: caller.service, operation: caller.operation
+            )
+          )
+        )
+      )
+      refute_nil completions.pop(timeout: 10)
+
+      assert_equal [caller], targets_of(driver, result)
+      assert_equal [activity], targets_of(driver, "#{outcome}-heartbeat")
     end
   end
 

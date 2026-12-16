@@ -18,8 +18,8 @@ module Temporalio
     #   arguments defensively if constructing this yourself.
     #
     # @!attribute [r] target
-    #   @return [StorageDriverWorkflowInfo, StorageDriverActivityInfo, nil] The execution the payloads are being stored
-    #     on behalf of, or nil when there is no associated execution.
+    #   @return [StorageDriverWorkflowInfo, StorageDriverActivityInfo, StorageDriverNexusInfo, nil] The workflow,
+    #     standalone activity or Nexus operation the payloads are being stored on behalf of, or nil when there is none.
     # @!attribute [r] cancellation
     #   @return [Cancellation] Cancellation for this store operation. The SDK may cancel it, such as when another store
     #     for the same workflow task fails, so that a driver checking it can stop early.

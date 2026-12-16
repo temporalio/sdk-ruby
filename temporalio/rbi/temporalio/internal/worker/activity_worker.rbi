@@ -48,13 +48,33 @@ class Temporalio::Internal::Worker::ActivityWorker
       defn: Temporalio::Activity::Definition::Info,
       activity: Temporalio::Internal::Worker::ActivityWorker::RunningActivity,
       input: Temporalio::Worker::Interceptor::Activity::ExecuteInput,
+      heartbeat_data_converter: Temporalio::Converters::DataConverter,
       data_converter: Temporalio::Converters::DataConverter
     ).void
   end
-  def run_activity(defn, activity, input, data_converter); end
+  def run_activity(defn, activity, input, heartbeat_data_converter, data_converter); end
 
-  sig { params(start: Object).returns(Temporalio::Converters::DataConverter) }
-  def storage_data_converter(start); end
+  sig do
+    params(
+      target: T.any(
+        Temporalio::Converters::StorageDriverWorkflowInfo,
+        Temporalio::Converters::StorageDriverActivityInfo,
+        Temporalio::Converters::StorageDriverNexusInfo
+      )
+    ).returns(Temporalio::Converters::DataConverter)
+  end
+  def storage_data_converter(target); end
+
+  sig do
+    params(start: Object).returns(
+      T.any(
+        Temporalio::Converters::StorageDriverWorkflowInfo,
+        Temporalio::Converters::StorageDriverActivityInfo,
+        Temporalio::Converters::StorageDriverNexusInfo
+      )
+    )
+  end
+  def result_storage_target(start); end
 
   sig do
     params(start: Object).returns(

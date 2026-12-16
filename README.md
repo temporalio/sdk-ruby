@@ -428,9 +428,11 @@ Notes about driver selection:
   driver stores every payload at or above the size threshold.
 * Every driver must have a unique, non-empty `name`. The selector must return one of the registered driver instances,
   otherwise an error is raised.
-* `context.target` is a `Temporalio::Converters::StorageDriverWorkflowInfo` or
-  `Temporalio::Converters::StorageDriverActivityInfo` describing the execution the payload is stored for, or `nil` when
-  the payload is not stored for a specific execution, such as headers or an activity completed by task token.
+* `context.target` is a `Temporalio::Converters::StorageDriverWorkflowInfo`,
+  `Temporalio::Converters::StorageDriverActivityInfo`, or `Temporalio::Converters::StorageDriverNexusInfo` describing
+  the workflow, standalone activity, or Nexus operation the payload is stored for, or `nil` when the payload is not
+  stored for a specific one, such as an activity completed by task token. A Nexus operation target has an endpoint,
+  service, and operation but no namespace, because the caller and the handler can be in different namespaces.
   `context.namespace` is the namespace of the client or worker performing the store, or `nil` when it is not known.
 
 ###### S3 Driver
@@ -450,10 +452,16 @@ Notes about the S3 driver:
     covers payloads of workflows, of activities started by workflows, and of client calls on a workflow.
   * `v0/ns/{namespace}/at/{activity-type}/ai/{activity-id}/ri/{run-id}/d/sha256/{hash}` for a standalone activity
     target.
+  * `v0/ep/{endpoint}/sv/{service}/op/{operation}/d/sha256/{hash}` for a Nexus operation target. This covers the
+    input of a Nexus operation a workflow starts, and the result of a workflow or activity a Nexus operation started.
   * `v0/ns/{namespace}/d/sha256/{hash}` when there is no target, such as for headers or an activity completed by task
-    token. The namespace is that of the storing client or worker.
-* With a target, the target's namespace is used. Each key segment is percent-encoded per UTF-8 byte outside S3's safe
-  characters (letters, digits, and `!-_.*'()`). Unknown or empty values are written as `null`.
+    token, or for a Nexus operation target without an endpoint. The namespace is that of the storing client or worker.
+* With a workflow or activity target, the target's namespace is used. Each key segment is percent-encoded per UTF-8
+  byte outside S3's safe characters (letters, digits, and `!-_.*'()`). Unknown or empty values are written as `null`.
+* A Nexus operation's key is scoped by its endpoint rather than a namespace, because the caller and the handler of an
+  operation can run in different namespaces and each reads what the other stores. Grant both access to the
+  `v0/ep/{endpoint}/` prefix. Some of an operation's payloads can be stored without the endpoint, under the storing
+  side's namespace instead, so also grant each side read access to the other side's `v0/ns/{namespace}/` prefix.
 * Identical payloads stored for the same target share one object.
 * Retrieval reads the bucket and key recorded in history, and checks the downloaded data against the recorded hash.
 * `max_payload_size` (default 50 MiB) limits the serialized size of a single payload. Storing a larger payload raises.

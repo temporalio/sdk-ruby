@@ -95,6 +95,9 @@ class Temporalio::Internal::Worker::WorkflowWorker
   sig { params(activation: Object).void }
   def remember_initial_target(activation); end
 
+  sig { params(activation: Object).void }
+  def remember_nexus_callers(activation); end
+
   sig do
     params(
       activation_completion: Object,
@@ -116,11 +119,38 @@ class Temporalio::Internal::Worker::WorkflowWorker
   sig do
     params(
       command: Object,
+      variant_target: T.nilable(
+        T.any(Temporalio::Converters::StorageDriverWorkflowInfo, Temporalio::Converters::StorageDriverNexusInfo)
+      ),
+      current_workflow_target: T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo),
+      fields: T::Array[Object],
+      targets: T::Array[
+        T.nilable(T.any(Temporalio::Converters::StorageDriverWorkflowInfo, Temporalio::Converters::StorageDriverNexusInfo))
+      ]
+    ).void
+  end
+  def gather_command_payload_fields(command, variant_target, current_workflow_target, fields, targets); end
+
+  sig do
+    params(
+      command: Object,
+      run_id: String,
       workflow_info: T.nilable(Temporalio::Workflow::Info),
       current_workflow_target: T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo)
-    ).returns(T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo))
+    ).returns(
+      T.nilable(T.any(Temporalio::Converters::StorageDriverWorkflowInfo, Temporalio::Converters::StorageDriverNexusInfo))
+    )
   end
-  def storage_target_for_command(command, workflow_info, current_workflow_target); end
+  def storage_target_for_command(command, run_id, workflow_info, current_workflow_target); end
+
+  sig { params(run_id: String).returns(T.nilable(Temporalio::Converters::StorageDriverNexusInfo)) }
+  def run_nexus_caller(run_id); end
+
+  sig { params(run_id: String, response: Object).returns(T.nilable(Temporalio::Converters::StorageDriverNexusInfo)) }
+  def update_nexus_caller(run_id, response); end
+
+  sig { params(operation: Object).returns(Temporalio::Converters::StorageDriverNexusInfo) }
+  def storage_target_for_nexus_operation(operation); end
 
   sig do
     params(
@@ -141,9 +171,11 @@ class Temporalio::Internal::Worker::WorkflowWorker
   sig do
     params(
       message: Object,
-      target: T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo),
+      target: T.nilable(T.any(Temporalio::Converters::StorageDriverWorkflowInfo, Temporalio::Converters::StorageDriverNexusInfo)),
       fields: T::Array[Object],
-      targets: T::Array[T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo)]
+      targets: T::Array[
+        T.nilable(T.any(Temporalio::Converters::StorageDriverWorkflowInfo, Temporalio::Converters::StorageDriverNexusInfo))
+      ]
     ).void
   end
   def gather_payload_fields(message, target, fields, targets); end
@@ -151,7 +183,9 @@ class Temporalio::Internal::Worker::WorkflowWorker
   sig do
     params(
       fields: T::Array[Object],
-      targets: T::Array[T.nilable(Temporalio::Converters::StorageDriverWorkflowInfo)],
+      targets: T::Array[
+        T.nilable(T.any(Temporalio::Converters::StorageDriverWorkflowInfo, Temporalio::Converters::StorageDriverNexusInfo))
+      ],
       metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics)
     ).void
   end

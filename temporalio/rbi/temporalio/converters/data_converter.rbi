@@ -39,7 +39,8 @@ class Temporalio::Converters::DataConverter
       target: T.nilable(
         T.any(
           Temporalio::Converters::StorageDriverWorkflowInfo,
-          Temporalio::Converters::StorageDriverActivityInfo
+          Temporalio::Converters::StorageDriverActivityInfo,
+          Temporalio::Converters::StorageDriverNexusInfo
         )
       )
     ).returns(Temporalio::Converters::DataConverter)
@@ -82,7 +83,8 @@ class Temporalio::Converters::DataConverter
       target: T.nilable(
         T.any(
           Temporalio::Converters::StorageDriverWorkflowInfo,
-          Temporalio::Converters::StorageDriverActivityInfo
+          Temporalio::Converters::StorageDriverActivityInfo,
+          Temporalio::Converters::StorageDriverNexusInfo
         )
       )
     ).void

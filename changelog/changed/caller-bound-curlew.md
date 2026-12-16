@@ -1,0 +1,1 @@
+**Experimental**: External storage now stores the result and failure of a workflow or activity that a Nexus operation started, and the outcome of an update it sent, with the Nexus operation as the target instead of the backing execution. Heartbeat details keep their usual target.

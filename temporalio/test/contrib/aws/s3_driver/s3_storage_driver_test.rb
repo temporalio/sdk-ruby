@@ -7,6 +7,7 @@ require 'temporalio/contrib/aws/s3_driver'
 require 'temporalio/converters/storage_driver_activity_info'
 require 'temporalio/converters/storage_driver_claim'
 require 'temporalio/converters/storage_driver_limiter'
+require 'temporalio/converters/storage_driver_nexus_info'
 require 'temporalio/converters/storage_driver_retrieve_context'
 require 'temporalio/converters/storage_driver_store_context'
 require 'temporalio/converters/storage_driver_workflow_info'
@@ -149,6 +150,27 @@ module Contrib
             "/d/sha256/#{hash_of('one')}",
             store_key(target, 'one')
           )
+        end
+
+        def test_nexus_key_is_scoped_by_the_endpoint_instead_of_a_namespace
+          target = Temporalio::Converters::StorageDriverNexusInfo.new(
+            endpoint: 'payments endpoint', service: 'Payments/v1', operation: 'charge'
+          )
+
+          assert_equal(
+            "v0/ep/payments%20endpoint/sv/Payments%2Fv1/op/charge/d/sha256/#{hash_of('one')}",
+            store_key(target, 'one', namespace: 'my-ns')
+          )
+        end
+
+        def test_nexus_target_without_an_endpoint_uses_the_context_namespace
+          [nil, ''].each do |endpoint|
+            target = Temporalio::Converters::StorageDriverNexusInfo.new(
+              endpoint:, service: 'Payments', operation: 'charge'
+            )
+
+            assert_equal "v0/ns/my-ns/d/sha256/#{hash_of('one')}", store_key(target, 'one', namespace: 'my-ns')
+          end
         end
 
         def test_key_keeps_safe_characters_and_escapes_the_rest

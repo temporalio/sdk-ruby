@@ -3,6 +3,7 @@
 require 'temporalio/api/payload_visitor'
 require 'temporalio/cancellation'
 require 'temporalio/converters/external_storage_concurrency'
+require 'temporalio/converters/storage_driver_nexus_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/error'
 require 'temporalio/internal/bridge/api'
@@ -25,6 +26,9 @@ module Temporalio
         # Not configurable, because ExternalStorage takes concurrency limits only once the SDK enforces all of them
         STORAGE_OPERATIONS_PER_MESSAGE = Converters::ExternalStorageConcurrency::DEFAULT_MAX_OPERATIONS_PER_MESSAGE
         private_constant :STORAGE_OPERATIONS_PER_MESSAGE
+
+        SYSTEM_NEXUS_ENDPOINT = '__temporal_system'
+        private_constant :SYSTEM_NEXUS_ENDPOINT
 
         def self.workflow_definitions(workflows, should_enforce_versioning_behavior:)
           workflows.each_with_object({}) do |workflow, hash|
@@ -113,6 +117,12 @@ module Temporalio
           @pending_download_metrics_mutex = Mutex.new
           @pending_initial_targets = {}
           @pending_initial_targets_mutex = Mutex.new
+          # The Nexus operation that started each run, and the ones that sent each run's updates by protocol instance
+          # ID. Kept until the run is evicted, since a run or an update completes in a later activation than the one
+          # saying who to return its result to.
+          @run_nexus_callers = {}
+          @update_nexus_callers = {}
+          @nexus_callers_mutex = Mutex.new
           unless @decode_in_background
             # Without a codec or storage, decoding only rejects references that were never retrieved. That needs no
             # I/O, so it runs inline and existing workers need no thread pool.
@@ -204,6 +214,7 @@ module Temporalio
               # Stored before the visit, so the completion reports what was retrieved even if decoding then fails
               @pending_download_metrics_mutex.synchronize { @pending_download_metrics[activation.run_id] = metrics }
               remember_initial_target(activation)
+              remember_nexus_callers(activation)
             end
             fields = []
             Api::PayloadVisitor.new(skip_search_attributes: true) { |field| fields << field }.run(activation)
@@ -278,8 +289,26 @@ module Temporalio
           @pending_initial_targets_mutex.synchronize { @pending_initial_targets[activation.run_id] = initial_target }
         end
 
+        def remember_nexus_callers(activation)
+          run_id = activation.run_id
+          @nexus_callers_mutex.synchronize do
+            activation.jobs.each do |job|
+              if job.remove_from_cache
+                @run_nexus_callers.delete(run_id)
+                @update_nexus_callers.delete(run_id)
+              elsif (caller = job.initialize_workflow&.propagated_nexus_serialization_context)
+                @run_nexus_callers[run_id] = storage_target_for_nexus_operation(caller)
+              elsif (caller = job.do_update&.propagated_nexus_serialization_context)
+                (@update_nexus_callers[run_id] ||= {})[job.do_update.protocol_instance_id] =
+                  storage_target_for_nexus_operation(caller)
+              end
+            end
+          end
+        end
+
         def encode_completion_payloads(activation_completion, metrics, initial_target)
-          workflow_info = @state.running_workflow_info(activation_completion.run_id)
+          run_id = activation_completion.run_id
+          workflow_info = @state.running_workflow_info(run_id)
           current_workflow_target = workflow_info ? storage_target_for_workflow(workflow_info) : initial_target
           # Every field is gathered before any is processed, so that one limit on concurrent storage operations covers
           # the whole completion rather than each command
@@ -287,8 +316,8 @@ module Temporalio
           targets = []
           if activation_completion.has_successful?
             activation_completion.successful.commands.each do |command|
-              command_target = storage_target_for_command(command, workflow_info, current_workflow_target)
-              gather_payload_fields(command, command_target, fields, targets)
+              variant_target = storage_target_for_command(command, run_id, workflow_info, current_workflow_target)
+              gather_command_payload_fields(command, variant_target, current_workflow_target, fields, targets)
             end
           end
           if activation_completion.has_failed?
@@ -304,7 +333,21 @@ module Temporalio
           )
         end
 
-        def storage_target_for_command(command, workflow_info, current_workflow_target)
+        # A command's summary and Event Group markers go into this run's history wherever the command sends its other
+        # payloads. Only a child start also hands its summary to the child.
+        def gather_command_payload_fields(command, variant_target, current_workflow_target, fields, targets)
+          variant = command.variant
+          gather_payload_fields(command.public_send(variant), variant_target, fields, targets) if variant
+          if command.has_user_metadata?
+            user_metadata_target = variant == :start_child_workflow_execution ? variant_target : current_workflow_target
+            gather_payload_fields(command.user_metadata, user_metadata_target, fields, targets)
+          end
+          command.event_group_markers.each do |marker|
+            gather_payload_fields(marker, current_workflow_target, fields, targets)
+          end
+        end
+
+        def storage_target_for_command(command, run_id, workflow_info, current_workflow_target)
           return current_workflow_target unless workflow_info
 
           case command.variant
@@ -324,10 +367,47 @@ module Temporalio
               )
             )
           when :complete_workflow_execution
-            storage_target_for_result(workflow_info, current_workflow_target)
+            run_nexus_caller(run_id) || storage_target_for_result(workflow_info, current_workflow_target)
+          when :fail_workflow_execution
+            run_nexus_caller(run_id) || current_workflow_target
+          when :update_response
+            update_nexus_caller(run_id, command.update_response) || current_workflow_target
+          when :schedule_nexus_operation
+            operation = command.schedule_nexus_operation
+            # No registered endpoint stands behind a System Nexus operation, so its payloads stay with this run
+            if operation.endpoint == SYSTEM_NEXUS_ENDPOINT
+              current_workflow_target
+            else
+              storage_target_for_nexus_operation(operation)
+            end
           else
             current_workflow_target
           end
+        end
+
+        def run_nexus_caller(run_id)
+          @nexus_callers_mutex.synchronize { @run_nexus_callers[run_id] }
+        end
+
+        # The outcome goes to the Nexus operation that sent the update, which is forgotten once the update is done
+        def update_nexus_caller(run_id, response)
+          @nexus_callers_mutex.synchronize do
+            callers = @update_nexus_callers[run_id]
+            if callers.nil?
+              nil
+            elsif response.response == :accepted
+              callers[response.protocol_instance_id]
+            else
+              callers.delete(response.protocol_instance_id)
+            end
+          end
+        end
+
+        def storage_target_for_nexus_operation(operation)
+          Converters::StorageDriverNexusInfo.new(
+            endpoint: ProtoUtils.string_or(operation.endpoint), service: ProtoUtils.string_or(operation.service),
+            operation: ProtoUtils.string_or(operation.operation)
+          )
         end
 
         def storage_target_for_signaled_workflow(signal, workflow_info)

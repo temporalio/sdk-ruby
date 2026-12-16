@@ -18,7 +18,8 @@ class Temporalio::Internal::ExternalStorageRunner
       target: T.nilable(
         T.any(
           Temporalio::Converters::StorageDriverWorkflowInfo,
-          Temporalio::Converters::StorageDriverActivityInfo
+          Temporalio::Converters::StorageDriverActivityInfo,
+          Temporalio::Converters::StorageDriverNexusInfo
         )
       ),
       metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics),
