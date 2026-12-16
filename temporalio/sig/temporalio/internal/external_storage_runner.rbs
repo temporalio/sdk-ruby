@@ -12,11 +12,13 @@ module Temporalio
       def store: (
         Array[Api::Common::V1::Payload] payloads,
         ?target: Converters::storageDriverTargetInfo?,
-        ?metrics: StorageOperationMetrics?
+        ?metrics: StorageOperationMetrics?,
+        ?cancellation: Cancellation
       ) -> Array[Api::Common::V1::Payload]
       def retrieve: (
         Array[Api::Common::V1::Payload] payloads,
-        ?metrics: StorageOperationMetrics?
+        ?metrics: StorageOperationMetrics?,
+        ?cancellation: Cancellation
       ) -> Array[Api::Common::V1::Payload]
 
       private def raise_as_storage_error: [T] (String failure_message) { () -> T } -> T

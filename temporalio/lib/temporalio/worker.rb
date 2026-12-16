@@ -443,7 +443,8 @@ module Temporalio
     # @param workflow_payload_codec_thread_pool [ThreadPool, nil] Thread pool to run payload codec encode/decode within.
     #   This is also used for external storage. It is required if a payload codec or external storage exists and the
     #   worker is not fiber based. Codecs and storage drivers can potentially block execution which is why they need to
-    #   be run in the background.
+    #   be run in the background. With external storage, a single workflow task can use up to 8 of its threads at once
+    #   for storage operations.
     # @param unsafe_workflow_io_enabled [Boolean] If false, the default, workflow code that invokes io_wait on the fiber
     #   scheduler will fail. Instead of setting this to true, users are encouraged to use {Workflow::Unsafe.io_enabled}
     #   with a block for narrower enabling of IO.

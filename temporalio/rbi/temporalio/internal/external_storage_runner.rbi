@@ -21,16 +21,18 @@ class Temporalio::Internal::ExternalStorageRunner
           Temporalio::Converters::StorageDriverActivityInfo
         )
       ),
-      metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics)
+      metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics),
+      cancellation: Temporalio::Cancellation
     ).returns(T::Array[Temporalio::Api::Common::V1::Payload])
   end
-  def store(payloads, target: nil, metrics: nil); end
+  def store(payloads, target: nil, metrics: nil, cancellation: T.unsafe(nil)); end
 
   sig do
     params(
       payloads: T::Array[Temporalio::Api::Common::V1::Payload],
-      metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics)
+      metrics: T.nilable(Temporalio::Internal::StorageOperationMetrics),
+      cancellation: Temporalio::Cancellation
     ).returns(T::Array[Temporalio::Api::Common::V1::Payload])
   end
-  def retrieve(payloads, metrics: nil); end
+  def retrieve(payloads, metrics: nil, cancellation: T.unsafe(nil)); end
 end

@@ -19,8 +19,8 @@ module Temporalio
     #   @return [StorageDriverWorkflowInfo, StorageDriverActivityInfo, nil] The execution the payload is being stored
     #     on behalf of, or nil when there is no associated execution.
     # @!attribute [r] cancellation
-    #   @return [Cancellation] Cancellation for the operation this selection is part of. The SDK does not cancel it
-    #     yet.
+    #   @return [Cancellation] Cancellation for the operation this selection is part of. The SDK may cancel it, such as
+    #     when another store for the same workflow task fails.
     # @!attribute [r] namespace
     #   @return [String, nil] Namespace of the client or worker performing the store, or nil when it is not known.
     class StorageDriverSelectContext

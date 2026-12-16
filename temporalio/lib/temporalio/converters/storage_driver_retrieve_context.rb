@@ -19,8 +19,8 @@ module Temporalio
     #   arguments defensively if constructing this yourself.
     #
     # @!attribute [r] cancellation
-    #   @return [Cancellation] Cancellation for this retrieve operation. The SDK does not cancel it yet. Drivers may
-    #     still check it, so that they stop early once the SDK does.
+    #   @return [Cancellation] Cancellation for this retrieve operation. The SDK may cancel it, such as when another
+    #     retrieve for the same workflow task fails, so that a driver checking it can stop early.
     class StorageDriverRetrieveContext
       def initialize(cancellation:, limiter: StorageDriverLimiter::UNBOUNDED)
         super

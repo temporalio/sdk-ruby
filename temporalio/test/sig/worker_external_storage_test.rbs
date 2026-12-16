@@ -1,4 +1,52 @@
 class WorkerExternalStorageTest < Test
+  GATED_TEXT: String
+
+  class GatedStorageDriver < InMemoryStorageDriver
+    @barrier: OneShotBarrier
+    @gated_operation: :store | :retrieve
+
+    attr_reader barrier: OneShotBarrier
+
+    def initialize: (parties: Integer, gated_operation: :store | :retrieve) -> void
+    private def gated?: (Temporalio::Api::Common::V1::Payload payload) -> bool
+  end
+
+  class FailingWithSiblingsStorageDriver < InMemoryStorageDriver
+    @fail_containing: String
+    @sibling_count: Integer
+    @siblings_started: Thread::Queue
+    @canceled_siblings: Thread::Queue
+    @failed: bool
+
+    def initialize: (fail_containing: String, sibling_count: Integer) -> void
+    def canceled_sibling_count: -> Integer
+    private def fail_store: -> bot
+  end
+
+  class FiberRecordingCodec < Temporalio::Converters::PayloadCodec
+    @mutex: Mutex
+    @gated_encode_fibers: Array[Fiber]
+
+    def initialize: () -> void
+    def gated_encode_fibers: -> Array[Fiber]
+  end
+
+  class LengthActivity < Temporalio::Activity::Definition
+    def execute: (String input) -> Integer
+  end
+
+  class GatedChildWorkflow < Temporalio::Workflow::Definition
+    def execute: (String input) -> Integer
+  end
+
+  class ManyGatedCommandsWorkflow < Temporalio::Workflow::Definition
+    def execute: (Integer activity_count) -> Integer
+  end
+
+  class MemoCountWorkflow < Temporalio::Workflow::Definition
+    def execute: -> Integer
+  end
+
   class StorageActivity < Temporalio::Activity::Definition
     def execute: (untyped input) -> untyped
   end
@@ -198,6 +246,7 @@ class WorkerExternalStorageTest < Test
   def first_canceled_result: (
     Array[Temporalio::Internal::Bridge::Api::CoreInterface::ActivityTaskCompletion] activity_completions
   ) -> untyped
+  def gated_lengths: (Integer activity_count) -> Integer
   def assert_storage_failure_retried: (Temporalio::Converters::StorageDriver driver, String failure_message) -> void
   def client_with_storage: (
     Temporalio::Converters::StorageDriver driver,

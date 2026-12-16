@@ -2,6 +2,8 @@ module Temporalio
   module Internal
     module Worker
       class WorkflowWorker
+        STORAGE_OPERATIONS_PER_MESSAGE: Integer
+
         def self.workflow_definitions: (
           Array[singleton(Workflow::Definition) | Workflow::Definition::Info] workflows,
           should_enforce_versioning_behavior: bool
@@ -75,12 +77,24 @@ module Temporalio
           Workflow::Info workflow_info,
           Converters::StorageDriverWorkflowInfo? current_workflow_target
         ) -> Converters::StorageDriverWorkflowInfo?
-        def payload_encoding_visitor: (
-          StorageOperationMetrics? metrics,
-          Converters::StorageDriverWorkflowInfo? target
-        ) -> Api::PayloadVisitor
-        def payload_decoding_visitor: (StorageOperationMetrics? metrics) -> Api::PayloadVisitor
-        def replace_payloads_on_visit: (untyped payload_or_payloads) { (untyped) -> Enumerable[untyped] } -> void
+        def gather_payload_fields: (
+          untyped message,
+          Converters::StorageDriverWorkflowInfo? target,
+          Array[untyped] fields,
+          Array[Converters::StorageDriverWorkflowInfo?] targets
+        ) -> void
+        def encode_payload_fields: (
+          Array[untyped] fields,
+          Array[Converters::StorageDriverWorkflowInfo?] targets,
+          StorageOperationMetrics? metrics
+        ) -> void
+        def decode_payload_fields: (Array[untyped] fields, StorageOperationMetrics? metrics) -> void
+        def run_storage_operations: (
+          Integer count
+        ) { (Integer index, Cancellation cancellation) -> Array[Api::Common::V1::Payload] } -> Array[Array[Api::Common::V1::Payload]]
+        def run_in_background: () { () -> void } -> void
+        def field_payloads: (untyped field) -> Enumerable[Api::Common::V1::Payload]
+        def replace_field_payloads: (untyped field, Enumerable[Api::Common::V1::Payload] payloads) -> void
 
         class State
           attr_reader workflow_definitions: Hash[String?, Workflow::Definition::Info]

@@ -1,0 +1,17 @@
+class OneShotBarrier
+  @parties: Integer
+  @timeout: Integer
+  @mutex: Mutex
+  @opened_cond: Thread::ConditionVariable
+  @inside: Integer
+  @peak: Integer
+  @opened: bool
+  @timed_out: bool
+
+  def initialize: (parties: Integer, ?timeout: Integer) -> void
+  def peak: -> Integer
+  def timed_out?: -> bool
+  def pass: [T] () { () -> T } -> T
+
+  private def locked_wait_until_opened: -> void
+end

@@ -1,0 +1,1 @@
+**Experimental**: Workflow workers with external storage configured now store and retrieve the payloads of a workflow task up to 8 at a time instead of one after another, and when one fails they cancel the `cancellation` given to the others' storage drivers. Payload codecs are still called one at a time.
