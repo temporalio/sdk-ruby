@@ -104,6 +104,69 @@ class ConcurrentJobsTest < Test
     assert_equal [0, 2], drain(finished).sort
   end
 
+  def test_on_failure_error_on_a_helper_does_not_escape_it
+    caller = Fiber.current
+    helper_started = Queue.new
+    helper_exits = Queue.new
+    error = assert_raises(RuntimeError) do
+      ConcurrentJobs.run(
+        2,
+        concurrency: 2,
+        spawn: lambda do |job|
+          run_in_background do
+            job.call
+            helper_exits << :returned
+          rescue Exception => e # rubocop:disable Lint/RescueException
+            helper_exits << e
+          end
+        end,
+        on_failure: -> { raise 'Callback failed' }
+      ) do
+        # The caller waits in its job until the helper has taken the other, so the failing job always runs on the helper
+        if Fiber.current == caller
+          helper_started.pop(timeout: 10) or raise 'Helper never started'
+          next
+        end
+        helper_started << true
+        raise 'Job failed'
+      end
+    end
+
+    assert_equal 'Job failed', error.message
+    assert_equal :returned, helper_exits.pop(timeout: 10)
+  end
+
+  def test_on_failure_error_on_the_caller_neither_hides_the_job_error_nor_skips_waiting
+    caller = Fiber.current
+    helper_started = Queue.new
+    canceled = Queue.new
+    finished = Queue.new
+    error = assert_raises(RuntimeError) do
+      ConcurrentJobs.run(
+        2,
+        concurrency: 2,
+        spawn: ->(job) { run_in_background(&job) },
+        on_failure: lambda do
+          canceled << true
+          raise 'Callback failed'
+        end
+      ) do
+        # The caller fails its job only after the helper has taken the other, so on_failure raises on the caller while
+        # the helper is still running
+        if Fiber.current == caller
+          helper_started.pop(timeout: 10) or raise 'Helper never started'
+          raise 'Job failed'
+        end
+        helper_started << true
+        canceled.pop(timeout: 10) or raise 'Never canceled'
+        finished << true
+      end
+    end
+
+    assert_equal 'Job failed', error.message
+    assert_equal 1, finished.size
+  end
+
   private
 
   def drain(queue)

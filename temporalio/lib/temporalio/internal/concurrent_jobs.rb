@@ -15,7 +15,8 @@ module Temporalio
       # @param count [Integer] Number of jobs, each identified by its index.
       # @param concurrency [Integer] Most jobs to run at once.
       # @param spawn [Proc] Runs the given proc on another thread or fiber.
-      # @param on_failure [Proc, nil] Called once when the first job raises, while other jobs may still be running.
+      # @param on_failure [Proc, nil] Called once when the first job raises, while other jobs may still be running. If
+      #   it raises, its error is ordered after every job's.
       # @yield [index] Runs one job.
       # @yieldparam index [Integer] Index of the job.
       # @return [Array<Object>] What each job returned, by index.
@@ -100,12 +101,18 @@ module Temporalio
         result = @job.call(index)
         @mutex.synchronize { @results[index] = result }
       rescue Exception => e # rubocop:disable Lint/RescueException
-        # Any error is kept, since one that escapes a helper never reaches the caller
+        # Errors are kept rather than raised, since one raised on a helper never reaches the caller, and one raised on
+        # the caller would stop it from waiting for its helpers
         first = @mutex.synchronize do
           @errors[index] = e
           @errors.size == 1
         end
-        @on_failure&.call if first
+        begin
+          @on_failure&.call if first
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          # Placed after every job's error, since the job's error is the actual failure
+          @mutex.synchronize { @errors[@count] = e }
+        end
       end
 
       def first_error
