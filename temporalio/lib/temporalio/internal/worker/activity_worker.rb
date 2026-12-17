@@ -259,7 +259,8 @@ module Temporalio
           set_running_activity(task_token, activity)
           run_activity(
             defn, activity, input,
-            storage_data_converter(storage_target_for_task(start)), storage_data_converter(result_storage_target(start))
+            heartbeat_data_converter: storage_data_converter(storage_target_for_task(start)),
+            result_data_converter: storage_data_converter(result_storage_target(start))
           )
         rescue Exception => e # rubocop:disable Lint/RescueException -- We are intending to catch everything here
           @scoped_logger.warn("Failed starting or sending completion for activity #{start.activity_type}")
@@ -282,7 +283,7 @@ module Temporalio
           remove_running_activity(task_token)
         end
 
-        def run_activity(defn, activity, input, heartbeat_data_converter, data_converter)
+        def run_activity(defn, activity, input, heartbeat_data_converter:, result_data_converter:)
           result = begin
             # Create the instance. We choose to do this before interceptors so that it is available in the interceptor.
             activity.instance = defn.instance.is_a?(Proc) ? defn.instance.call : defn.instance # steep:ignore
@@ -301,7 +302,7 @@ module Temporalio
             # Success
             Bridge::Api::ActivityResult::ActivityExecutionResult.new(
               completed: Bridge::Api::ActivityResult::Success.new(
-                result: data_converter.to_payload(result, hint: input.result_hint)
+                result: result_data_converter.to_payload(result, hint: input.result_hint)
               )
             )
           rescue Exception => e # rubocop:disable Lint/RescueException -- We are intending to catch everything here
@@ -316,7 +317,7 @@ module Temporalio
               @scoped_logger.debug('Completing activity as failed due to exception caused by pause')
               Bridge::Api::ActivityResult::ActivityExecutionResult.new(
                 failed: Bridge::Api::ActivityResult::Failure.new(
-                  failure: data_converter.to_failure(
+                  failure: result_data_converter.to_failure(
                     Error._with_backtrace_and_cause(
                       Error::ApplicationError.new('Activity paused', type: 'ActivityPause'), backtrace: nil, cause: e
                     )
@@ -328,7 +329,7 @@ module Temporalio
               @scoped_logger.debug('Completing activity as failed due to exception caused by reset')
               Bridge::Api::ActivityResult::ActivityExecutionResult.new(
                 failed: Bridge::Api::ActivityResult::Failure.new(
-                  failure: data_converter.to_failure(
+                  failure: result_data_converter.to_failure(
                     Error._with_backtrace_and_cause(
                       Error::ApplicationError.new('Activity reset', type: 'ActivityReset'), backtrace: nil, cause: e
                     )
@@ -340,7 +341,7 @@ module Temporalio
               @scoped_logger.debug('Completing activity as canceled')
               Bridge::Api::ActivityResult::ActivityExecutionResult.new(
                 cancelled: Bridge::Api::ActivityResult::Cancellation.new(
-                  failure: data_converter.to_failure(e)
+                  failure: result_data_converter.to_failure(e)
                 )
               )
             else
@@ -352,7 +353,7 @@ module Temporalio
                           end
               @scoped_logger.add(log_level, 'Completing activity as failed')
               @scoped_logger.add(log_level, e)
-              failed_result(e, data_converter)
+              failed_result(e, result_data_converter)
             end
           end
 

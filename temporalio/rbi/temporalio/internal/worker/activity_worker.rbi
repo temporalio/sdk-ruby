@@ -49,10 +49,10 @@ class Temporalio::Internal::Worker::ActivityWorker
       activity: Temporalio::Internal::Worker::ActivityWorker::RunningActivity,
       input: Temporalio::Worker::Interceptor::Activity::ExecuteInput,
       heartbeat_data_converter: Temporalio::Converters::DataConverter,
-      data_converter: Temporalio::Converters::DataConverter
+      result_data_converter: Temporalio::Converters::DataConverter
     ).void
   end
-  def run_activity(defn, activity, input, heartbeat_data_converter, data_converter); end
+  def run_activity(defn, activity, input, heartbeat_data_converter:, result_data_converter:); end
 
   sig do
     params(
