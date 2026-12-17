@@ -166,6 +166,9 @@ module Temporalio
     def _wait_all_complete: -> void
     def _bridge_worker: -> Internal::Bridge::Worker
     def _activity_interceptors: -> Array[Interceptor::Activity]
+    def _activity_data_converter: -> Converters::DataConverter
+    def _payload_cache: -> Internal::NamespacedPayloadCache?
+    def _apply_client_payload_cache: (Client client) -> void
     def _on_poll_bytes: (Internal::Worker::MultiRunner runner, Symbol worker_type, String bytes) -> void
     def _on_shutdown_complete: -> void
     def _assert_valid_local_activity: (String) -> void

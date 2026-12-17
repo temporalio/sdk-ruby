@@ -1,0 +1,12 @@
+module Temporalio
+  module Internal
+    class MetricsPayloadCache < Converters::PayloadCache
+      @cache: Converters::PayloadCache
+      @lookup_hit_counter: Temporalio::Metric
+      @lookup_hit_bytes_counter: Temporalio::Metric
+      @rejection_counter: Temporalio::Metric
+
+      def initialize: (Converters::PayloadCache cache, metric_meter: Temporalio::Metric::Meter, metric_prefix: String) -> void
+    end
+  end
+end

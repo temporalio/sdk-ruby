@@ -7,10 +7,11 @@ class Temporalio::Internal::ExternalStorageRunner
     params(
       storage: T.nilable(Temporalio::Converters::ExternalStorage),
       namespace: T.nilable(String),
+      payload_cache: T.nilable(Temporalio::Internal::NamespacedPayloadCache),
       clock: T.proc.returns(Float)
     ).void
   end
-  def initialize(storage, namespace:, clock: T.unsafe(nil)); end
+  def initialize(storage, namespace:, payload_cache:, clock: T.unsafe(nil)); end
 
   sig do
     params(

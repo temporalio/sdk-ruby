@@ -1,0 +1,10 @@
+module Temporalio
+  module Internal
+    class NamespacedPayloadCache
+      attr_reader cache: Converters::PayloadCache
+      attr_reader namespace: String
+
+      def initialize: (cache: Converters::PayloadCache, namespace: String) -> void
+    end
+  end
+end

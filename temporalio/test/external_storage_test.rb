@@ -369,7 +369,8 @@ class ExternalStorageTest < Test
     storage = Temporalio::Converters::ExternalStorage.new(drivers: [driver], payload_size_threshold: 0)
     codec = Base64Codec.new
     stored = Temporalio::Converters::DataConverter.new(payload_codec: codec).to_payload('stored-value')
-    reference = Temporalio::Internal::ExternalStorageRunner.new(storage, namespace: nil).store([stored]).first
+    reference = Temporalio::Internal::ExternalStorageRunner.new(storage, namespace: nil, payload_cache: nil)
+                                                           .store([stored]).first
     converter = Temporalio::Converters::DataConverter.new(payload_codec: codec, external_storage: storage)
 
     assert_equal 'stored-value', converter.from_payload(encoded_reference(reference))

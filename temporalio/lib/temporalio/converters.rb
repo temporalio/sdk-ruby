@@ -3,6 +3,8 @@
 require 'temporalio/converters/data_converter'
 require 'temporalio/converters/external_storage'
 require 'temporalio/converters/external_storage_concurrency'
+require 'temporalio/converters/in_memory_payload_cache'
+require 'temporalio/converters/payload_cache'
 require 'temporalio/converters/storage_driver'
 require 'temporalio/converters/storage_driver_activity_info'
 require 'temporalio/converters/storage_driver_claim'

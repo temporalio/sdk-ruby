@@ -1,4 +1,12 @@
 class ExternalStorageRunnerTest < Test
+  NAMESPACE: String
+
+  def cache_key: (Temporalio::Api::Common::V1::Payload reference_payload) -> String
+  def namespaced: (
+    Temporalio::Converters::PayloadCache cache,
+    ?namespace: String
+  ) -> Temporalio::Internal::NamespacedPayloadCache
+
   class FakeClock
     @now: Float
 
