@@ -20,6 +20,8 @@ module Temporalio
     # @!attribute [r] target
     #   @return [StorageDriverWorkflowInfo, StorageDriverActivityInfo, StorageDriverNexusInfo, nil] The workflow,
     #     standalone activity or Nexus operation the payloads are being stored on behalf of, or nil when there is none.
+    #     More target types may be added, so check a target's class before reading its attributes, and handle a
+    #     class you don't recognize, for example as you would nil.
     # @!attribute [r] cancellation
     #   @return [Cancellation] Cancellation for this store operation. The SDK may cancel it, such as when another store
     #     for the same workflow task fails, so that a driver checking it can stop early.

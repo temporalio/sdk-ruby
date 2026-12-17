@@ -432,7 +432,9 @@ Notes about driver selection:
   `Temporalio::Converters::StorageDriverActivityInfo`, or `Temporalio::Converters::StorageDriverNexusInfo` describing
   the workflow, standalone activity, or Nexus operation the payload is stored for, or `nil` when the payload is not
   stored for a specific one, such as an activity completed by task token. A Nexus operation target has an endpoint,
-  service, and operation but no namespace, because the caller and the handler can be in different namespaces.
+  service, and operation but no namespace, because the caller and the handler can be in different namespaces. More
+  target types may be added, so check a target's class before reading its attributes, and handle a class you don't
+  recognize, for example as you would `nil`.
   `context.namespace` is the namespace of the client or worker performing the store, or `nil` when it is not known.
 
 ###### S3 Driver
