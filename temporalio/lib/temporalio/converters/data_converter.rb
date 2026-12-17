@@ -187,13 +187,7 @@ module Temporalio
       def _with_payload_cache(payload_cache)
         return self if @payload_cache.equal?(payload_cache)
 
-        copy = dup
-        copy.instance_variable_set(:@payload_cache, payload_cache)
-        copy.instance_variable_set(
-          :@external_storage_runner,
-          Internal::ExternalStorageRunner.new(external_storage, namespace: nil, payload_cache:)
-        )
-        copy
+        dup.tap { |converter| converter.send(:use_payload_cache, payload_cache) }
       end
 
       private
@@ -210,6 +204,11 @@ module Temporalio
           external_storage, namespace:, payload_cache: @payload_cache
         )
         @storage_target = target
+      end
+
+      def use_payload_cache(payload_cache)
+        @payload_cache = payload_cache
+        @external_storage_runner = Internal::ExternalStorageRunner.new(external_storage, namespace: nil, payload_cache:)
       end
     end
   end

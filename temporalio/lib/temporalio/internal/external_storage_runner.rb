@@ -149,7 +149,7 @@ module Temporalio
             cached = ignoring_cache_errors { payload_cache.cache.get(cache_key) }
           end
           if cached
-            result[index] = cached
+            result[index] = Api::Common::V1::Payload.decode(cached.to_proto)
           else
             claim = Converters::StorageDriverClaim.new(claim_data: reference.claim_data.to_h)
             claims_by_driver[driver] << [index, claim, cache_key]

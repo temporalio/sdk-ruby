@@ -7,9 +7,10 @@ module Temporalio
     # Implementations should not raise. The SDK treats a failed {#get} as a miss and ignores a failed {#set}. Methods
     # block, are called concurrently, and must be thread safe.
     #
-    # @note WARNING: This API is experimental and may change in the future.
+    # The SDK gives {#set} its own copy of the payload and copies the payload {#get} returns. An implementation may keep
+    # and return the payloads it is given.
     #
-    # @!visibility private
+    # @note WARNING: This API is experimental and may change in the future.
     class PayloadCache
       # Get the payload stored under a key.
       #
@@ -22,7 +23,7 @@ module Temporalio
       # Store a payload under a key.
       #
       # @param key [String] Opaque cache key.
-      # @param payload [Api::Common::V1::Payload] Payload to cache. This value should not be mutated.
+      # @param payload [Api::Common::V1::Payload] Payload to cache.
       # @return [Boolean] Whether the cache accepted the payload.
       def set(key, payload)
         raise NotImplementedError

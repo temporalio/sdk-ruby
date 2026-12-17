@@ -315,6 +315,18 @@ class ExternalStorageRunnerTest < Test
     assert_empty driver.retrieve_calls
   end
 
+  def test_retrieve_hit_returns_a_copy_of_the_cached_payload
+    cache = RecordingPayloadCache.new
+    runner = Runner.new(storage(InMemoryStorageDriver.new), namespace: nil, payload_cache: namespaced(cache))
+    stored = runner.store([payload('a')])
+
+    retrieved = runner.retrieve(stored)
+
+    assert_equal [payload('a')], retrieved
+    retrieved.first.data = 'changed'
+    assert_equal payload('a'), cache.entries.fetch(cache_key(stored.first))
+  end
+
   def test_retrieve_miss_downloads_and_writes_a_copy_to_the_cache
     driver = InMemoryStorageDriver.new
     stored = Runner.new(storage(driver), namespace: nil, payload_cache: nil).store([payload('a')])

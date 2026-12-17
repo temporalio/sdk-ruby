@@ -10,8 +10,6 @@ module Temporalio
     # Payloads are kept serialized, and every {#get} returns a new payload.
     #
     # @note WARNING: This API is experimental and may change in the future.
-    #
-    # @!visibility private
     class InMemoryPayloadCache < PayloadCache
       DEFAULT_MAX_TOTAL_BYTES = 64 * 1024 * 1024
 

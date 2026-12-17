@@ -91,7 +91,7 @@ module Temporalio
     # @param payload_cache [Converters::PayloadCache, nil] Payload cache, or +nil+ (the default) for no cache. External
     #   storage is currently its only user. The cache is fixed when the client is created. Calls made through this
     #   client, including from activity code, record cache metrics tagged with the namespace. Workers made from this
-    #   client use it and record cache metrics tagged with the namespace and task queue. Lookups run one at a time.
+    #   client use it and record cache metrics tagged with the namespace and task queue.
     #   WARNING: Payload caching is experimental.
     # @param rpc_metadata [Hash<String, String>] Headers to use for all calls to the server. Keys here can be overriden
     #   by per-call RPC metadata keys.
@@ -235,7 +235,7 @@ module Temporalio
     # @param payload_cache [Converters::PayloadCache, nil] Payload cache, or +nil+ (the default) for no cache. External
     #   storage is currently its only user. The cache is fixed when the client is created. Calls made through this
     #   client, including from activity code, record cache metrics tagged with the namespace. Workers made from this
-    #   client use it and record cache metrics tagged with the namespace and task queue. Lookups run one at a time.
+    #   client use it and record cache metrics tagged with the namespace and task queue.
     #   WARNING: Payload caching is experimental.
     #
     # @see connect
