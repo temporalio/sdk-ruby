@@ -26,10 +26,12 @@ module Temporalio
           Activity::Definition::Info defn,
           RunningActivity activity,
           Temporalio::Worker::Interceptor::Activity::ExecuteInput input,
-          Converters::DataConverter data_converter
+          heartbeat_data_converter: Converters::DataConverter,
+          result_data_converter: Converters::DataConverter
         ) -> void
 
-        def storage_data_converter: (untyped start) -> Converters::DataConverter
+        def storage_data_converter: (Converters::storageDriverTargetInfo target) -> Converters::DataConverter
+        def result_storage_target: (untyped start) -> Converters::storageDriverTargetInfo
         def storage_target_for_task: (untyped start) -> Converters::storageDriverTargetInfo
 
         def failed_result: (

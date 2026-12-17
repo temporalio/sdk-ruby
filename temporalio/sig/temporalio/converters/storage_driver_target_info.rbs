@@ -1,5 +1,5 @@
 module Temporalio
   module Converters
-    type storageDriverTargetInfo = StorageDriverWorkflowInfo | StorageDriverActivityInfo
+    type storageDriverTargetInfo = StorageDriverWorkflowInfo | StorageDriverActivityInfo | StorageDriverNexusInfo
   end
 end

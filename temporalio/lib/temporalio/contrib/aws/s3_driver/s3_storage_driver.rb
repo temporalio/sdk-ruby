@@ -7,6 +7,7 @@ require 'temporalio/contrib/aws/s3_driver/s3_storage_driver_client'
 require 'temporalio/converters/storage_driver'
 require 'temporalio/converters/storage_driver_activity_info'
 require 'temporalio/converters/storage_driver_claim'
+require 'temporalio/converters/storage_driver_nexus_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 
 module Temporalio
@@ -16,8 +17,9 @@ module Temporalio
         # Storage driver that stores and retrieves payloads in Amazon S3.
         #
         # Payloads are content addressed by a SHA-256 hash of their serialized bytes, so storing the same payload twice
-        # for the same execution uploads it once. Object keys are built from the namespace and the workflow or activity
-        # the payload is stored for, percent-encoded to S3's safe character set.
+        # for the same target uploads it once. Object keys are built from the namespace and the workflow or activity
+        # the payload is stored for, or from the endpoint, service and operation of a Nexus operation, percent-encoded
+        # to S3's safe character set.
         #
         # @note WARNING: This API is experimental and may change in the future.
         class S3StorageDriver < Converters::StorageDriver
@@ -185,6 +187,14 @@ module Temporalio
             when Converters::StorageDriverActivityInfo
               "/ns/#{encode_key_segment(target.namespace)}/at/#{encode_key_segment(target.type)}" \
               "/ai/#{encode_key_segment(target.id)}/ri/#{encode_key_segment(target.run_id)}"
+            when Converters::StorageDriverNexusInfo
+              if target.endpoint.to_s.empty?
+                # Without an endpoint there is no authorization scope to key by
+                "/ns/#{encode_key_segment(namespace)}"
+              else
+                "/ep/#{encode_key_segment(target.endpoint)}/sv/#{encode_key_segment(target.service)}" \
+                  "/op/#{encode_key_segment(target.operation)}"
+              end
             else
               "/ns/#{encode_key_segment(namespace)}"
             end

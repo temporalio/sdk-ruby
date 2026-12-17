@@ -1,0 +1,15 @@
+module Temporalio
+  module Converters
+    class StorageDriverNexusInfo
+      attr_reader endpoint: String?
+      attr_reader service: String?
+      attr_reader operation: String?
+
+      def initialize: (
+        ?endpoint: String?,
+        ?service: String?,
+        ?operation: String?
+      ) -> void
+    end
+  end
+end

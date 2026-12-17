@@ -53,11 +53,12 @@ module Temporalio
         @storage_target = nil
       end
 
-      # Copy of this converter whose stores tell drivers the namespace and the execution the payloads belong to.
+      # Copy of this converter whose stores tell drivers the namespace and the workflow, standalone activity or Nexus
+      # operation the payloads belong to.
       #
       # @param namespace [String, nil] Namespace of the client or worker storing through the copy.
-      # @param target [StorageDriverWorkflowInfo, StorageDriverActivityInfo, nil] Execution the payloads are stored on
-      #   behalf of.
+      # @param target [StorageDriverWorkflowInfo, StorageDriverActivityInfo, StorageDriverNexusInfo, nil] Workflow,
+      #   standalone activity or Nexus operation the payloads are stored on behalf of.
       # @return [DataConverter] The copy.
       #
       # @!visibility private

@@ -170,6 +170,10 @@ class WorkerExternalStorageTest < Test
     def execute: (String endpoint) -> untyped
   end
 
+  class SystemNexusWorkflow < Temporalio::Workflow::Definition
+    def execute: () -> untyped
+  end
+
   class HandlerWorkflow < Temporalio::Workflow::Definition
     def self.notify: () -> Temporalio::Workflow::Definition::Signal
     def self.change: () -> Temporalio::Workflow::Definition::Update
@@ -181,6 +185,8 @@ class WorkerExternalStorageTest < Test
 
   WorkflowTarget: singleton(Temporalio::Converters::StorageDriverWorkflowInfo)
   ActivityTarget: singleton(Temporalio::Converters::StorageDriverActivityInfo)
+  NexusTarget: singleton(Temporalio::Converters::StorageDriverNexusInfo)
+  NexusContext: singleton(Temporalio::Api::Nexus::V1::PropagatedSerializationContext)
 
   class ScheduleActivityWorkflow < Temporalio::Workflow::Definition
     def execute: () -> untyped
@@ -208,6 +214,23 @@ class WorkerExternalStorageTest < Test
 
   class ContinuingChildParentWorkflow < Temporalio::Workflow::Definition
     def execute: () -> String
+  end
+
+  class CommandMetadataWorkflow < Temporalio::Workflow::Definition
+    def execute: (String signaled_workflow_id) -> String
+  end
+
+  class NexusStartedWorkflow < Temporalio::Workflow::Definition
+    @finished: bool
+
+    def self.change: () -> Temporalio::Workflow::Definition::Update
+
+    def execute: (String outcome) -> String
+    def change: (String input) -> String
+  end
+
+  class NexusStartedActivity < Temporalio::Activity::Definition
+    def execute: (String outcome) -> String
   end
 
   class ClientTargetWorkflow < Temporalio::Workflow::Definition
@@ -265,6 +288,13 @@ class WorkerExternalStorageTest < Test
     String value
   ) -> Array[Temporalio::Converters::storageDriverTargetInfo?]
   def terminate_if_running: (String workflow_id) -> void
+  def replay_as_started_by_nexus: (
+    Temporalio::Client client,
+    Temporalio::WorkflowHistory history,
+    run_caller: Temporalio::Api::Nexus::V1::PropagatedSerializationContext,
+    update_caller: Temporalio::Api::Nexus::V1::PropagatedSerializationContext,
+    update_id: String
+  ) -> Temporalio::Worker::WorkflowReplayer::ReplayResult
   def wait_until_cancellation_requested: (Temporalio::Client::AsyncActivityHandle activity_handle) -> void
   def async_activity_handle_by_id: (
     Temporalio::Client client,

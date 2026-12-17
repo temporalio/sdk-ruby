@@ -5,6 +5,7 @@ require 'temporalio/activity/definition'
 require 'temporalio/cancellation'
 require 'temporalio/converters/raw_value'
 require 'temporalio/converters/storage_driver_activity_info'
+require 'temporalio/converters/storage_driver_nexus_info'
 require 'temporalio/converters/storage_driver_workflow_info'
 require 'temporalio/internal/bridge/api'
 require 'temporalio/internal/external_storage_references'
@@ -136,7 +137,7 @@ module Temporalio
                   failed: Bridge::Api::ActivityResult::Failure.new(
                     # TODO(cretz): If failure conversion does slow failure
                     # encoding, it can gum up the system
-                    failure: storage_data_converter(start).to_failure(e)
+                    failure: storage_data_converter(result_storage_target(start)).to_failure(e)
                   )
                 )
               )
@@ -256,7 +257,11 @@ module Temporalio
           )
           Activity::Context._current_executor&.set_activity_context(defn, activity)
           set_running_activity(task_token, activity)
-          run_activity(defn, activity, input, storage_data_converter(start))
+          run_activity(
+            defn, activity, input,
+            heartbeat_data_converter: storage_data_converter(storage_target_for_task(start)),
+            result_data_converter: storage_data_converter(result_storage_target(start))
+          )
         rescue Exception => e # rubocop:disable Lint/RescueException -- We are intending to catch everything here
           @scoped_logger.warn("Failed starting or sending completion for activity #{start.activity_type}")
           @scoped_logger.warn(e)
@@ -266,7 +271,7 @@ module Temporalio
             @bridge_worker.complete_activity_task(
               Bridge::Api::CoreInterface::ActivityTaskCompletion.new(
                 task_token:,
-                result: failed_result(e, storage_data_converter(start))
+                result: failed_result(e, storage_data_converter(result_storage_target(start)))
               )
             )
           rescue StandardError => e_inner
@@ -278,7 +283,7 @@ module Temporalio
           remove_running_activity(task_token)
         end
 
-        def run_activity(defn, activity, input, data_converter)
+        def run_activity(defn, activity, input, heartbeat_data_converter:, result_data_converter:)
           result = begin
             # Create the instance. We choose to do this before interceptors so that it is available in the interceptor.
             activity.instance = defn.instance.is_a?(Proc) ? defn.instance.call : defn.instance # steep:ignore
@@ -289,7 +294,7 @@ module Temporalio
             impl = @worker._activity_interceptors.reverse_each.reduce(impl) do |acc, int|
               int.intercept_activity(acc)
             end
-            impl.init(OutboundImplementation.new(self, activity.info.task_token, data_converter))
+            impl.init(OutboundImplementation.new(self, activity.info.task_token, heartbeat_data_converter))
 
             # Execute
             result = impl.execute(input)
@@ -297,7 +302,7 @@ module Temporalio
             # Success
             Bridge::Api::ActivityResult::ActivityExecutionResult.new(
               completed: Bridge::Api::ActivityResult::Success.new(
-                result: data_converter.to_payload(result, hint: input.result_hint)
+                result: result_data_converter.to_payload(result, hint: input.result_hint)
               )
             )
           rescue Exception => e # rubocop:disable Lint/RescueException -- We are intending to catch everything here
@@ -312,7 +317,7 @@ module Temporalio
               @scoped_logger.debug('Completing activity as failed due to exception caused by pause')
               Bridge::Api::ActivityResult::ActivityExecutionResult.new(
                 failed: Bridge::Api::ActivityResult::Failure.new(
-                  failure: data_converter.to_failure(
+                  failure: result_data_converter.to_failure(
                     Error._with_backtrace_and_cause(
                       Error::ApplicationError.new('Activity paused', type: 'ActivityPause'), backtrace: nil, cause: e
                     )
@@ -324,7 +329,7 @@ module Temporalio
               @scoped_logger.debug('Completing activity as failed due to exception caused by reset')
               Bridge::Api::ActivityResult::ActivityExecutionResult.new(
                 failed: Bridge::Api::ActivityResult::Failure.new(
-                  failure: data_converter.to_failure(
+                  failure: result_data_converter.to_failure(
                     Error._with_backtrace_and_cause(
                       Error::ApplicationError.new('Activity reset', type: 'ActivityReset'), backtrace: nil, cause: e
                     )
@@ -336,7 +341,7 @@ module Temporalio
               @scoped_logger.debug('Completing activity as canceled')
               Bridge::Api::ActivityResult::ActivityExecutionResult.new(
                 cancelled: Bridge::Api::ActivityResult::Cancellation.new(
-                  failure: data_converter.to_failure(e)
+                  failure: result_data_converter.to_failure(e)
                 )
               )
             else
@@ -348,7 +353,7 @@ module Temporalio
                           end
               @scoped_logger.add(log_level, 'Completing activity as failed')
               @scoped_logger.add(log_level, e)
-              failed_result(e, data_converter)
+              failed_result(e, result_data_converter)
             end
           end
 
@@ -376,9 +381,19 @@ module Temporalio
           end
         end
 
-        def storage_data_converter(start)
-          @worker.options.client.data_converter._with_storage_target(
-            namespace: @worker.options.client.namespace, target: storage_target_for_task(start)
+        def storage_data_converter(target)
+          client = @worker.options.client
+          client.data_converter._with_storage_target(namespace: client.namespace, target:)
+        end
+
+        # A Nexus operation that started the activity reads its result, but not its heartbeats
+        def result_storage_target(start)
+          caller = start.propagated_nexus_serialization_context
+          return storage_target_for_task(start) unless caller
+
+          Converters::StorageDriverNexusInfo.new(
+            endpoint: ProtoUtils.string_or(caller.endpoint), service: ProtoUtils.string_or(caller.service),
+            operation: ProtoUtils.string_or(caller.operation)
           )
         end
 

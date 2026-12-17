@@ -35,7 +35,8 @@ class Temporalio::Internal::Client::Implementation < Temporalio::Client::Interce
       target: T.nilable(
         T.any(
           Temporalio::Converters::StorageDriverWorkflowInfo,
-          Temporalio::Converters::StorageDriverActivityInfo
+          Temporalio::Converters::StorageDriverActivityInfo,
+          Temporalio::Converters::StorageDriverNexusInfo
         )
       )
     ).returns(Temporalio::Converters::DataConverter)

@@ -6,7 +6,8 @@ class Temporalio::Converters::StorageDriverStoreContext < ::Data
       target: T.nilable(
         T.any(
           Temporalio::Converters::StorageDriverWorkflowInfo,
-          Temporalio::Converters::StorageDriverActivityInfo
+          Temporalio::Converters::StorageDriverActivityInfo,
+          Temporalio::Converters::StorageDriverNexusInfo
         )
       ),
       cancellation: Temporalio::Cancellation,
@@ -21,7 +22,8 @@ class Temporalio::Converters::StorageDriverStoreContext < ::Data
       T.nilable(
         T.any(
           Temporalio::Converters::StorageDriverWorkflowInfo,
-          Temporalio::Converters::StorageDriverActivityInfo
+          Temporalio::Converters::StorageDriverActivityInfo,
+          Temporalio::Converters::StorageDriverNexusInfo
         )
       )
     )
