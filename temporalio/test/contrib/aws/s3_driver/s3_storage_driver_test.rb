@@ -360,6 +360,7 @@ module Contrib
           err = assert_raises(RuntimeError) { driver.retrieve(retrieve_context, [stored_claim]) }
 
           assert_includes err.message, 'S3StorageDriver integrity check failed'
+          refute_includes err.message, Digest::SHA256.hexdigest(payload('tampered').to_proto)
         end
 
         def test_invalid_claims_are_rejected_before_any_request

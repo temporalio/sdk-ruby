@@ -108,7 +108,7 @@ module Temporalio
               actual_hash = Digest::SHA256.hexdigest(data)
               if actual_hash != expected_hash
                 raise "S3StorageDriver integrity check failed [bucket=#{bucket}, key=#{key}]: " \
-                      "expected sha256:#{expected_hash}, got sha256:#{actual_hash}"
+                      'retrieved object does not match the hash in its claim'
               end
               Api::Common::V1::Payload.decode(data)
             end
