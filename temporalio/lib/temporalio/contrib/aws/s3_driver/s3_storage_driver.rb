@@ -33,8 +33,10 @@ module Temporalio
           CLAIM_KEY = 'key'
           CLAIM_HASH_ALGORITHM = 'hash_algorithm'
           CLAIM_HASH_VALUE = 'hash_value'
+          MAX_KEY_BYTES = 1024
           NULL_SEGMENT = 'null'
-          private_constant :CLAIM_BUCKET, :CLAIM_KEY, :CLAIM_HASH_ALGORITHM, :CLAIM_HASH_VALUE, :NULL_SEGMENT
+          private_constant :CLAIM_BUCKET, :CLAIM_KEY, :CLAIM_HASH_ALGORITHM, :CLAIM_HASH_VALUE, :MAX_KEY_BYTES,
+                           :NULL_SEGMENT
 
           StoredObject = Data.define(:payload, :bucket, :key, :hash_value, :data)
           private_constant :StoredObject
@@ -71,8 +73,8 @@ module Temporalio
 
           # (see Converters::StorageDriver#store)
           def store(context, payloads)
-            context_segments = context_key_segments(context.target, context.namespace)
-            objects = payloads.map { |payload| stored_object(context, payload, context_segments) }
+            scope, target_segments = context_key_segments(context.target, context.namespace)
+            objects = payloads.map { |payload| stored_object(context, payload, scope, target_segments) }
             uploads = objects.uniq { |object| [object.bucket, object.key] }
             run_concurrently(uploads, context.cancellation) do |object, cancellation|
               context.limiter.permit(object.payload) do
@@ -114,7 +116,7 @@ module Temporalio
 
           private
 
-          def stored_object(context, payload, context_segments)
+          def stored_object(context, payload, scope, target_segments)
             bucket = @bucket.call(context, payload)
             data = payload.to_proto
             if data.bytesize > @max_payload_size
@@ -122,7 +124,12 @@ module Temporalio
                                    "of #{@max_payload_size} bytes"
             end
             hash_value = Digest::SHA256.hexdigest(data)
-            StoredObject.new(payload:, bucket:, key: "v0#{context_segments}/d/sha256/#{hash_value}", hash_value:, data:)
+            digest = "/d/sha256/#{hash_value}"
+            key = "v0#{scope}#{target_segments}#{digest}"
+            # Keep the namespace or endpoint scope for authorization policies. A key that is still too long is left for
+            # S3 to reject.
+            key = "v0#{scope}#{digest}" if key.bytesize > MAX_KEY_BYTES
+            StoredObject.new(payload:, bucket:, key:, hash_value:, data:)
           end
 
           def upload_if_absent(object)
@@ -182,21 +189,23 @@ module Temporalio
           def context_key_segments(target, namespace)
             case target
             when Converters::StorageDriverWorkflowInfo
-              "/ns/#{encode_key_segment(target.namespace)}/wt/#{encode_key_segment(target.type)}" \
-              "/wi/#{encode_key_segment(target.id)}/ri/#{encode_key_segment(target.run_id)}"
+              ["/ns/#{encode_key_segment(target.namespace)}",
+               "/wt/#{encode_key_segment(target.type)}/wi/#{encode_key_segment(target.id)}" \
+               "/ri/#{encode_key_segment(target.run_id)}"]
             when Converters::StorageDriverActivityInfo
-              "/ns/#{encode_key_segment(target.namespace)}/at/#{encode_key_segment(target.type)}" \
-              "/ai/#{encode_key_segment(target.id)}/ri/#{encode_key_segment(target.run_id)}"
+              ["/ns/#{encode_key_segment(target.namespace)}",
+               "/at/#{encode_key_segment(target.type)}/ai/#{encode_key_segment(target.id)}" \
+               "/ri/#{encode_key_segment(target.run_id)}"]
             when Converters::StorageDriverNexusInfo
               if target.endpoint.to_s.empty?
                 # Without an endpoint there is no authorization scope to key by
-                "/ns/#{encode_key_segment(namespace)}"
+                ["/ns/#{encode_key_segment(namespace)}", '']
               else
-                "/ep/#{encode_key_segment(target.endpoint)}/sv/#{encode_key_segment(target.service)}" \
-                  "/op/#{encode_key_segment(target.operation)}"
+                ["/ep/#{encode_key_segment(target.endpoint)}",
+                 "/sv/#{encode_key_segment(target.service)}/op/#{encode_key_segment(target.operation)}"]
               end
             else
-              "/ns/#{encode_key_segment(namespace)}"
+              ["/ns/#{encode_key_segment(namespace)}", '']
             end
           end
 

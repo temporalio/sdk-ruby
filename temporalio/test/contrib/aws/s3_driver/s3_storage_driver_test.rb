@@ -206,6 +206,63 @@ module Contrib
           assert store_key(target, 'one', namespace: 'other').start_with?('v0/ns/target-ns/wt/')
         end
 
+        def test_key_at_the_limit_is_kept_and_one_byte_more_keeps_only_the_namespace
+          prefix = 'v0/ns/my-ns/wt/MyWorkflow/wi/'
+          suffix = "/ri/run-1/d/sha256/#{hash_of('one')}"
+          id = 'x' * (1024 - prefix.bytesize - suffix.bytesize)
+          at_limit = Temporalio::Converters::StorageDriverWorkflowInfo.new(
+            namespace: 'my-ns', id:, run_id: 'run-1', type: 'MyWorkflow'
+          )
+          over_limit = Temporalio::Converters::StorageDriverWorkflowInfo.new(
+            namespace: 'my-ns', id: "#{id}x", run_id: 'run-1', type: 'MyWorkflow'
+          )
+
+          key = store_key(at_limit, 'one')
+
+          assert_equal prefix + id + suffix, key
+          assert_equal 1024, key.bytesize
+          assert_equal "v0/ns/my-ns/d/sha256/#{hash_of('one')}", store_key(over_limit, 'one')
+        end
+
+        def test_workflow_or_activity_key_over_the_limit_once_escaped_keeps_only_the_target_namespace
+          # Each 'é' escapes to six bytes, so these values only exceed the limit once escaped
+          value = 'é' * 60
+          targets = [
+            Temporalio::Converters::StorageDriverWorkflowInfo.new(
+              namespace: 'my/ns', id: value, run_id: value, type: value
+            ),
+            Temporalio::Converters::StorageDriverActivityInfo.new(
+              namespace: 'my/ns', id: value, run_id: value, type: value
+            )
+          ]
+
+          targets.each do |target|
+            assert_equal "v0/ns/my%2Fns/d/sha256/#{hash_of('one')}", store_key(target, 'one', namespace: 'caller-ns')
+          end
+        end
+
+        def test_nexus_key_over_the_limit_keeps_only_the_endpoint
+          value = 'x' * 600
+          target = Temporalio::Converters::StorageDriverNexusInfo.new(
+            endpoint: 'my endpoint', service: value, operation: value
+          )
+
+          assert_equal(
+            "v0/ep/my%20endpoint/d/sha256/#{hash_of('one')}",
+            store_key(target, 'one', namespace: 'caller-ns')
+          )
+        end
+
+        def test_namespace_over_the_limit_is_kept_in_the_key
+          namespace = 'x' * 1024
+          target = Temporalio::Converters::StorageDriverWorkflowInfo.new(
+            namespace:, id: 'wf', run_id: 'run', type: 'WF'
+          )
+
+          assert_equal "v0/ns/#{namespace}/d/sha256/#{hash_of('one')}", store_key(nil, 'one', namespace:)
+          assert_equal "v0/ns/#{namespace}/d/sha256/#{hash_of('one')}", store_key(target, 'one')
+        end
+
         def test_identical_payloads_in_batch_upload_once
           client = FakeS3Client.new
           driver = S3StorageDriver.new(client:, bucket: 'my-bucket')

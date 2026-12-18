@@ -11,6 +11,7 @@ module Temporalio
           CLAIM_KEY: String
           CLAIM_HASH_ALGORITHM: String
           CLAIM_HASH_VALUE: String
+          MAX_KEY_BYTES: Integer
           NULL_SEGMENT: String
 
           class StoredObject
@@ -47,7 +48,8 @@ module Temporalio
           def stored_object: (
             Converters::StorageDriverStoreContext context,
             Api::Common::V1::Payload payload,
-            String context_segments
+            String scope,
+            String target_segments
           ) -> StoredObject
           def upload_if_absent: (StoredObject object) -> void
           def download: (String bucket, String key) -> String
@@ -59,7 +61,7 @@ module Temporalio
           def context_key_segments: (
             Converters::storageDriverTargetInfo? target,
             String? namespace
-          ) -> String
+          ) -> [String, String]
           def encode_key_segment: (String? value) -> String
           def client_context: -> String
         end
