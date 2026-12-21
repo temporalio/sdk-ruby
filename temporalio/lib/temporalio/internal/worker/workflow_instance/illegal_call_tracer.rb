@@ -10,6 +10,15 @@ module Temporalio
       class WorkflowInstance
         # Class that wraps known-illegal methods to disallow calling them from workflow fibers.
         class IllegalCallTracer
+          FIBER_KEY = :__temporal_illegal_call_tracer
+
+          # Methods that inspect or set state on the caller's Ruby frame (including $_ for gets/readline) and would
+          # misbehave behind a Ruby-level wrapper
+          FRAME_SENSITIVE_METHODS = %i[
+            eval binding local_variables block_given? iterator? caller caller_locations __method__ __callee__ __dir__
+            require_relative gets readline
+          ].freeze
+
           def self.frozen_validated_illegal_calls(illegal_calls)
             illegal_calls.to_h do |key, val|
               raise TypeError, 'Invalid illegal call map, top-level key must be a String' unless key.is_a?(String)
@@ -50,14 +59,6 @@ module Temporalio
               [key.frozen? ? key : key.dup.freeze, fixed_val]
             end.freeze
           end
-
-          FIBER_KEY = :__temporal_illegal_call_tracer
-
-          # Methods that inspect the caller's Ruby frame and would misbehave behind a Ruby-level wrapper
-          FRAME_SENSITIVE_METHODS = %i[
-            eval binding local_variables block_given? iterator? caller caller_locations __method__ __callee__ __dir__
-            require_relative
-          ].freeze
 
           @install_mutex = Mutex.new
           @wanted = {} # Hash[String, true | Hash[Symbol, true]], true means all methods
@@ -127,22 +128,25 @@ module Temporalio
 
               wrapper = @wrapper_modules[target] ||= Module.new.tap { |m| target.prepend(m) }
               return if wrapper.method_defined?(name, false) || wrapper.private_method_defined?(name, false)
-              # Methods with names that cannot be written in def syntax are skipped; define_method blocks are not
-              # Ractor-shareable
-              return unless name.match?(/\A(?:[A-Za-z_][A-Za-z0-9_]*[?!=]?|\[\]=?)\z/)
 
               id = @entries.size
-              @entries << [mod.name.to_s.freeze, name].freeze
-              arity = target.instance_method(name).arity
+              method = target.instance_method(name)
               # A real parameter list lets YJIT optimize the super call; argument forwarding costs ~30ns more per call
-              params, args = if arity >= 0 && arity <= 8
-                               a = Array.new(arity) { |i| "a#{i}" }
+              params, args = if method.arity.between?(0, 8) && method.parameters.all? { |(t, _)| t == :req }
+                               a = Array.new(method.arity) { |i| "a#{i}" }
                                [(a + ['&']).join(', '), a.join(', ')]
                              else
                                ['...', '...']
                              end
               check_args = args.empty? ? '' : ", #{args}"
+              # String eval instead of define_method keeps wrappers Ractor-safe and ~2x cheaper
               wrapper.module_eval(<<~RUBY, __FILE__, __LINE__ + 1)
+                # def sleep(...)
+                #   if (__temporal_tracer = ::Fiber[:__temporal_illegal_call_tracer])
+                #     __temporal_tracer.check(12, self, ...)
+                #   end
+                #   super
+                # end
                 def #{name}(#{params})
                   if (__temporal_tracer = ::Fiber[:#{FIBER_KEY}])
                     __temporal_tracer.check(#{id}, self#{check_args})
@@ -150,11 +154,15 @@ module Temporalio
                   super
                 end
               RUBY
+              @entries << [mod.name.to_s.freeze, name].freeze
               if target.private_method_defined?(name, false)
                 wrapper.send(:private, name)
               elsif target.protected_method_defined?(name, false)
                 wrapper.send(:protected, name)
               end
+            rescue SyntaxError
+              # Names not expressible with def are left unwrapped since define_method blocks are not Ractor-shareable
+              nil
             end
           end
 

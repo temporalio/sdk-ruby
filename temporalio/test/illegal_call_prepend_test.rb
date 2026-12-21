@@ -24,7 +24,7 @@ class IllegalCallPrependTest < Test
         Temporalio::Workflow::Unsafe.illegal_call_tracing_disabled { Temporalio::Workflow.sleep(0.01) }
         future.wait
       when 'eval'
-        eval('1 + 1') # rubocop:disable Style/EvalWithLocation, Security/Eval
+        eval('1 + 1') # rubocop:disable Style/EvalWithLocation
       when 'late_required'
         Object.const_get('IllegalCallPrependLate').new.go
       when 'custom_validator'
@@ -84,8 +84,8 @@ class IllegalCallPrependTest < Test
 
   def test_eval_still_works_and_is_not_checked
     run_scenario(ScenarioWorkflow, 'eval') { |handle| assert_equal 2, handle.result }
-    x = 5
-    assert_equal 5, eval('x') # rubocop:disable Style/EvalWithLocation, Security/Eval
+    x = 5 # rubocop:disable Lint/UselessAssignment
+    assert_equal 5, eval('x') # rubocop:disable Style/EvalWithLocation
   end
 
   def test_custom_validator_receives_args
