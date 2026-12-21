@@ -89,7 +89,10 @@ options = { objs: 1_000_000, activations: 200, mode: 'default', replays: 3, outs
 OptionParser.new do |opts|
   opts.on('--objs N', Integer, 'Extra live heap objects (ballast)') { |v| options[:objs] = v }
   opts.on('--activations N', Integer, 'Sequential local activities in workflow') { |v| options[:activations] = v }
-  opts.on('--mode MODE', %w[default off], 'Illegal call config: default or off') { |v| options[:mode] = v }
+  opts.on('--mode MODE', %w[default off approach_c approach_c_per_act],
+          'Illegal call config: default, off, approach_c, approach_c_per_act') do |v|
+    options[:mode] = v
+  end
   opts.on('--replays N', Integer, 'Replay repetitions') { |v| options[:replays] = v }
   opts.on('--outside-iterations N', Integer, 'Iterations for outside-workflow call cost') do |v|
     options[:outside_iterations] = v
@@ -98,6 +101,14 @@ OptionParser.new do |opts|
 end.parse!
 
 illegal_workflow_calls = options[:mode] == 'off' ? {} : Temporalio::Worker.default_illegal_workflow_calls
+worker_tracing = case options[:mode]
+                 when 'default' then :trace
+                 when 'approach_c', 'approach_c_per_act' then :auto
+                 else :off
+                 end
+static_check = %w[approach_c approach_c_per_act].include?(options[:mode]) ? :warn : :off
+replayer_single_enable = options[:mode] == 'approach_c'
+
 logger = Logger.new($stderr, level: Logger::WARN)
 dev_server_existing_path = ENV.fetch('TEMPORAL_CLI_PATH', nil) || `which temporal`.strip
 dev_server_existing_path = nil if dev_server_existing_path.empty?
@@ -106,9 +117,16 @@ result = { ruby: RUBY_DESCRIPTION, yjit: defined?(RubyVM::YJIT) && RubyVM::YJIT.
 
 Temporalio::Testing::WorkflowEnvironment.start_local(logger:, dev_server_existing_path:) do |env|
   task_queue = "tq-#{SecureRandom.uuid}"
+  # For approach_c modes, use a non-test client to simulate a production worker (illegal_call_tracing: :auto -> off)
+  worker_client = if %w[approach_c approach_c_per_act].include?(options[:mode])
+                    Temporalio::Client.new(**env.client.options.to_h)
+                  else
+                    env.client
+                  end
   worker = Temporalio::Worker.new(
-    client: env.client, task_queue:, workflows: [IllegalCallBench::BenchWorkflow],
-    activities: [IllegalCallBench::NoopActivity], illegal_workflow_calls:, logger:
+    client: worker_client, task_queue:, workflows: [IllegalCallBench::BenchWorkflow],
+    activities: [IllegalCallBench::NoopActivity], illegal_workflow_calls:,
+    illegal_call_tracing: worker_tracing, static_illegal_call_check: static_check, logger:
   )
   worker.run do
     # Warm up worker/workflow code paths before adding ballast
@@ -127,10 +145,12 @@ Temporalio::Testing::WorkflowEnvironment.start_local(logger:, dev_server_existin
     result[:live_ms_per_activation] = (live_secs * 1000 / options[:activations]).round(3)
 
     result[:bystander_iter_per_sec] = IllegalCallBench.bystander_iter_per_sec(2).round(1)
+    result[:live_outside_ns_per_call] = IllegalCallBench.measure_outside(options[:outside_iterations])
 
     history = handle.fetch_history
     replayer = Temporalio::Worker::WorkflowReplayer.new(
-      workflows: [IllegalCallBench::BenchWorkflow], illegal_workflow_calls:, logger:
+      workflows: [IllegalCallBench::BenchWorkflow], illegal_workflow_calls:,
+      single_enable_tracer: replayer_single_enable, logger:
     )
     replayer.replay_workflow(history) # warm
     replay_times = Array.new(options[:replays]) do

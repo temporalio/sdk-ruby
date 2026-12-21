@@ -30,6 +30,7 @@ module Temporalio
         :identity,
         :logger,
         :illegal_workflow_calls,
+        :single_enable_tracer,
         :workflow_failure_exception_types,
         :workflow_payload_codec_thread_pool,
         :unsafe_workflow_io_enabled,
@@ -94,6 +95,7 @@ module Temporalio
         identity: nil,
         logger: Logger.new($stdout, level: Logger::WARN),
         illegal_workflow_calls: Worker.default_illegal_workflow_calls,
+        single_enable_tracer: true,
         workflow_failure_exception_types: [],
         workflow_payload_codec_thread_pool: nil,
         unsafe_workflow_io_enabled: false,
@@ -112,6 +114,7 @@ module Temporalio
           identity:,
           logger:,
           illegal_workflow_calls:,
+          single_enable_tracer:,
           workflow_failure_exception_types:,
           workflow_payload_codec_thread_pool:,
           unsafe_workflow_io_enabled:,
@@ -253,6 +256,15 @@ module Temporalio
             )
           )
 
+          # Build a single shared tracer for replay when single_enable_tracer is enabled so TracePoint#enable
+          # only runs once per replay instead of once per activation.
+          if options.single_enable_tracer && options.illegal_workflow_calls && !options.illegal_workflow_calls.empty?
+            validated_calls = Internal::Worker::WorkflowInstance::IllegalCallTracer.frozen_validated_illegal_calls(
+              options.illegal_workflow_calls
+            )
+            @shared_tracer = Internal::Worker::WorkflowInstance::IllegalCallTracer.new(validated_calls)
+          end
+
           # Create the workflow worker
           @workflow_worker = Internal::Worker::WorkflowWorker.new(
             bridge_worker: @bridge_worker,
@@ -267,6 +279,7 @@ module Temporalio
             workflow_interceptors: options.interceptors.grep(Interceptor::Workflow),
             disable_eager_activity_execution: false,
             illegal_workflow_calls: options.illegal_workflow_calls,
+            shared_tracer: @shared_tracer,
             workflow_failure_exception_types: options.workflow_failure_exception_types,
             workflow_payload_codec_thread_pool: options.workflow_payload_codec_thread_pool,
             unsafe_workflow_io_enabled: options.unsafe_workflow_io_enabled,
@@ -300,38 +313,46 @@ module Temporalio
           @running = true
           @last_workflow_remove_job = nil
           begin
-            @bridge_replayer.push_history(
-              history.workflow_id, Api::History::V1::History.new(events: history.events).to_proto
-            )
+            run_loop = proc do
+              @bridge_replayer.push_history(
+                history.workflow_id, Api::History::V1::History.new(events: history.events).to_proto
+              )
 
-            # Process events until workflow complete and all completions submitted to core have finished.
-            until @last_workflow_remove_job && workflow_activation_work_drained?
-              event = @runner.next_event
-              case event
-              when Internal::Worker::MultiRunner::Event::PollSuccess
-                @pending_workflow_activations += 1
-                @workflow_worker.handle_activation(
-                  runner: @runner,
-                  activation: Internal::Bridge::Api::WorkflowActivation::WorkflowActivation.decode(event.bytes),
-                  decoded: false
-                )
-              when Internal::Worker::MultiRunner::Event::WorkflowActivationDecoded
-                @workflow_worker.handle_activation(runner: @runner, activation: event.activation, decoded: true)
-              when Internal::Worker::MultiRunner::Event::WorkflowActivationComplete
-                if @workflow_worker.handle_activation_complete(
-                  runner: @runner,
-                  activation_completion: event.activation_completion,
-                  encoded: event.encoded,
-                  completion_complete_queue: event.completion_complete_queue
-                )
-                  @pending_workflow_activations -= 1
-                  @pending_workflow_activation_completions += 1
+              # Process events until workflow complete and all completions submitted to core have finished.
+              until @last_workflow_remove_job && workflow_activation_work_drained?
+                event = @runner.next_event
+                case event
+                when Internal::Worker::MultiRunner::Event::PollSuccess
+                  @pending_workflow_activations += 1
+                  @workflow_worker.handle_activation(
+                    runner: @runner,
+                    activation: Internal::Bridge::Api::WorkflowActivation::WorkflowActivation.decode(event.bytes),
+                    decoded: false
+                  )
+                when Internal::Worker::MultiRunner::Event::WorkflowActivationDecoded
+                  @workflow_worker.handle_activation(runner: @runner, activation: event.activation, decoded: true)
+                when Internal::Worker::MultiRunner::Event::WorkflowActivationComplete
+                  if @workflow_worker.handle_activation_complete(
+                    runner: @runner,
+                    activation_completion: event.activation_completion,
+                    encoded: event.encoded,
+                    completion_complete_queue: event.completion_complete_queue
+                  )
+                    @pending_workflow_activations -= 1
+                    @pending_workflow_activation_completions += 1
+                  end
+                when Internal::Worker::MultiRunner::Event::WorkflowActivationCompletionComplete
+                  @pending_workflow_activation_completions -= 1
+                else
+                  raise "Unexpected event: #{event}"
                 end
-              when Internal::Worker::MultiRunner::Event::WorkflowActivationCompletionComplete
-                @pending_workflow_activation_completions -= 1
-              else
-                raise "Unexpected event: #{event}"
               end
+            end
+
+            if @shared_tracer
+              @shared_tracer.enable_for_session(&run_loop)
+            else
+              run_loop.call
             end
 
             # Create exception if removal is due to error

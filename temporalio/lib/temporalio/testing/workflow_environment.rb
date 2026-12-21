@@ -241,6 +241,7 @@ module Temporalio
       # @param client [Client] Client to existing server.
       def initialize(client)
         @client = client
+        @client._test_environment = true
       end
 
       # Shutdown this workflow environment.

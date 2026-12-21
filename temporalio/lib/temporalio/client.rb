@@ -214,6 +214,9 @@ module Temporalio
     # @return [Options] Frozen options for this client which has the same attributes as {initialize}.
     attr_reader :options
 
+    # @!visibility private
+    attr_accessor :_test_environment
+
     # Create a client from an existing connection. Most users will prefer {connect} instead. Parameters here match
     # {Options} returned from {options} by intention so options can be dup'd, altered, and splatted to create a new
     # client.

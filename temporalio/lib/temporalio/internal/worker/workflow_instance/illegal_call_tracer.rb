@@ -130,6 +130,16 @@ module Temporalio
             end
           end
 
+          def enable_for_session
+            @session_enabled = true
+            @tracepoint.enable
+            yield
+          ensure
+            @tracepoint.disable
+            @enabled_thread = nil
+            @session_enabled = false
+          end
+
           def enable(&block)
             # This is not reentrant and not expected to be called as such. We've seen leaking issues in Ruby 3.2 where
             # the TracePoint inadvertently remains enabled even for threads that it was not started on. So we will check
@@ -137,10 +147,18 @@ module Temporalio
             # disable_temporarily for more details.
 
             @enabled_thread = Thread.current
-            @tracepoint.enable do
-              block.call
-            ensure
-              @enabled_thread = nil
+            if @session_enabled
+              begin
+                block.call
+              ensure
+                @enabled_thread = nil
+              end
+            else
+              @tracepoint.enable do
+                block.call
+              ensure
+                @enabled_thread = nil
+              end
             end
           end
 

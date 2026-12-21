@@ -94,7 +94,7 @@ module Temporalio
           unsafe_workflow_io_enabled:,
           patch_activation_callback:,
           debug_mode:,
-          assert_valid_local_activity:, on_eviction: nil
+          assert_valid_local_activity:, on_eviction: nil, shared_tracer: nil
         )
           @executor = workflow_executor
 
@@ -146,6 +146,7 @@ module Temporalio
             illegal_calls: WorkflowInstance::IllegalCallTracer.frozen_validated_illegal_calls(
               illegal_workflow_calls || {}
             ),
+            shared_tracer:,
             namespace:,
             task_queue:,
             disable_eager_activity_execution:,
@@ -521,7 +522,7 @@ module Temporalio
 
         class State
           attr_reader :workflow_definitions, :bridge_worker, :logger, :metric_meter, :data_converter, :deadlock_timeout,
-                      :illegal_calls, :namespace, :task_queue, :disable_eager_activity_execution,
+                      :illegal_calls, :shared_tracer, :namespace, :task_queue, :disable_eager_activity_execution,
                       :workflow_interceptors, :workflow_failure_exception_types, :unsafe_workflow_io_enabled,
                       :patch_activation_callback, :assert_valid_local_activity
 
@@ -531,7 +532,7 @@ module Temporalio
             workflow_definitions:, bridge_worker:, logger:, metric_meter:, data_converter:, deadlock_timeout:,
             illegal_calls:, namespace:, task_queue:, disable_eager_activity_execution:,
             workflow_interceptors:, workflow_failure_exception_types:, unsafe_workflow_io_enabled:,
-            patch_activation_callback:, assert_valid_local_activity:
+            patch_activation_callback:, assert_valid_local_activity:, shared_tracer: nil
           )
             @workflow_definitions = workflow_definitions
             @bridge_worker = bridge_worker
@@ -540,6 +541,7 @@ module Temporalio
             @data_converter = data_converter
             @deadlock_timeout = deadlock_timeout
             @illegal_calls = illegal_calls
+            @shared_tracer = shared_tracer
             @namespace = namespace
             @task_queue = task_queue
             @disable_eager_activity_execution = disable_eager_activity_execution

@@ -68,9 +68,11 @@ module Temporalio
         def initialize(details)
           # Initialize general state
           @context = Context.new(self)
-          if details.illegal_calls && !details.illegal_calls.empty?
-            @tracer = IllegalCallTracer.new(details.illegal_calls)
-          end
+          @tracer = if details.shared_tracer
+                      details.shared_tracer
+                    elsif details.illegal_calls && !details.illegal_calls.empty?
+                      IllegalCallTracer.new(details.illegal_calls)
+                    end
           @logger = ReplaySafeLogger.new(logger: details.logger, instance: self)
           @logger.scoped_values_getter = proc { scoped_logger_info }
           @runtime_metric_meter = details.metric_meter

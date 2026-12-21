@@ -10,6 +10,7 @@ require 'temporalio/internal/metrics_payload_cache'
 require 'temporalio/internal/namespaced_payload_cache'
 require 'temporalio/internal/proto_utils'
 require 'temporalio/internal/worker/activity_worker'
+require 'temporalio/internal/worker/illegal_call_static_analyzer'
 require 'temporalio/internal/worker/multi_runner'
 require 'temporalio/internal/worker/workflow_instance'
 require 'temporalio/internal/worker/workflow_worker'
@@ -67,6 +68,8 @@ module Temporalio
       :graceful_shutdown_period,
       :disable_eager_activity_execution,
       :illegal_workflow_calls,
+      :illegal_call_tracing,
+      :static_illegal_call_check,
       :workflow_failure_exception_types,
       :workflow_payload_codec_thread_pool,
       :unsafe_workflow_io_enabled,
@@ -490,6 +493,8 @@ module Temporalio
       graceful_shutdown_period: 0,
       disable_eager_activity_execution: false,
       illegal_workflow_calls: Worker.default_illegal_workflow_calls,
+      illegal_call_tracing: :auto,
+      static_illegal_call_check: :warn,
       workflow_failure_exception_types: [],
       workflow_payload_codec_thread_pool: nil,
       unsafe_workflow_io_enabled: false,
@@ -535,6 +540,8 @@ module Temporalio
         graceful_shutdown_period:,
         disable_eager_activity_execution:,
         illegal_workflow_calls:,
+        illegal_call_tracing:,
+        static_illegal_call_check:,
         workflow_failure_exception_types:,
         workflow_payload_codec_thread_pool:,
         unsafe_workflow_io_enabled:,
@@ -578,6 +585,24 @@ module Temporalio
         @options.workflows,
         should_enforce_versioning_behavior:
       )
+
+      # Static check runs once at worker creation over workflow class ASTs before bridge registration.
+      if %i[warn raise].include?(@options.static_illegal_call_check) &&
+         !@options.workflows.empty? &&
+         @options.illegal_workflow_calls && !@options.illegal_workflow_calls.empty?
+        violations = Internal::Worker::IllegalCallStaticAnalyzer.new(
+          illegal_calls: @options.illegal_workflow_calls
+        ).analyze(workflow_definitions.values)
+        unless violations.empty?
+          if @options.static_illegal_call_check == :raise
+            raise Workflow::NondeterminismError,
+                  "Static illegal workflow call check found #{violations.size} violation(s):\n" \
+                  "#{violations.join("\n")}"
+          else
+            violations.each { |v| @options.logger.warn("Static illegal workflow call check: #{v}") }
+          end
+        end
+      end
       nondeterminism_as_workflow_fail, nondeterminism_as_workflow_fail_for_types =
         Internal::Worker::WorkflowWorker.bridge_workflow_failure_exception_type_options(
           workflow_failure_exception_types: @options.workflow_failure_exception_types,
@@ -639,6 +664,18 @@ module Temporalio
                                                                 bridge_worker: @bridge_worker)
       end
       unless @options.workflows.empty?
+        enable_runtime_tracing = case @options.illegal_call_tracing
+                                 when :auto
+                                   @options.client._test_environment ? true : false
+                                 when :trace, true
+                                   true
+                                 when :off, false
+                                   false
+                                 else
+                                   raise ArgumentError,
+                                         "Invalid illegal_call_tracing: #{@options.illegal_call_tracing.inspect}"
+                                 end
+
         @workflow_worker = Internal::Worker::WorkflowWorker.new(
           bridge_worker: @bridge_worker,
           namespace: @options.client.namespace,
@@ -651,7 +688,7 @@ module Temporalio
           metric_meter: @options.client.connection.options.runtime.metric_meter,
           workflow_interceptors: @workflow_interceptors,
           disable_eager_activity_execution: @options.disable_eager_activity_execution,
-          illegal_workflow_calls: @options.illegal_workflow_calls,
+          illegal_workflow_calls: enable_runtime_tracing ? @options.illegal_workflow_calls : {},
           workflow_failure_exception_types: @options.workflow_failure_exception_types,
           workflow_payload_codec_thread_pool: @options.workflow_payload_codec_thread_pool,
           unsafe_workflow_io_enabled: @options.unsafe_workflow_io_enabled,
