@@ -2416,7 +2416,9 @@ class WorkerWorkflowTest < Test
                      'Starts a second local server to verify worker client replacement.'
   def test_worker_client_replacement
     # Create a second ephemeral server and start workflow on both servers
-    Temporalio::Testing::WorkflowEnvironment.start_local do |env2|
+    Temporalio::Testing::WorkflowEnvironment.start_local(
+      dev_server_extra_args: ['--dynamic-config-value', 'frontend.enableCancelWorkerPollsOnShutdown=true']
+    ) do |env2|
       # Start both workflows on different servers
       task_queue = "tq-#{SecureRandom.uuid}"
       handle1 = env.client.start_workflow(WorkerClientReplacementWorkflow, id: "wf-#{SecureRandom.uuid}", task_queue:)
