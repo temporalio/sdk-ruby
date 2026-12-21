@@ -113,20 +113,37 @@ module Temporalio
           private
 
           def run
-            loop do
-              work = @queue.pop
-              if work.is_a?(Exception)
-                Warning.warn("Failed activation: #{work}")
-              elsif work.is_a?(Array)
-                case work.first
-                when :shutdown
-                  return
-                when :activate
-                  activate(work[1], work[2], &work[3])
+            tracer_cls = Internal::Worker::WorkflowInstance::IllegalCallTracer
+            thread_tracer = tracer_cls::ThreadTracer.new(Thread.current)
+            tracer_cls.register_thread_tracer(Thread.current, thread_tracer)
+            begin
+              loop do
+                work = if tracer_cls.mode == :amortized && thread_tracer.tracepoint_enabled?
+                         popped = @queue.pop(timeout: tracer_cls.amortized_idle_timeout)
+                         if popped.nil?
+                           thread_tracer.disable_tracepoint!
+                           next
+                         end
+                         popped
+                       else
+                         @queue.pop
+                       end
+                if work.is_a?(Exception)
+                  Warning.warn("Failed activation: #{work}")
+                elsif work.is_a?(Array)
+                  case work.first
+                  when :shutdown
+                    return
+                  when :activate
+                    activate(work[1], work[2], &work[3])
+                  end
                 end
+              rescue Exception => e # rubocop:disable Lint/RescueException
+                Warning.warn("Unexpected failure during run: #{e.full_message}")
               end
-            rescue Exception => e # rubocop:disable Lint/RescueException
-              Warning.warn("Unexpected failure during run: #{e.full_message}")
+            ensure
+              thread_tracer.disable_tracepoint!
+              tracer_cls.unregister_thread_tracer(Thread.current)
             end
           end
 
