@@ -23,6 +23,7 @@ require_relative '../lib/temporalio/workflow'
 
 require 'json'
 require 'logger'
+require 'monitor'
 require 'optparse'
 require 'securerandom'
 
@@ -75,6 +76,8 @@ module IllegalCallBench
       'File.exist?' => -> { File.exist?('/nonexistent') },
       'Thread::Mutex#synchronize' => (m = Thread::Mutex.new
                                       -> { m.synchronize { nil } }),
+      'Monitor#synchronize' => (mon = Monitor.new
+                                -> { mon.synchronize { nil } }),
       'Array#map(baseline)' => -> { [1].map { |x| x } }
     }.transform_values do |fn|
       fn.call

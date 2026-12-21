@@ -55,7 +55,7 @@ module Temporalio
               cond_result = nil
               @wait_conditions.each do |seq, cond|
                 # Evaluate condition or skip if not true
-                next unless (cond_result = cond.first.call)
+                next unless (cond_result = @instance.with_illegal_call_tracing { cond.first.call })
 
                 # There have been reports of this fiber being completed already, so we make sure not to process if it
                 # has, but we still delete it
@@ -170,7 +170,7 @@ module Temporalio
             end
 
             fiber = Fiber.new do
-              block.call
+              @instance.with_illegal_call_tracing(&block)
             ensure
               @fibers.delete(Fiber.current)
             end

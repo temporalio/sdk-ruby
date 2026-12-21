@@ -297,10 +297,13 @@ class DeadlockTest < Test
         Thread.list.any? do |thread|
           next false if thread == Thread.current
 
-          thread.backtrace_locations&.any? do |location|
-            location.path.end_with?('/google/protobuf/internal/object_cache.rb') &&
-              location.label.include?('synchronize')
+          # Mutex#synchronize may be behind an illegal call wrapper frame, so the C frame need not carry the
+          # object_cache.rb path
+          locations = thread.backtrace_locations || []
+          object_cache_index = locations.index do |location|
+            location.path.end_with?('/google/protobuf/internal/object_cache.rb')
           end
+          object_cache_index && locations[0..object_cache_index].any? { |l| l.label.include?('synchronize') }
         end,
         'Expected a workflow thread to block on protobuf ObjectCache mutex'
       )

@@ -8,7 +8,7 @@ module Temporalio
   module Internal
     module Worker
       class WorkflowInstance
-        # Class that installs {::TracePoint} to disallow illegal calls.
+        # Class that wraps known-illegal methods to disallow calling them from workflow fibers.
         class IllegalCallTracer
           def self.frozen_validated_illegal_calls(illegal_calls)
             illegal_calls.to_h do |key, val|
@@ -51,110 +51,178 @@ module Temporalio
             end.freeze
           end
 
-          # Illegal calls are Hash[String, :all | Hash[Symbol, Bool]]
-          def initialize(illegal_calls)
-            @tracepoint = TracePoint.new(:call, :c_call) do |tp|
-              # Manual check for proper thread since we have seen issues in Ruby 3.2 where it leaks
-              next unless Thread.current == @enabled_thread
+          FIBER_KEY = :__temporal_illegal_call_tracer
 
-              cls = tp.defined_class
-              next unless cls.is_a?(Module)
+          # Methods that inspect the caller's Ruby frame and would misbehave behind a Ruby-level wrapper
+          FRAME_SENSITIVE_METHODS = %i[
+            eval binding local_variables block_given? iterator? caller caller_locations __method__ __callee__ __dir__
+            require_relative
+          ].freeze
 
-              # Extract the class name from the defined class. This is more difficult than it seems because you have to
-              # resolve the attached object of the singleton class. But in older Ruby (at least <= 3.1), the singleton
-              # class of things like `Date` does not have `attached_object` so you have to fall back in these rare cases
-              # to parsing the string output. Reaching the string parsing component is rare, so this should not have
-              # significant performance impact.
-              class_name = if cls.singleton_class?
-                             if cls.respond_to?(:attached_object)
-                               cls = cls.attached_object # steep:ignore
-                               next unless cls.is_a?(Module)
+          @install_mutex = Mutex.new
+          @wanted = {} # Hash[String, true | Hash[Symbol, true]], true means all methods
+          @wrapper_modules = {} # Hash[Module, Module]
+          @entries = [] # Array[[String, Symbol]] indexed by wrapper ID
+          @loaded_features_size = -1
 
-                               cls.name.to_s
-                             else
-                               cls.to_s.delete_prefix('#<Class:').delete_suffix('>')
-                             end
-                           else
-                             cls.name.to_s
-                           end
+          class << self
+            attr_reader :entries
 
-              # Check if the call is considered illegal
-              vals = illegal_calls[class_name]
-              invalid_suffix =
-                case vals
-                when :all
-                  ''
-                when Temporalio::Worker::IllegalWorkflowCallValidator
-                  disable_temporarily do
-                    vals.block.call(Temporalio::Worker::IllegalWorkflowCallValidator::CallInfo.new(
-                                      class_name:,
-                                      method_name: tp.callee_id || :__unknown__,
-                                      trace_point: tp
-                                    ))
-                    nil
-                  rescue Exception => e # rubocop:disable Lint/RescueException
-                    # Errors that invalidate the whole workflow task (e.g. an async DeadlockError landing while the
-                    # validator runs) must propagate with their class intact so they fail the task instead of being
-                    # flattened into a NondeterminismError message that futures may store
-                    raise if e.is_a?(Internal::WorkflowTaskFailureError)
+            # Globally and irreversibly wrap every method referenced by the given illegal calls so that, from then on,
+            # calls are checked whenever the calling fiber has a tracer set.
+            def install(illegal_calls)
+              @install_mutex.synchronize do
+                illegal_calls.each do |class_name, vals|
+                  if vals.is_a?(Hash)
+                    existing = @wanted[class_name]
+                    next if existing == true
 
-                    ", reason: #{e}"
-                  end
-                else
-                  per_method = vals&.[](tp.callee_id || :__unknown__)
-                  case per_method
-                  when true
-                    ''
-                  when Temporalio::Worker::IllegalWorkflowCallValidator
-                    disable_temporarily do
-                      per_method.block.call(Temporalio::Worker::IllegalWorkflowCallValidator::CallInfo.new(
-                                              class_name:,
-                                              method_name: tp.callee_id || :__unknown__,
-                                              trace_point: tp
-                                            ))
-                      nil
-                    rescue Exception => e # rubocop:disable Lint/RescueException
-                      # See workflow-task-failure comment on the class-level validator rescue above
-                      raise if e.is_a?(Internal::WorkflowTaskFailureError)
-
-                      ", reason: #{e}"
-                    end
+                    existing = (@wanted[class_name] = {}) unless existing.is_a?(Hash)
+                    vals.each_key { |name| existing[name] = true }
+                  else
+                    @wanted[class_name] = true
                   end
                 end
-              if invalid_suffix
-                raise Workflow::NondeterminismError,
-                      "Cannot access #{class_name} #{tp.callee_id} from inside a " \
-                      "workflow#{invalid_suffix}. If this is known to be safe, the code can be run in " \
-                      'a Temporalio::Workflow::Unsafe.illegal_call_tracing_disabled block.'
+                refresh_locked
+              end
+            end
+
+            # Classes/methods may be defined by code loaded after install. Rescanning on every load is expensive, so
+            # this only rescans when the set of loaded features has changed.
+            def refresh_if_needed
+              return if $LOADED_FEATURES.size == @loaded_features_size
+
+              @install_mutex.synchronize { refresh_locked }
+            end
+
+            private
+
+            def refresh_locked
+              @loaded_features_size = $LOADED_FEATURES.size
+              @wanted.each do |class_name, names|
+                mod = resolve_module(class_name)
+                next unless mod
+
+                [mod, mod.singleton_class].each do |target|
+                  own = target.instance_methods(false) + target.private_instance_methods(false)
+                  own &= names.keys if names.is_a?(Hash)
+                  own.each { |name| wrap(target, mod, name) }
+                end
+              end
+            end
+
+            def resolve_module(class_name)
+              mod = Object
+              class_name.split('::').each do |part|
+                return nil unless mod.const_defined?(part, false) && !mod.autoload?(part)
+
+                mod = mod.const_get(part, false)
+                return nil unless mod.is_a?(Module)
+              end
+              mod.name ? mod : nil
+            end
+
+            def wrap(target, mod, name)
+              return if FRAME_SENSITIVE_METHODS.include?(name)
+
+              wrapper = @wrapper_modules[target] ||= Module.new.tap { |m| target.prepend(m) }
+              return if wrapper.method_defined?(name, false) || wrapper.private_method_defined?(name, false)
+              # Methods with names that cannot be written in def syntax are skipped; define_method blocks are not
+              # Ractor-shareable
+              return unless name.match?(/\A(?:[A-Za-z_][A-Za-z0-9_]*[?!=]?|\[\]=?)\z/)
+
+              id = @entries.size
+              @entries << [mod.name.to_s.freeze, name].freeze
+              arity = target.instance_method(name).arity
+              # A real parameter list lets YJIT optimize the super call; argument forwarding costs ~30ns more per call
+              params, args = if arity >= 0 && arity <= 8
+                               a = Array.new(arity) { |i| "a#{i}" }
+                               [(a + ['&']).join(', '), a.join(', ')]
+                             else
+                               ['...', '...']
+                             end
+              check_args = args.empty? ? '' : ", #{args}"
+              wrapper.module_eval(<<~RUBY, __FILE__, __LINE__ + 1)
+                def #{name}(#{params})
+                  if (__temporal_tracer = ::Fiber[:#{FIBER_KEY}])
+                    __temporal_tracer.check(#{id}, self#{check_args})
+                  end
+                  super
+                end
+              RUBY
+              if target.private_method_defined?(name, false)
+                wrapper.send(:private, name)
+              elsif target.protected_method_defined?(name, false)
+                wrapper.send(:protected, name)
               end
             end
           end
 
-          def enable(&block)
-            # This is not reentrant and not expected to be called as such. We've seen leaking issues in Ruby 3.2 where
-            # the TracePoint inadvertently remains enabled even for threads that it was not started on. So we will check
-            # the thread ourselves. We also use the "enabled thread" concept for disabling checks too, see
-            # disable_temporarily for more details.
-
-            @enabled_thread = Thread.current
-            @tracepoint.enable do
-              block.call
-            ensure
-              @enabled_thread = nil
-            end
+          # Illegal calls are Hash[String, :all | Hash[Symbol, Bool]]
+          def initialize(illegal_calls)
+            @illegal_calls = illegal_calls
           end
 
-          def disable_temporarily(&)
-            # An earlier version of this used @tracepoint.disable, but in some versions of Ruby, the observed behavior
-            # is confusingly not reentrant or at least not predictable. Therefore, instead of calling
-            # @tracepoint.disable, we are just unsetting the enabled thread. This means the tracer is still running, but
-            # no checks are performed. This is effectively a no-op if tracing was never enabled.
+          def check(id, receiver, *args, **kwargs)
+            class_name, method_name = IllegalCallTracer.entries[id]
+            vals = @illegal_calls[class_name]
+            validator = case vals
+                        when nil
+                          return
+                        when :all
+                          nil
+                        when Temporalio::Worker::IllegalWorkflowCallValidator
+                          vals
+                        else
+                          per_method = vals[method_name]
+                          return unless per_method
 
-            previous_thread = @enabled_thread
-            @enabled_thread = nil
+                          per_method == true ? nil : per_method
+                        end
+            invalid_suffix = if validator
+                               disable_temporarily do
+                                 validator.block.call(Temporalio::Worker::IllegalWorkflowCallValidator::CallInfo.new(
+                                                        class_name:, method_name:, trace_point: nil, receiver:, args:,
+                                                        kwargs:
+                                                      ))
+                                 return
+                               rescue Exception => e # rubocop:disable Lint/RescueException
+                                 # Errors that invalidate the whole workflow task (e.g. an async DeadlockError landing
+                                 # while the validator runs) must propagate with their class intact so they fail the
+                                 # task instead of being flattened into a NondeterminismError message that futures may
+                                 # store
+                                 raise if e.is_a?(Internal::WorkflowTaskFailureError)
+
+                                 ", reason: #{e}"
+                               end
+                             else
+                               ''
+                             end
+            raise Workflow::NondeterminismError,
+                  "Cannot access #{class_name} #{method_name} from inside a " \
+                  "workflow#{invalid_suffix}. If this is known to be safe, the code can be run in " \
+                  'a Temporalio::Workflow::Unsafe.illegal_call_tracing_disabled block.'
+          end
+
+          # Checks only apply to the current fiber, and fibers it creates, while this tracer is set
+          def enable
+            previous = Fiber[FIBER_KEY]
+            Fiber[FIBER_KEY] = self
             yield
           ensure
-            @enabled_thread = previous_thread
+            Fiber[FIBER_KEY] = previous
+          end
+
+          def disable_temporarily
+            previous = Fiber[FIBER_KEY]
+            return yield unless previous
+
+            Fiber[FIBER_KEY] = nil
+            begin
+              yield
+            ensure
+              Fiber[FIBER_KEY] = previous
+            end
           end
         end
       end

@@ -145,7 +145,7 @@ module Temporalio
             # TODO(cretz): Make this more performant for the default set?
             illegal_calls: WorkflowInstance::IllegalCallTracer.frozen_validated_illegal_calls(
               illegal_workflow_calls || {}
-            ),
+            ).tap { |calls| WorkflowInstance::IllegalCallTracer.install(calls) unless calls.empty? },
             namespace:,
             task_queue:,
             disable_eager_activity_execution:,

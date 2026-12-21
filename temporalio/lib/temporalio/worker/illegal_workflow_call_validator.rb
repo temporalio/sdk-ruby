@@ -9,7 +9,10 @@ module Temporalio
       CallInfo = Data.define(
         :class_name,
         :method_name,
-        :trace_point
+        :trace_point,
+        :receiver,
+        :args,
+        :kwargs
       )
 
       # Call info passed to the validation block for each validation.
@@ -19,7 +22,14 @@ module Temporalio
       # @!attribute method_name
       #   @return [String] Method name being called.
       # @!attribute trace_point
-      #   @return [TracePoint] TracePoint instance for the call.
+      #   @return [nil] Always nil now that calls are no longer traced.
+      #   @deprecated Use {receiver}, {args}, and {kwargs} instead.
+      # @!attribute receiver
+      #   @return [Object] Receiver of the call.
+      # @!attribute args
+      #   @return [Array<Object>] Positional arguments of the call.
+      # @!attribute kwargs
+      #   @return [Hash<Symbol, Object>] Keyword arguments of the call.
       class CallInfo; end # rubocop:disable Lint/EmptyClass
 
       # @return [Array<IllegalWorkflowCallValidator>] Set of advanced validators for Time calls.
@@ -27,7 +37,7 @@ module Temporalio
         @default_time_validators ||= [
           # Do not consider initialize as invalid if year is present and not "true"
           IllegalWorkflowCallValidator.new(method_name: :initialize) do |info|
-            year_val = info.trace_point.binding&.local_variable_get(:year)
+            year_val = info.args.first
             raise 'can only use if passing string or explicit time info' unless year_val && year_val != true
           end,
           IllegalWorkflowCallValidator.new(method_name: :now) do

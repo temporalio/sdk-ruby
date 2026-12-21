@@ -205,8 +205,12 @@ module Temporalio
 
           # Apply jobs and run event loop
           begin
+            IllegalCallTracer.refresh_if_needed if @tracer
+
             # Create instance if it doesn't already exist
-            @instance ||= with_context_frozen(in_query_or_validator: false) { create_instance }
+            @instance ||= with_context_frozen(in_query_or_validator: false) do
+              with_illegal_call_tracing { create_instance }
+            end
 
             # Apply jobs
             activation.jobs.each { |job| apply(job) }
@@ -215,12 +219,7 @@ module Temporalio
             # the first activation)
             @primary_fiber ||= schedule(top_level: true) { run_workflow }
 
-            # Run the event loop in the tracer if it exists
-            if @tracer
-              @tracer.enable { @scheduler.run_until_all_yielded }
-            else
-              @scheduler.run_until_all_yielded
-            end
+            @scheduler.run_until_all_yielded
           rescue Exception => e # rubocop:disable Lint/RescueException
             on_top_level_exception(e)
           end
@@ -287,6 +286,14 @@ module Temporalio
         def now
           # Create each time
           ProtoUtils.timestamp_to_time(@now_timestamp) or raise 'Time unexpectedly not present'
+        end
+
+        def with_illegal_call_tracing(&)
+          if @tracer
+            @tracer.enable(&)
+          else
+            yield
+          end
         end
 
         def illegal_call_tracing_disabled(&)
