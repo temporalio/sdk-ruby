@@ -10,106 +10,41 @@ permissions:
   contents: read
 
 jobs:
-  build-lint-test:
-    strategy:
-      fail-fast: false
-      matrix:
-        # TODO(cretz): Enable ubuntu-24.04-arm when setup-ruby-and-rust supports it, see
-        # https://github.com/oxidize-rb/actions/issues/53
-        # 
-        # TODO(cretz): Enable x64-mingw-ucrt if we can figure out Windows issue, see
-        # https://github.com/temporalio/sdk-ruby/issues/172
-        os: [ubuntu-latest, macos-latest]
-        # Earliest and latest supported
-        rubyVersion: ["3.3", "4.0"]
-        # Opt-in FIPS build (aws-lc-rs); Linux only, the aws-lc-rs FIPS toolchain is not exercised on macOS.
-        fips: [false, true]
+  # Separate build dependencies let Linux tests and Cloud run before macOS or FIPS finish.
+  build-bridge-linux:
+    uses: ./.github/workflows/ci-build-bridge.yml
+    with:
+      os: ubuntu-latest
 
-        exclude:
-          - os: macos-latest
-            fips: true
+  build-bridge-macos:
+    uses: ./.github/workflows/ci-build-bridge.yml
+    with:
+      os: macos-latest
 
-        include:
-          - os: ubuntu-latest
-            rubyVersion: "4.0"
-            fips: false
-            checkTarget: true
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          submodules: recursive
+  build-bridge-fips:
+    uses: ./.github/workflows/ci-build-bridge.yml
+    with:
+      os: ubuntu-latest
+      fips: true
 
-      - name: Setup Ruby and Rust
-        uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
-        with:
-          ruby-version: ${{ matrix.rubyVersion }}
-          bundler-cache: true
-          cargo-cache: true
-          working-directory: ./temporalio
+  test-linux:
+    needs: build-bridge-linux
+    uses: ./.github/workflows/ci-test.yml
+    with:
+      os: ubuntu-latest
 
-      - name: Setup development tools
-        uses: ./.github/actions/setup-tools
-
-      - name: Install bundle
-        working-directory: ./temporalio
-        run: bundle install
-
-      - name: Check generated protos
-        if: ${{ matrix.checkTarget }}
-        working-directory: ./temporalio
-        run: |
-          bundle exec rake proto:check_generated
-
-      - name: Assert FIPS build links the validated aws-lc-rs module and not ring
-        if: ${{ matrix.fips }}
-        working-directory: ./temporalio
-        run: |
-          fips_tree() {
-            cargo tree -p temporalio_bridge --no-default-features --features fips -i "$1" 2>/dev/null
-          }
-
-          # The FIPS 140-3 validated module must actually be linked.
-          if [ -z "$(fips_tree aws-lc-fips-sys)" ]; then
-            echo "::error::aws-lc-fips-sys is absent from the FIPS dependency tree — the FIPS-validated module is not linked"
-            exit 1
-          fi
-          echo "aws-lc-fips-sys is present in the FIPS dependency tree"
-
-          # ring (non-FIPS) must not be linked.
-          if [ -n "$(fips_tree ring)" ]; then
-            echo "::error::ring is present in the FIPS dependency tree — TLS is not fully aws-lc-rs backed"
-            exit 1
-          fi
-          echo "ring is absent from the FIPS dependency tree"
-
-      - name: Lint, compile, test Ruby
-        working-directory: ./temporalio
-        # Timeout just in case there's a hanging part in rake
-        timeout-minutes: 20
-        env:
-          # Selects the FIPS-mode aws-lc-rs crypto backend for the `fips: true` matrix legs.
-          TEMPORALIO_FIPS: ${{ matrix.fips && '1' || '' }}
-
-        run: bundle exec rake TESTOPTS="--verbose"
-
-      - name: Test Ruby with Sorbet runtime assertions
-        if: ${{ matrix.os == 'ubuntu-latest' }}
-        working-directory: ./temporalio
-        # Timeout just in case there's a hanging part in rake
-        timeout-minutes: 10
-        env:
-          # Enable Sorbet runtime type checking to verify RBI accuracy.
-          TEMPORAL_SORBET_RUNTIME_CHECK: "1"
-
-        run: bundle exec rake test TESTOPTS="--verbose"
+  test-macos:
+    needs: build-bridge-macos
+    uses: ./.github/workflows/ci-test.yml
+    with:
+      os: macos-latest
 
   cloud-test:
+    needs: build-bridge-linux
     # Secrets are unavailable to workflows from forks.
     if: ${{ (github.event.pull_request.head.repo.full_name == '' || github.event.pull_request.head.repo.full_name == 'temporalio/sdk-ruby') && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       TEMPORAL_TEST_ENV_CONFIG_SERVER: "1"
       TEMPORAL_CLIENT_CLOUD_API_VERSION: v0.19.1
@@ -124,19 +59,17 @@ jobs:
         with:
           ruby-version: "4.0"
           bundler-cache: true
-          cargo-cache: true
+          cargo-cache: false
           working-directory: ./temporalio
 
       - name: Setup development tools
         uses: ./.github/actions/setup-tools
 
-      - name: Install bundle
-        working-directory: ./temporalio
-        run: bundle install
-
-      - name: Compile Ruby bridge
-        working-directory: ./temporalio
-        run: bundle exec rake compile
+      - name: Download Ruby bridges
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: bridge-ubuntu-latest
+          path: temporalio/lib/temporalio/internal/bridge
 
       - name: Generate Cloud test certificates
         run: |
@@ -236,7 +169,11 @@ jobs:
     # treats a skipped required check as passing.
     if: ${{ always() && github.event_name == 'pull_request' }}
     needs:
-      - build-lint-test
+      - build-bridge-linux
+      - build-bridge-macos
+      - build-bridge-fips
+      - test-linux
+      - test-macos
       - cloud-test
     runs-on: ubuntu-latest
     steps:
