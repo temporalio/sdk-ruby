@@ -29,17 +29,19 @@ class SearchAttributesTest < Test
       }
     )
 
-    attrs = Temporalio::SearchAttributes._from_proto(proto)
-    assert_equal 'some text', attrs['my-text']
-    assert_equal 'some-keyword', attrs['my-keyword']
-    assert_equal 123, attrs['my-int']
-    assert_in_delta 45.67, attrs['my-double']
-    assert_equal true, attrs['my-bool']
-    assert_equal Time.iso8601(time_str), attrs['my-time']
-    assert_equal Time.iso8601(time_str), attrs['my-snake-time']
-    assert_equal %w[a b], attrs['my-keyword-list']
-    assert_equal ['only'], attrs['my-single-keyword-list']
-    assert_equal [], attrs['my-empty-keyword-list']
+    attrs = Temporalio::SearchAttributes._from_proto(proto) || raise
+    key = Temporalio::SearchAttributes::Key
+    type = Temporalio::SearchAttributes::IndexedValueType
+    assert_equal 'some text', attrs[key.new('my-text', type::TEXT)]
+    assert_equal 'some-keyword', attrs[key.new('my-keyword', type::KEYWORD)]
+    assert_equal 123, attrs[key.new('my-int', type::INTEGER)]
+    assert_in_delta 45.67, attrs[key.new('my-double', type::FLOAT)]
+    assert_equal true, attrs[key.new('my-bool', type::BOOLEAN)]
+    assert_equal Time.iso8601(time_str), attrs[key.new('my-time', type::TIME)]
+    assert_equal Time.iso8601(time_str), attrs[key.new('my-snake-time', type::TIME)]
+    assert_equal %w[a b], attrs[key.new('my-keyword-list', type::KEYWORD_LIST)]
+    assert_equal ['only'], attrs[key.new('my-single-keyword-list', type::KEYWORD_LIST)]
+    assert_equal [], attrs[key.new('my-empty-keyword-list', type::KEYWORD_LIST)]
   end
 
   def test_from_proto_ignores_empty_and_multi_element_lists_for_non_keyword_list
@@ -52,11 +54,13 @@ class SearchAttributesTest < Test
       }
     )
 
-    attrs = Temporalio::SearchAttributes._from_proto(proto)
+    attrs = Temporalio::SearchAttributes._from_proto(proto) || raise
+    key = Temporalio::SearchAttributes::Key
+    type = Temporalio::SearchAttributes::IndexedValueType
     assert_equal 1, attrs.length
-    assert_equal 'ok', attrs['valid-keyword']
-    assert_nil attrs['multi-keyword']
-    assert_nil attrs['empty-int']
-    assert_nil attrs['multi-time']
+    assert_equal 'ok', attrs[key.new('valid-keyword', type::KEYWORD)]
+    assert_nil attrs[key.new('multi-keyword', type::KEYWORD)]
+    assert_nil attrs[key.new('empty-int', type::INTEGER)]
+    assert_nil attrs[key.new('multi-time', type::TIME)]
   end
 end
