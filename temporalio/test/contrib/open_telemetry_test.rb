@@ -653,13 +653,14 @@ module Contrib
 
     def test_update_with_start_headers
       tracer, = init_tracer_and_exporter
+      # @type var captured_input: untyped
       captured_input = nil
       next_interceptor = Class.new(Temporalio::Client::Interceptor::Outbound) do
         define_method(:start_update_with_start_workflow) do |input|
           captured_input = input
           nil
         end
-      end.new(nil) # steep:ignore
+      end.new(nil)
 
       interceptor = Temporalio::Contrib::OpenTelemetry::TracingInterceptor.new(tracer)
       outbound = interceptor.intercept_client(next_interceptor)
