@@ -164,6 +164,7 @@ module Temporalio
     def _worker_shutdown_cancellation: -> Cancellation
     def _initiate_shutdown: -> void
     def _wait_all_complete: -> void
+    def _close: -> void
     def _bridge_worker: -> Internal::Bridge::Worker
     def _activity_interceptors: -> Array[Interceptor::Activity]
     def _activity_data_converter: -> Converters::DataConverter
