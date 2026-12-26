@@ -48,7 +48,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_payloads_are_stored_as_references_in_history
+  history_test :test_workflow_payloads_are_stored_as_references_in_history,
+               replay: :memory_storage,
+               workflows: %w[StorageWorkflow] do
     client = client_with_storage(InMemoryStorageDriver.new)
     execute_workflow(
       StorageWorkflow, 'start-input',
@@ -78,7 +80,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_client_without_storage_cannot_read_stored_result
+  history_test :test_client_without_storage_cannot_read_stored_result,
+               replay: :memory_storage,
+               workflows: %w[StorageWorkflow] do
     execute_workflow(
       StorageWorkflow, 'start-input',
       activities: [StorageActivity],
@@ -94,7 +98,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_codec_encodes_payloads_before_they_are_stored
+  history_test :test_codec_encodes_payloads_before_they_are_stored,
+               replay: :memory_storage_codec,
+               workflows: %w[StorageWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver, payload_codec: Base64Codec.new)
     execute_workflow(
@@ -143,7 +149,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_activity_reads_stored_raw_args_and_heartbeat_details
+  history_test :test_activity_reads_stored_raw_args_and_heartbeat_details,
+               replay: :memory_storage,
+               workflows: %w[HeartbeatRetryWorkflow] do
     driver = InMemoryStorageDriver.new
     execute_workflow(
       HeartbeatRetryWorkflow, 'activity-input',
@@ -194,7 +202,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_worker_stores_carry_the_worker_namespace
+  history_test :test_workflow_worker_stores_carry_the_worker_namespace,
+               replay: :memory_storage,
+               workflows: %w[NoInputWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -236,7 +246,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_worker_reads_encoded_reference
+  history_test :test_worker_reads_encoded_reference,
+               replay: :memory_storage_codec,
+               workflows: %w[EchoWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver, payload_codec: Base64Codec.new)
     # Ruby does not write encoded references yet, so the input is written as another SDK would
@@ -356,7 +368,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_completion_is_stored
+  history_test :test_async_activity_completion_is_stored,
+               replay: :memory_storage,
+               workflows: %w[AsyncCompletionWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -377,7 +391,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_completion_by_id_is_stored_for_the_workflow
+  history_test :test_async_activity_completion_by_id_is_stored_for_the_workflow,
+               replay: :memory_storage,
+               workflows: %w[AsyncCompletionWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -398,7 +414,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_failure_by_id_is_stored_for_the_workflow
+  history_test :test_async_activity_failure_by_id_is_stored_for_the_workflow,
+               replay: :memory_storage,
+               workflows: %w[AsyncCompletionWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -420,7 +438,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_cancellation_by_id_is_stored_for_the_workflow
+  history_test :test_async_activity_cancellation_by_id_is_stored_for_the_workflow,
+               replay: :memory_storage,
+               workflows: %w[AsyncCancellationWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -508,7 +528,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_child_workflow_input_and_result_are_stored
+  history_test :test_child_workflow_input_and_result_are_stored,
+               replay: :memory_storage,
+               workflows: %w[ParentWorkflow ChildWorkflow] do
     execute_workflow(
       ParentWorkflow, 'child-input',
       more_workflows: [ChildWorkflow],
@@ -531,7 +553,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_local_activity_result_is_stored
+  history_test :test_local_activity_result_is_stored,
+               replay: :memory_storage,
+               workflows: %w[LocalActivityWorkflow] do
     execute_workflow(
       LocalActivityWorkflow, 'local-input',
       activities: [StorageActivity],
@@ -561,7 +585,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_activity_failure_details_are_stored
+  history_test :test_activity_failure_details_are_stored,
+               replay: :memory_storage,
+               workflows: %w[ActivityFailureWorkflow] do
     execute_workflow(
       ActivityFailureWorkflow,
       activities: [FailingActivity],
@@ -730,7 +756,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_failure_details_are_stored
+  history_test :test_workflow_failure_details_are_stored,
+               replay: :memory_storage,
+               workflows: %w[FailingWorkflow] do
     execute_workflow(
       FailingWorkflow,
       client: client_with_storage(InMemoryStorageDriver.new),
@@ -753,7 +781,9 @@ class WorkerExternalStorageTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires Cloud Nexus endpoint setup and a Go worker with Cloud TLS configuration.'
-  def test_nexus_operation_input_is_stored
+  history_test :test_nexus_operation_input_is_stored,
+               replay: :memory_storage,
+               workflows: %w[NexusWorkflow] do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       execute_workflow(
         NexusWorkflow, "nexus-endpoint-#{task_queue}",
@@ -834,7 +864,9 @@ class WorkerExternalStorageTest < Test
     assert_nil failed.payload_upload_metrics
   end
 
-  def test_workflow_result_is_stored_for_the_workflow
+  history_test :test_workflow_result_is_stored_for_the_workflow,
+               replay: :memory_storage,
+               workflows: %w[EchoWorkflow] do
     driver = InMemoryStorageDriver.new
     execute_workflow(
       EchoWorkflow, 'start-input',
@@ -853,7 +885,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_activity_payloads_are_stored_for_the_workflow
+  history_test :test_workflow_activity_payloads_are_stored_for_the_workflow,
+               replay: :memory_storage,
+               workflows: %w[ScheduleActivityWorkflow] do
     driver = InMemoryStorageDriver.new
     execute_workflow(
       ScheduleActivityWorkflow,
@@ -899,7 +933,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_child_input_is_stored_for_the_child_and_its_result_for_the_parent
+  history_test :test_child_input_is_stored_for_the_child_and_its_result_for_the_parent,
+               replay: :memory_storage,
+               workflows: %w[TargetParentWorkflow ChildWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -927,7 +963,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_external_signal_is_stored_for_the_signaled_workflow
+  history_test :test_external_signal_is_stored_for_the_signaled_workflow,
+               replay: :memory_storage,
+               workflows: %w[HandlerWorkflow SignalExternalWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -957,7 +995,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_continue_as_new_input_is_stored_for_the_next_run
+  history_test :test_continue_as_new_input_is_stored_for_the_next_run,
+               replay: :memory_storage,
+               workflows: %w[ContinueAsNewWorkflow EchoWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1038,7 +1078,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_child_signal_is_stored_for_the_child
+  history_test :test_child_signal_is_stored_for_the_child,
+               replay: :memory_storage,
+               workflows: %w[SignalChildWorkflow HandlerWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1071,7 +1113,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_result_of_a_child_that_continued_as_new_is_stored_for_the_child
+  history_test :test_result_of_a_child_that_continued_as_new_is_stored_for_the_child,
+               replay: :memory_storage,
+               workflows: %w[ContinuingChildParentWorkflow ContinuingChildWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1110,7 +1154,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_client_workflow_payloads_are_stored_for_the_workflow
+  history_test :test_client_workflow_payloads_are_stored_for_the_workflow,
+               replay: :memory_storage,
+               workflows: %w[ClientTargetWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1139,7 +1185,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_with_start_payloads_are_stored_for_the_workflow
+  history_test :test_with_start_payloads_are_stored_for_the_workflow,
+               replay: :memory_storage,
+               workflows: %w[ClientTargetWorkflow] do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     worker = Temporalio::Worker.new(
@@ -1204,7 +1252,9 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_client_headers_are_stored_for_the_call
+  history_test :test_client_headers_are_stored_for_the_call,
+               replay: :memory_storage,
+               workflows: %w[ClientTargetWorkflow] do
     driver = InMemoryStorageDriver.new
     client = Temporalio::Client.new(
       **client_with_storage(driver).options.with(interceptors: [HeaderInterceptor.new]).to_h

@@ -52,7 +52,9 @@ class PluginTest < Test
     end
   end
 
-  def test_client_plugin
+  history_test :test_client_plugin,
+               replay: :default,
+               workflows: %w[SimpleWorkflow] do
     # Connect with a plugin that fails on connect
     err = assert_raises do
       env.reconnect_client(
@@ -144,7 +146,9 @@ class PluginTest < Test
     end
   end
 
-  def test_worker_plugin
+  history_test :test_worker_plugin,
+               replay: :worker_plugins,
+               workflows: %w[SimpleWorkflow] do
     # Fail run
     err = assert_raises do
       Temporalio::Worker.new(client: env.client,
@@ -212,7 +216,9 @@ class PluginTest < Test
     end
   end
 
-  def test_simple_plugin
+  history_test :test_simple_plugin,
+               replay: :simple_plugin,
+               workflows: %w[SimpleWorkflow] do
     # Create a simple plugin that just confirms some things are properly set
     payload_converter = ToPayloadTrackingPayloadConverter.new(Temporalio::Converters::PayloadConverter.default)
     run_context_calls = []

@@ -85,7 +85,9 @@ class ClientWorkflowInterceptorChainTest < Test
     worker.run { yield task_queue }
   end
 
-  def test_two_workflow_interceptors_called_in_order_on_start
+  history_test :test_two_workflow_interceptors_called_in_order_on_start,
+               replay: :default,
+               workflows: %w[SimpleWorkflow] do
     events = []
     a = RecordingInterceptor.new('A', events)
     b = RecordingInterceptor.new('B', events)
@@ -102,7 +104,9 @@ class ClientWorkflowInterceptorChainTest < Test
     assert_equal %w[A:start_workflow B:start_workflow], start_events
   end
 
-  def test_workflow_interceptor_list_order_determines_call_order
+  history_test :test_workflow_interceptor_list_order_determines_call_order,
+               replay: :default,
+               workflows: %w[SimpleWorkflow] do
     events = []
     b = RecordingInterceptor.new('B', events)
     a = RecordingInterceptor.new('A', events)

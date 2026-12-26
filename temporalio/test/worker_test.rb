@@ -208,7 +208,9 @@ class WorkerTest < Test
     end
   end
 
-  def test_can_run_with_autoscaling_poller_behavior
+  history_test :test_can_run_with_autoscaling_poller_behavior,
+               replay: :default,
+               workflows: %w[WaitOnSignalWorkflow] do
     prom_addr = "127.0.0.1:#{find_free_port}"
     runtime = Temporalio::Runtime.new(
       telemetry: Temporalio::Runtime::TelemetryOptions.new(
@@ -311,7 +313,9 @@ class WorkerTest < Test
     end
   end
 
-  def test_custom_slot_supplier_simple
+  history_test :test_custom_slot_supplier_simple,
+               replay: :default,
+               workflows: %w[SlotSupplierWorkflow] do
     supplier = TrackingSlotSupplier.new
     execute_workflow(
       SlotSupplierWorkflow,
@@ -406,7 +410,9 @@ class WorkerTest < Test
     end
   end
 
-  def test_custom_slot_supplier_blocking
+  history_test :test_custom_slot_supplier_blocking,
+               replay: :default,
+               workflows: %w[BlockingSlotSupplierWorkflow] do
     supplier = BlockingSlotSupplier.new
     waiting_contexts = execute_workflow(
       BlockingSlotSupplierWorkflow,
@@ -480,7 +486,9 @@ class WorkerTest < Test
     end
   end
 
-  def test_custom_slot_supplier_raising
+  history_test :test_custom_slot_supplier_raising,
+               replay: :default,
+               workflows: %w[SlotSupplierRaisingWorkflow] do
     supplier = RaisingSlotSupplier.new
     assert_equal 'done', execute_workflow(
       SlotSupplierRaisingWorkflow,

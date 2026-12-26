@@ -67,7 +67,9 @@ class ActivityInfoStandaloneTest < Test
     assert_equal env.client.namespace, captured[:namespace]
   end
 
-  def test_info_workflow_scheduled_fields_set_correctly
+  history_test :test_info_workflow_scheduled_fields_set_correctly,
+               replay: :default,
+               workflows: %w[CallActivityWorkflow] do
     drain_captures
     task_queue = "saa-tq-#{SecureRandom.uuid}"
     worker = Temporalio::Worker.new(
