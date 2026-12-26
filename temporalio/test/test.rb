@@ -372,3 +372,8 @@ class Test < Minitest::Test
     end
   end
 end
+
+if !ENV.fetch('TEMPORAL_TEST_HISTORY_DIR', '').empty? || ARGV.any? { |arg| arg.start_with?('--export-histories=') }
+  require 'history/plugin'
+  HistoryCorpus.install!
+end
