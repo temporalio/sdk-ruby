@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'corpus'
+require_relative 'storage'
 require 'rbconfig'
 
 module HistoryCorpus
@@ -52,7 +53,8 @@ module HistoryCorpus
           paths.each do |path|
             bytes = File.binread(File.join(File.dirname(path), 'history.json'))
             manifest = JSON.parse(File.read(path))
-            HistoryCorpus.validate_manifest!(manifest, bytes)
+            HistoryCorpus.validate_manifest!(manifest, bytes, case_directory: File.dirname(path))
+            HistoryCorpus::Storage.restore!(replayer, manifest, File.dirname(path))
             unless HistoryCorpus.replayable?(JSON.parse(bytes))
               puts "SKIP no completed workflow task: #{path}"
               next
@@ -83,7 +85,8 @@ module HistoryCorpus
       groups = {}
       paths.each do |path|
         manifest = JSON.parse(File.read(path))
-        HistoryCorpus.validate_manifest!(manifest, File.binread(File.join(File.dirname(path), 'history.json')))
+        HistoryCorpus.validate_manifest!(manifest, File.binread(File.join(File.dirname(path), 'history.json')),
+                                         case_directory: File.dirname(path))
         (groups[manifest.fetch('source_revision')] ||= []) << path
       rescue StandardError => e
         success = false

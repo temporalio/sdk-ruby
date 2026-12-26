@@ -166,6 +166,46 @@ approved snapshot pinning are separate, reviewed operations.
 
 ## Coverage boundaries
 
+### Whole-suite discovery and nondefault configuration
+
+Generate a syntax-tree inventory independently of the opt-in registry:
+
+```sh
+ruby temporalio/test/history/discover.rb "$PWD" build/history-corpus/discovery.json
+```
+
+Run this command from the repository root. It enumerates literal Minitest
+definitions, the harness's generated fiber variants, setup/indirect helper
+paths, root RPC/schedule calls, explicit replay options, and parameter-driving
+loops. This is conservative static discovery, not proof of execution or source
+equivalence. Cross-check runtime runnable IDs without executing test bodies and
+record every excluded ID with its actual source/call/configuration reason.
+
+Schedule roots are not ordinary client starts. Collection observes successful
+schedule descriptions and snapshots recent actions before deletion. The two
+`ClientTest` last-completion-result recipes additionally require exactly two
+distinct concrete runs, matching their two observed triggers. This does not
+claim complete capture of backfills or unobserved actions beyond the server's
+bounded recent-action list.
+
+The original Go kitchen-sink fixture may be supplied with
+`TEMPORAL_TEST_KITCHEN_SINK_PATH` and
+`TEMPORAL_TEST_KITCHEN_SINK_PROVENANCE`. The latter records `binary_sha256` and
+`source_sha256` for the original `main.go`, `go.mod`, and `go.sum`; both binary
+and archived-source checksums must match before use. This avoids rebuilding in
+each archive. Go-implemented workflow roots/children do not become Ruby replay
+cases merely because Ruby started them. Ruby Nexus roots can use the original
+Go operation backend, with queue-derived endpoint arguments left in history.
+
+In-memory external storage is archived as exact protobuf payload bytes under
+`payloads/<sha256>.payload`, indexed by original driver name/type/claim key in
+`in_memory_storage`. Every history keeps its original external references.
+The factory recreates the driver's converter, codec and threshold. Before each
+replay, archived claims replace previous driver contents under the original
+keys; missing drivers, payloads or checksum mismatches fail validation. Payload
+indexes distinguish otherwise identical histories and are part of the local
+publication gate. No S3/GCS storage capture or restoration is supported.
+
 Recipes cover workflow initialization, raw values, workflow info, history info,
 conditions/timers, memo/search attributes, continue-as-new, cancellation, futures,
 fiber yield, queues/mutexes, payload codecs, remote/local activities and failures,

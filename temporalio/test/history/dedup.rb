@@ -28,7 +28,7 @@ module HistoryCorpus
       HistoryCorpus.digest(JSON.generate([
                                            source, manifest.fetch('replay_factory'),
                                            manifest.fetch('workflow_environment'), manifest.fetch('workflow_type'),
-                                           fingerprint
+                                           fingerprint, manifest['in_memory_storage']
                                          ]))
     end
 
@@ -59,7 +59,7 @@ module HistoryCorpus
         bytes = File.binread(File.join(File.dirname(path), 'history.json'))
         manifest_bytes = File.binread(path)
         manifest = JSON.parse(manifest_bytes)
-        HistoryCorpus.validate_manifest!(manifest, bytes)
+        HistoryCorpus.validate_manifest!(manifest, bytes, case_directory: File.dirname(path))
         unless HistoryCorpus.digest(bytes) == receipt.fetch('history_sha256') &&
                HistoryCorpus.digest(manifest_bytes) == receipt.fetch('manifest_sha256') &&
                manifest.fetch('source_revision') == receipt.fetch('source_revision') &&

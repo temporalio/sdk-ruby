@@ -58,16 +58,28 @@ module HistoryCorpus
     git('rev-parse', 'HEAD')
   end
 
-  def self.write_case(directory, manifest, history)
+  def self.write_case(directory, manifest, history, payloads: {})
     bytes = history.is_a?(String) ? history : JSON.generate(history)
     manifest = manifest.merge('history_sha256' => digest(bytes))
     recipe = manifest.slice('source_revision', 'test_id', 'replay_factory', 'workflow_environment')
-    path = File.join(directory, manifest.fetch('sdk_version'), digest(JSON.generate(recipe)), digest(bytes))
+    fingerprint = if manifest.key?('in_memory_storage')
+                    digest(JSON.generate([digest(bytes),
+                                          manifest['in_memory_storage']]))
+                  else
+                    digest(bytes)
+                  end
+    path = File.join(directory, manifest.fetch('sdk_version'), digest(JSON.generate(recipe)), fingerprint)
     FileUtils.mkdir_p(File.dirname(path))
     staging = Dir.mktmpdir('.staging-', File.dirname(path))
     begin
       File.write(File.join(staging, 'history.json'), bytes)
       File.write(File.join(staging, 'manifest.json'), "#{JSON.pretty_generate(manifest)}\n")
+      payloads.each do |relative, payload|
+        raise 'Invalid payload archive filename' unless %r{\Apayloads/[0-9a-f]{64}\.payload\z}.match?(relative)
+
+        FileUtils.mkdir_p(File.join(staging, 'payloads'))
+        File.binwrite(File.join(staging, relative), payload)
+      end
       begin
         File.rename(staging, path)
       rescue Errno::EEXIST, Errno::ENOTEMPTY
@@ -79,11 +91,18 @@ module HistoryCorpus
     path
   end
 
-  def self.validate_manifest!(manifest, bytes)
+  def self.validate_manifest!(manifest, bytes, case_directory: nil)
     raise 'Unsupported Ruby corpus schema' unless manifest.fetch('schema_version') == 1
     raise 'Only local-server histories are authorized' unless manifest.fetch('workflow_environment') == 'local'
     raise 'Invalid source revision' unless /\A[0-9a-f]{40}\z/.match?(manifest.fetch('source_revision'))
     raise 'History checksum mismatch' unless digest(bytes) == manifest.fetch('history_sha256')
+
+    if manifest.key?('in_memory_storage')
+      raise 'Storage case validation requires its original case directory' unless case_directory
+
+      require_relative 'storage'
+      Storage.validate!(manifest, case_directory)
+    end
 
     factory = manifest.fetch('replay_factory')
     raise 'Invalid factory reference' unless /\AHistoryFactories\.[a-z_]+\z/.match?(factory)

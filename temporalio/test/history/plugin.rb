@@ -2,6 +2,7 @@
 
 require 'history/corpus'
 require 'history/factories'
+require 'history/storage'
 require 'temporalio/client/connection/workflow_service'
 require 'temporalio/workflow_history'
 
@@ -39,6 +40,34 @@ module HistoryCorpus
       @histories = {}
       @frozen_targets = {}
       @mutex = Mutex.new
+      @storage_drivers = []
+      @schedules = {}
+    end
+
+    def track_storage(driver)
+      @mutex.synchronize { @storage_drivers << driver }
+    end
+
+    def record_schedule(service, namespace, schedule_id, description = nil)
+      @schedules[[service, namespace, schedule_id]] = true
+      return unless description
+
+      description.info.recent_actions.each do |action|
+        execution = action.start_workflow_result
+        record(service, namespace, execution.workflow_id, execution.run_id) if execution && !execution.run_id.empty?
+      end
+    end
+
+    def snapshot_schedules(target: nil)
+      @schedules.each_key do |service, namespace, schedule_id|
+        host = service.instance_variable_get(:@connection).target_host
+        next if @frozen_targets[host] || (target && host != target)
+
+        description = service.describe_schedule(
+          Temporalio::Api::WorkflowService::V1::DescribeScheduleRequest.new(namespace:, schedule_id:)
+        )
+        record_schedule(service, namespace, schedule_id, description)
+      end
     end
 
     def record(service, namespace, workflow_id, run_id)
@@ -56,6 +85,12 @@ module HistoryCorpus
 
     def observe(service, rpc, request, response)
       case rpc
+      when 'create_schedule', 'patch_schedule'
+        record_schedule(service, request.namespace, request.schedule_id)
+      when 'describe_schedule'
+        record_schedule(service, request.namespace, request.schedule_id, response)
+      when 'delete_schedule'
+        @schedules.delete([service, request.namespace, request.schedule_id])
       when 'start_workflow_execution', 'signal_with_start_workflow_execution', 'reset_workflow_execution'
         workflow_id = rpc == 'reset_workflow_execution' ? request.workflow_execution.workflow_id : request.workflow_id
         record(service, request.namespace, workflow_id, response.run_id)
@@ -113,7 +148,15 @@ module HistoryCorpus
     end
 
     def publish
+      snapshot_schedules
       snapshot
+      if %w[ClientTest#test_last_completion_result ClientTest#test_has_last_completion_result].include?(
+        @test_id.delete_suffix('_in_fiber')
+      )
+        observed = @executions.keys.map(&:last).uniq.size
+        raise "Schedule completeness: expected exactly two observed concrete runs, got #{observed}" unless observed == 2
+      end
+      storage_index, payloads = Storage.snapshot(@storage_drivers)
       counts = { 'test_id' => @test_id, 'replay_factory' => @factory, 'histories' => 0,
                  'omitted_no_completed_task' => 0 }
       @histories.each do |key, bytes|
@@ -143,8 +186,9 @@ module HistoryCorpus
             'namespace' => namespace, 'workflow_id' => workflow_id, 'run_id' => run_id,
             'workflow_type' => start.fetch('workflowType').fetch('name'),
             'closed' => CLOSED_EVENT_TYPES.include?(last)
-          },
-          bytes
+          }.merge(storage_index.empty? ? {} : { 'in_memory_storage' => storage_index }),
+          bytes,
+          payloads:
         )
         counts['histories'] += 1
       end
@@ -154,6 +198,7 @@ module HistoryCorpus
 
   module ServiceHook
     def invoke_rpc(rpc:, request:, **kwargs)
+      HistoryCorpus.active&.snapshot_schedules if rpc == 'delete_schedule'
       response = super
       HistoryCorpus.active&.observe(self, rpc, request, response)
       response
@@ -167,10 +212,29 @@ module HistoryCorpus
     end
 
     def shutdown
+      HistoryCorpus.active&.snapshot_schedules(target: client.connection.target_host)
       HistoryCorpus.active&.snapshot(target: client.connection.target_host)
     ensure
       LOCAL_TARGETS.delete(client.connection.target_host)
       super
+    end
+  end
+
+  module GoFixtureHook
+    def kitchen_sink_exe
+      executable = ENV.fetch('TEMPORAL_TEST_KITCHEN_SINK_PATH', nil)
+      return super unless executable
+
+      provenance = JSON.parse(File.read(ENV.fetch('TEMPORAL_TEST_KITCHEN_SINK_PROVENANCE')))
+      valid = File.executable?(executable) &&
+              Digest::SHA256.file(executable).hexdigest == provenance.fetch('binary_sha256')
+      raise 'Original Go fixture executable checksum mismatch' unless valid
+
+      provenance.fetch('source_sha256').each do |path, checksum|
+        source = File.join(HistoryCorpus::ROOT, 'temporalio/test/golangworker', path)
+        raise "Original Go fixture source mismatch: #{path}" unless Digest::SHA256.file(source).hexdigest == checksum
+      end
+      executable
     end
   end
 
@@ -206,6 +270,8 @@ module HistoryCorpus
 
     Temporalio::Client::Connection::WorkflowService.prepend(ServiceHook)
     Temporalio::Testing::WorkflowEnvironment.const_get(:Ephemeral).prepend(EnvironmentHook)
+    Test::TestEnvironment.prepend(GoFixtureHook)
+    Storage.install!
     Test.prepend(TestHook)
     Minitest.after_run do
       FileUtils.mkdir_p(directory)

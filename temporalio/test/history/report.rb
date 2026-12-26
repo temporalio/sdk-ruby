@@ -9,7 +9,7 @@ module HistoryCorpus
       cases = Dir.glob(File.join(directory, '**/manifest.json')).map do |path|
         manifest = JSON.parse(File.read(path))
         bytes = File.binread(File.join(File.dirname(path), 'history.json'))
-        HistoryCorpus.validate_manifest!(manifest, bytes)
+        HistoryCorpus.validate_manifest!(manifest, bytes, case_directory: File.dirname(path))
         [manifest, JSON.parse(bytes)]
       end
       raise 'No corpus cases found' if cases.empty?
