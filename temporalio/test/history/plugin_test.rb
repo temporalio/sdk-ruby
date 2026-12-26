@@ -94,7 +94,7 @@ class HistoryPluginTest < Test
       test_class = Class.new(Test) do
         define_singleton_method(:name) { 'WorkerWorkflowTest' }
         define_method(:setup) { flunk 'setup failure' if phase == :setup }
-        define_method(:test_simple) do
+        history_test :test_simple, workflows: [] do
           flunk 'body failure' if phase == :body
           skip 'skip' if phase == :skip
           assert true
@@ -113,24 +113,21 @@ class HistoryPluginTest < Test
   end
 
   def test_factories_match_current_original_workflow_types
-    HistoryFactories::RECIPES.each do |class_name, tests|
-      require HistoryFactories::FILES.fetch(class_name)
-      tests.each do |name, workflows|
-        owner = Object.const_get(class_name)
-        assert owner.method_defined?("test_#{name}"), "#{class_name}#test_#{name}"
-        workflows.each { |workflow| assert owner.const_defined?(workflow, false), "#{class_name}::#{workflow}" }
-      end
+    HistoryFactories::DECLARATIONS.each do |entry|
+      require entry.fetch('file')
+      owner = Object.const_get(entry.fetch('owner'))
+      assert owner.method_defined?(entry.fetch('name'))
+      entry.fetch('workflows').each { |workflow| assert owner.const_defined?(workflow, false) }
     end
   end
 
   def test_replay_factories_construct_without_live_fixtures
-    HistoryFactories::RECIPES.each do |class_name, tests|
-      tests.each_key do |name|
-        reference = HistoryFactories.reference(class_name, "test_#{name}")
-        factory = HistoryFactories.method(reference.delete_prefix('HistoryFactories.'))
-        assert_equal 0, factory.arity
-        assert_instance_of Temporalio::Worker::WorkflowReplayer, factory.call
-      end
+    HistoryFactories::DECLARATIONS.each do |entry|
+      require entry.fetch('file')
+      reference = HistoryFactories.reference(entry.fetch('owner'), entry.fetch('name'))
+      factory = HistoryFactories.method(reference.delete_prefix('HistoryFactories.'))
+      assert_equal 0, factory.arity
+      assert_instance_of Temporalio::Worker::WorkflowReplayer, factory.call
     end
   end
 end

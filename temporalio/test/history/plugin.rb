@@ -248,7 +248,7 @@ module HistoryCorpus
 
   module TestHook
     def run
-      factory = HistoryFactories.reference(self.class.name, name)
+      factory = HistoryFactories.reference(self.class, name)
       return super unless factory
 
       raise 'Concurrent test capture is unsupported' if HistoryCorpus.active

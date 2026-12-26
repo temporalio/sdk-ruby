@@ -193,7 +193,9 @@ class ClientTest < Test
     end
   end
 
-  def test_result_retries_when_history_long_poll_returns_no_events
+  history_test :test_result_retries_when_history_long_poll_returns_no_events,
+               replay: :default,
+               workflows: %w[SimpleWorkflow] do
     workflow_service = env.client.workflow_service
     original_fetch = workflow_service.method(:get_workflow_execution_history)
     empty_responses_remaining = 2
@@ -401,7 +403,9 @@ class ClientTest < Test
     end
   end
 
-  def test_last_completion_result
+  history_test :test_last_completion_result,
+               replay: :default,
+               workflows: %w[LastResultWorkflow] do
     id = "wf-#{SecureRandom.uuid}"
     task_queue = "tq-#{SecureRandom.uuid}"
     handle = env.client.create_schedule(
@@ -434,7 +438,9 @@ class ClientTest < Test
     end
   end
 
-  def test_has_last_completion_result
+  history_test :test_has_last_completion_result,
+               replay: :default,
+               workflows: %w[HasLastResultWorkflow] do
     id = "wf-#{SecureRandom.uuid}"
     task_queue = "tq-#{SecureRandom.uuid}"
     handle = env.client.create_schedule(

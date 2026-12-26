@@ -53,7 +53,10 @@ module TemporalioTestMode
   end
 end
 
+require 'history/enrollment'
+
 class Test < Minitest::Test
+  extend HistoryTests::ClassMethods
   include ExtraAssertions
   include WorkflowUtils
 

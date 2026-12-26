@@ -216,7 +216,9 @@ module Contrib
       end
     end
 
-    def test_simple_successes
+    history_test :test_simple_successes,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       exp_root = ExpectedSpan.new(name: 'root')
       history = nil
       act_root = trace_workflow(:wait_on_signal) do |handle|
@@ -273,7 +275,9 @@ module Contrib
       assert_equal ExpectedSpan.new(name: 'root').to_s_indented, act_replay_root.to_s_indented
     end
 
-    def test_handler_failures
+    history_test :test_handler_failures,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       exp_root = ExpectedSpan.new(name: 'root')
       act_root = trace_workflow(:wait_on_signal) do |handle|
         exp_cl_attrs = { 'temporalWorkflowID' => handle.id }
@@ -336,7 +340,9 @@ module Contrib
       assert_equal exp_root.to_s_indented, act_root.to_s_indented
     end
 
-    def test_activity
+    history_test :test_activity,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       exp_root = ExpectedSpan.new(name: 'root')
       raw_finished_spans = []
       act_root = trace_workflow(:wait_on_signal, append_finished_spans_to: raw_finished_spans) do |handle|
@@ -403,7 +409,9 @@ module Contrib
       assert_in_delta Time.now, Time.at(0, custom_span.start_timestamp, :nanosecond), 5 * 60.0
     end
 
-    def test_client_fail
+    history_test :test_client_fail,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       # Workflow start fail
       exp_root = ExpectedSpan.new(name: 'root')
       act_root = trace do |client|
@@ -441,7 +449,9 @@ module Contrib
       assert_equal exp_root.to_s_indented, act_root.to_s_indented
     end
 
-    def test_child_and_external
+    history_test :test_child_and_external,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       # We have to test child signal and external signal separately because sending both back-to-back can result in
       # rare cases where one is delivered before the other (yes, even if you wait on the first to get an initiated
       # event)
@@ -499,7 +509,9 @@ module Contrib
       end
     end
 
-    def test_continue_as_new
+    history_test :test_continue_as_new,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       exp_root = ExpectedSpan.new(name: 'root')
       act_root = trace_workflow(:continue_as_new) do |handle|
         exp_cl_attrs = { 'temporalWorkflowID' => handle.id }
@@ -544,7 +556,9 @@ module Contrib
       assert_equal exp_root.children.first&.to_s_indented, act.to_s_indented
     end
 
-    def test_benign_workflow_exception
+    history_test :test_benign_workflow_exception,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       exp_root = ExpectedSpan.new(name: 'root')
       act_root = trace_workflow(:fail_benign) do |handle|
         exp_cl_attrs = { 'temporalWorkflowID' => handle.id }
@@ -560,7 +574,9 @@ module Contrib
       assert_equal exp_root.to_s_indented, act_root.to_s_indented
     end
 
-    def test_benign_activity_exception
+    history_test :test_benign_activity_exception,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       exp_root = ExpectedSpan.new(name: 'root')
       act_root = trace_workflow(:activity_fail_benign) do |handle|
         exp_cl_attrs = { 'temporalWorkflowID' => handle.id }
@@ -613,7 +629,9 @@ module Contrib
       ContextCurrentPatch.do_illegal_thing = false
     end
 
-    def test_signal_with_start
+    history_test :test_signal_with_start,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       exp_root = ExpectedSpan.new(name: 'root')
       act_root = trace do |client|
         outer_context = OpenTelemetry::Context.current
@@ -651,7 +669,9 @@ module Contrib
       assert_equal exp_root.to_s_indented, act_root.to_s_indented
     end
 
-    def test_otel_context_cleared
+    history_test :test_otel_context_cleared,
+                 replay: :opentelemetry,
+                 workflows: %w[TestWorkflow] do
       traced_wf_trace_id = nil
       traced_act = trace_workflow(:activity_success_return_trace_id) do |handle|
         traced_wf_trace_id = handle.result

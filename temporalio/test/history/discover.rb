@@ -59,7 +59,8 @@ module HistoryCorpus
           'configuration_calls' => configs,
           'calls' => reached.flat_map { |entry| entry.fetch('calls') }.map { |call| call.fetch('name') }.uniq.sort,
           'source' => method.fetch('source'),
-          'parameter_drivers' => method.fetch('parameter_drivers')
+          'parameter_drivers' => method.fetch('parameter_drivers'),
+          'history_enrollment' => method['history_enrollment']
         }
         if @classes.fetch(owner, {}).fetch('fiber_variants', false)
           [row,
@@ -111,6 +112,20 @@ module HistoryCorpus
           }
         end
       when Prism::CallNode
+        if owners.last && !inside_method && node.name == :history_test && node.block.is_a?(Prism::BlockNode)
+          name = node.arguments.arguments.first.unescaped
+          calls = []
+          drivers = []
+          method_contents(node.block.body, calls, drivers)
+          key = "#{owners.last}##{name}"
+          @methods[key] = {
+            'id' => key, 'owner' => owners.last, 'name' => name,
+            'file' => relative(path), 'line' => node.location.start_line, 'end_line' => node.location.end_line,
+            'calls' => calls, 'source' => node.slice, 'parameter_drivers' => drivers,
+            'history_enrollment' => node.arguments.slice
+          }
+          return
+        end
         if owners.last && !inside_method && node.name == :also_run_all_tests_in_fiber
           @classes.fetch(owners.last)['fiber_variants'] = true
         end

@@ -18,7 +18,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_simple
+  history_test :test_simple,
+               replay: :default,
+               workflows: %w[SimpleWorkflow] do
     assert_equal 'Hello, Temporal!', execute_workflow(SimpleWorkflow, 'Temporal')
   end
 
@@ -129,7 +131,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_workflow_init
+  history_test :test_workflow_init,
+               replay: :default,
+               workflows: %w[WorkflowInitWorkflow] do
     assert_equal ['foo', 123], execute_workflow(WorkflowInitWorkflow, 'foo', 123)
   end
 
@@ -157,7 +161,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_raw_value
+  history_test :test_raw_value,
+               replay: :default,
+               workflows: %w[RawValueWorkflow] do
     assert_equal({ 'foo' => 'bar' }, execute_workflow(RawValueWorkflow, 'foo', 123))
   end
 
@@ -167,7 +173,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_arg_count
+  history_test :test_arg_count,
+               replay: :default,
+               workflows: %w[ArgCountWorkflow] do
     # Extra arguments are allowed and just discarded, too few are not allowed
     execute_workflow(ArgCountWorkflow) do |handle|
       assert_eventually_task_fail(
@@ -195,7 +203,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_info
+  history_test :test_info,
+               replay: :default,
+               workflows: %w[InfoWorkflow InfoFromChildWorkflow] do
     # Normal info
     execute_workflow(InfoWorkflow) do |handle, worker|
       info = handle.result #: Hash[String, untyped]
@@ -247,7 +257,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_history_info
+  history_test :test_history_info,
+               replay: :default,
+               workflows: %w[HistoryInfoWorkflow] do
     can_suggested, hist_len, hist_size, reasons =
       execute_workflow(HistoryInfoWorkflow) #: [bool, Integer, Integer, Array[Integer]]
     refute can_suggested
@@ -308,7 +320,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_wait_condition
+  history_test :test_wait_condition,
+               replay: :default,
+               workflows: %w[WaitConditionWorkflow] do
     assert_equal %w[one two three four], execute_workflow(WaitConditionWorkflow, :stages)
 
     execute_workflow(WaitConditionWorkflow, :workflow_cancel) do |handle|
@@ -402,7 +416,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_timer
+  history_test :test_timer,
+               replay: :default,
+               workflows: %w[TimerWorkflow] do
     event = execute_workflow(TimerWorkflow, :sleep_workflow) do |handle|
       handle.result
       handle.fetch_history_events.find(&:timer_started_event_attributes)
@@ -497,7 +513,9 @@ class WorkerWorkflowTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires custom search attributes that the Cloud harness does not provision.'
-  def test_search_attributes_memo
+  history_test :test_search_attributes_memo,
+               replay: :default,
+               workflows: %w[SearchAttributeMemoWorkflow] do
     env.ensure_common_search_attribute_keys
 
     execute_workflow(
@@ -573,7 +591,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_upsert_memo_accepts_hash_or_keywords
+  history_test :test_upsert_memo_accepts_hash_or_keywords,
+               replay: :default,
+               workflows: %w[UpsertMemoOverloadWorkflow] do
     initial = { key1: 'val1', key2: 'val2', key3: 'val3' }
     expected = { 'key1' => 'new-val1', 'key3' => 'val3' }
 
@@ -617,7 +637,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_continue_as_new
+  history_test :test_continue_as_new,
+               replay: :default,
+               workflows: %w[ContinueAsNewWorkflow] do
     execute_workflow(
       ContinueAsNewWorkflow,
       [],
@@ -725,7 +747,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_stack_trace
+  history_test :test_stack_trace,
+               replay: :default,
+               workflows: %w[StackTraceWorkflow] do
     execute_workflow(StackTraceWorkflow) do |handle|
       # Start a signal and an update
       handle.signal(StackTraceWorkflow.wait_signal)
@@ -910,7 +934,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_logger
+  history_test :test_logger,
+               replay: :default,
+               workflows: %w[LoggerWorkflow] do
     # Have to make a new logger so stdout after capturing here
     out, = safe_capture_io do
       execute_workflow(LoggerWorkflow, max_cached_workflows: 0, logger: Logger.new($stdout)) do |handle|
@@ -973,7 +999,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_cancel
+  history_test :test_cancel,
+               replay: :default,
+               workflows: %w[CancelWorkflow] do
     execute_workflow(CancelWorkflow, :swallow) do |handle|
       assert_eventually { assert handle.fetch_history_events.any?(&:workflow_task_completed_event_attributes) }
       handle.cancel
@@ -1096,7 +1124,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_future
+  history_test :test_future,
+               replay: :default,
+               workflows: %w[FutureWorkflow] do
     execute_workflow(FutureWorkflow, :any_of)
     execute_workflow(FutureWorkflow, :all_of)
     execute_workflow(FutureWorkflow, :set_result)
@@ -1120,7 +1150,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_fiber_yield
+  history_test :test_fiber_yield,
+               replay: :default,
+               workflows: %w[FiberYieldWorkflow] do
     execute_workflow(FiberYieldWorkflow) do |handle|
       assert_eventually { assert handle.fetch_history_events.any?(&:workflow_task_completed_event_attributes) }
       handle.signal(FiberYieldWorkflow.finish_workflow, 'some-value')
@@ -1177,7 +1209,9 @@ class WorkerWorkflowTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires custom search attributes that the Cloud harness does not provision.'
-  def test_payload_codec
+  history_test :test_payload_codec,
+               replay: :payload_codec,
+               workflows: %w[PayloadCodecWorkflow] do
     env.ensure_common_search_attribute_keys
 
     # Create a new client with the base64 codec
@@ -1309,7 +1343,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_dynamic
+  history_test :test_dynamic,
+               replay: :default,
+               workflows: %w[DynamicWorkflow NonDynamicWorkflow] do
     worker = Temporalio::Worker.new(
       client: env.client,
       task_queue: "tq-#{SecureRandom.uuid}",
@@ -1387,7 +1423,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_context_frozen
+  history_test :test_context_frozen,
+               replay: :default,
+               workflows: %w[ContextFrozenWorkflow] do
     # Init
     execute_workflow(ContextFrozenWorkflow, :make_command) do |handle|
       assert_eventually_task_fail(handle:, message_contains: 'Cannot add commands in this context')
@@ -1450,7 +1488,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_initializer_failure
+  history_test :test_initializer_failure,
+               replay: :default,
+               workflows: %w[InitializerFailureWorkflow] do
     execute_workflow(InitializerFailureWorkflow, :workflow_failure) do |handle|
       err = assert_raises(Temporalio::Error::WorkflowFailedError) { handle.result }
       assert_equal 'Intentional workflow failure', err.cause.message
@@ -1480,7 +1520,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_queue
+  history_test :test_queue,
+               replay: :default,
+               workflows: %w[QueueWorkflow] do
     execute_workflow(QueueWorkflow) do |handle|
       # Make sure it has started first so we're not inadvertently testing signal-with-start
       assert_eventually { assert handle.fetch_history_events.any?(&:workflow_task_completed_event_attributes) }
@@ -1547,7 +1589,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_sized_queue
+  history_test :test_sized_queue,
+               replay: :default,
+               workflows: %w[SizedQueueWorkflow] do
     assert_equal 'some-value', execute_workflow(SizedQueueWorkflow)
 
     # Timeout not added until 3.2, so can stop test here before then
@@ -1592,7 +1636,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_mutex
+  history_test :test_mutex,
+               replay: :default,
+               workflows: %w[MutexWorkflow] do
     queue = Queue.new
     execute_workflow(MutexWorkflow, activities: [MutexActivity.new(queue)]) do |handle|
       # Send 3 signals and make sure all are in history
@@ -1624,7 +1670,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_mutex_sleep
+  history_test :test_mutex_sleep,
+               replay: :default,
+               workflows: %w[MutexSleepWorkflow] do
     assert_equal 'done', execute_workflow(MutexSleepWorkflow)
   end
 
@@ -1640,7 +1688,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_utilities
+  history_test :test_utilities,
+               replay: :default,
+               workflows: %w[UtilitiesWorkflow] do
     # Run the workflow with no cache, then query the workflow, confirm the values
     execute_workflow(UtilitiesWorkflow, max_cached_workflows: 0) do |handle|
       result = handle.result
@@ -1806,7 +1856,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_patch_activation_callback
+  history_test :test_patch_activation_callback,
+               replay: :default,
+               workflows: %w[PatchActivationWorkflow] do
     workflow_id = "wf-#{SecureRandom.uuid}"
     calls = []
     result = execute_workflow(
@@ -1826,7 +1878,9 @@ class WorkerWorkflowTest < Test
     assert_equal 'my_patch', calls.first.patch_id
   end
 
-  def test_patch_activation_callback_can_decline_patch
+  history_test :test_patch_activation_callback_can_decline_patch,
+               replay: :default,
+               workflows: %w[PatchActivationWorkflow] do
     calls = 0
     execute_workflow(
       PatchActivationWorkflow,
@@ -1843,14 +1897,18 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_patch_activation_default_still_activates_patch
+  history_test :test_patch_activation_default_still_activates_patch,
+               replay: :default,
+               workflows: %w[PatchActivationWorkflow] do
     execute_workflow(PatchActivationWorkflow, 'my-patch', false) do |handle|
       assert_equal [true, true], handle.result
       refute_empty handle.fetch_history_events.select(&:marker_recorded_event_attributes)
     end
   end
 
-  def test_patch_activation_callback_not_called_on_replay_or_after_memoization
+  history_test :test_patch_activation_callback_not_called_on_replay_or_after_memoization,
+               replay: :default,
+               workflows: %w[PatchActivationWorkflow] do
     calls = 0
     result = execute_workflow(
       PatchActivationWorkflow,
@@ -1867,7 +1925,9 @@ class WorkerWorkflowTest < Test
     assert_equal 1, calls
   end
 
-  def test_patch_activation_callback_not_called_for_deprecate_patch
+  history_test :test_patch_activation_callback_not_called_for_deprecate_patch,
+               replay: :default,
+               workflows: %w[PatchActivationDeprecateWorkflow] do
     result = execute_workflow(
       PatchActivationDeprecateWorkflow,
       'my-patch',
@@ -1974,7 +2034,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_activated_patch_replays_on_unactivated_new_worker
+  history_test :test_activated_patch_replays_on_unactivated_new_worker,
+               replay: :default,
+               workflows: %w[PatchActivationRolloutWorkflow] do
     task_queue = "tq-#{SecureRandom.uuid}"
     workflow_id = "wf-#{SecureRandom.uuid}"
     activated_calls = 0
@@ -2036,7 +2098,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_custom_metrics
+  history_test :test_custom_metrics,
+               replay: :default,
+               workflows: %w[CustomMetricsWorkflow] do
     # Create a client w/ a Prometheus-enabled runtime
     prom_addr = "127.0.0.1:#{find_free_port}"
     runtime = Temporalio::Runtime.new(
@@ -2097,7 +2161,9 @@ class WorkerWorkflowTest < Test
     assert line.end_with?(' 4560')
   end
 
-  def test_workflow_buffered_metrics
+  history_test :test_workflow_buffered_metrics,
+               replay: :default,
+               workflows: %w[CustomMetricsWorkflow] do
     # Create runtime with metric buffer
     buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
     runtime = Temporalio::Runtime.new(
@@ -2255,7 +2321,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_fail_workflow_payload_converter
+  history_test :test_fail_workflow_payload_converter,
+               replay: :failing_payload_converter,
+               workflows: %w[FailWorkflowPayloadConverterWorkflow] do
     new_options = env.client.options.with(
       data_converter: Temporalio::Converters::DataConverter.new(payload_converter: FailWorkflowPayloadConverter.new)
     )
@@ -2396,7 +2464,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_context_instance
+  history_test :test_context_instance,
+               replay: :context_instance,
+               workflows: %w[ContextInstanceWorkflow] do
     assert_equal %w[interceptor-execute execute],
                  execute_workflow(ContextInstanceWorkflow, interceptors: [ContextInstanceInterceptor.new])
   end
@@ -2414,7 +2484,9 @@ class WorkerWorkflowTest < Test
 
   exclude_from_cloud :requires_local_server,
                      'Starts a second local server to verify worker client replacement.'
-  def test_worker_client_replacement
+  history_test :test_worker_client_replacement,
+               replay: :default,
+               workflows: %w[WorkerClientReplacementWorkflow] do
     # Create a second ephemeral server and start workflow on both servers
     Temporalio::Testing::WorkflowEnvironment.start_local(
       dev_server_extra_args: ['--dynamic-config-value', 'frontend.enableCancelWorkerPollsOnShutdown=true']
@@ -2551,7 +2623,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_reserved_names
+  history_test :test_reserved_names,
+               replay: :reserved_names,
+               workflows: %w[ReservedNameDynamicWorkflow] do
     # Create worker with dyn workflow/activity and interceptor
     interceptor = ReservedNameInterceptor.new
     worker = Temporalio::Worker.new(
@@ -2648,7 +2722,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_user_metadata
+  history_test :test_user_metadata,
+               replay: :default,
+               workflows: %w[UserMetadataWorkflow] do
     execute_workflow(UserMetadataWorkflow, false, activities: [UserMetadataActivity]) do |handle|
       assert_equal 'done', handle.result
       # Check history
@@ -2702,7 +2778,9 @@ class WorkerWorkflowTest < Test
     def some_other_update; end
   end
 
-  def test_workflow_metadata
+  history_test :test_workflow_metadata,
+               replay: :default,
+               workflows: %w[WorkflowMetadataWorkflow] do
     execute_workflow(WorkflowMetadataWorkflow) do |handle|
       # Check workflow metadata
       assert_equal Temporalio::Api::Sdk::V1::WorkflowMetadata.new(
@@ -2800,7 +2878,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_dynamic_local_activity
+  history_test :test_dynamic_local_activity,
+               replay: :default,
+               workflows: %w[MissingLocalActivityWorkflow] do
     activities = [ReservedNameDynamicActivity]
 
     assert_equal 'done', execute_workflow(MissingLocalActivityWorkflow, activities:)
@@ -2906,7 +2986,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_hints
+  history_test :test_hints,
+               replay: :hints,
+               workflows: %w[HintWorkflow HintChildWorkflow HintWithStartWorkflow] do
     # New client with tracking JSON converter
     conv = HintTrackingJSONConverter.new
     client = Temporalio::Client.new(**env.client.options.with(
@@ -3025,7 +3107,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_non_durable_timer
+  history_test :test_non_durable_timer,
+               replay: :default,
+               workflows: %w[NonDurableTimerWorkfow] do
     execute_workflow(NonDurableTimerWorkfow) do |handle|
       # Let workflow complete
       handle.result
@@ -3054,7 +3138,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_last_failure
+  history_test :test_last_failure,
+               replay: :default,
+               workflows: %w[LastFailureWorkflow] do
     execute_workflow(LastFailureWorkflow, retry_policy:
       Temporalio::RetryPolicy.new(
         initial_interval: 0,
@@ -3100,7 +3186,9 @@ class WorkerWorkflowTest < Test
     end
   end
 
-  def test_leftover_wait
+  history_test :test_leftover_wait,
+               replay: :default,
+               workflows: %w[LeftoverWaitWorkflow] do
     handle = execute_workflow(LeftoverWaitWorkflow, activities: [LeftoverWaitActivity]) do |handle|
       handle.tap(&:result)
     end

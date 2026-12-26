@@ -34,8 +34,8 @@ if $PROGRAM_NAME == __FILE__
     File.file?(File.join(source, 'temporalio/test', "#{file}.rb"))
   end
   files.each_value { |file| require file }
-  declared = HistoryFactories::RECIPES.flat_map do |class_name, recipes|
-    recipes.keys.map { |name| "#{class_name}#test_#{name}" }
+  declared = HistoryFactories::DECLARATIONS.map do |entry|
+    "#{entry.fetch('owner')}##{entry.fetch('name')}"
   end
   available = files.keys.flat_map do |class_name|
     Object.const_get(class_name).public_instance_methods.grep(/\Atest_/).map { |name| "#{class_name}##{name}" }
@@ -45,18 +45,15 @@ if $PROGRAM_NAME == __FILE__
     'available_declared_test_definitions' => (declared & available).sort,
     'unavailable_declared_test_definitions' => (declared - available).sort,
     'excluded_test_instances' => available.reject { |name| declared.include?(name.delete_suffix('_in_fiber')) }.sort,
-    'exclusion_reason' => 'No explicit reproducible replay factory declared; see history/README.md coverage boundaries'
+    'exclusion_reason' => 'No history_test wrapper on the original method; see history/README.md coverage boundaries'
   }
   File.write(File.join(source, 'inventory.json'), "#{JSON.pretty_generate(inventory)}\n")
   if history_only
-    tests = HistoryFactories::RECIPES.flat_map do |class_name, recipes|
-      next [] unless files.key?(class_name)
-
-      owner = Object.const_get(class_name)
-      recipes.keys.filter_map do |name|
-        "#{class_name}#test_#{name}(?:_in_fiber)?" if owner.method_defined?("test_#{name}")
-      end
+    selected = available.select do |id|
+      class_name, name = id.split('#', 2)
+      HistoryFactories.reference(class_name, name)
     end
+    tests = selected.map { |id| Regexp.escape(id) }
     ARGV << "--name=/\\A(?:#{tests.join('|')})\\z/"
   end
 end

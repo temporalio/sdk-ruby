@@ -43,7 +43,9 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  def test_simple
+  history_test :test_simple,
+               replay: :default,
+               workflows: %w[SimpleParentWorkflow SimpleChildWorkflow] do
     # Success
     result = execute_workflow(SimpleParentWorkflow, :success, 'val', more_workflows: [SimpleChildWorkflow])
     assert_equal %w[val val val], result
@@ -97,7 +99,9 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  def test_cancel
+  history_test :test_cancel,
+               replay: :default,
+               workflows: %w[CancelParentWorkflow CancelChildWorkflow] do
     # Cancel wait
     assert_equal 'done', execute_workflow(CancelParentWorkflow, :cancel_wait, more_workflows: [CancelChildWorkflow])
 
@@ -161,7 +165,9 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  def test_signal
+  history_test :test_signal,
+               replay: :default,
+               workflows: %w[SignalParentWorkflow SignalChildWorkflow] do
     # Successful signals
     execute_workflow(SignalParentWorkflow, :signal, more_workflows: [SignalChildWorkflow]) do |handle|
       child_id = handle.result #: String
@@ -216,7 +222,9 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  def test_parent_close_policy
+  history_test :test_parent_close_policy,
+               replay: :default,
+               workflows: %w[ParentClosePolicyParentWorkflow ParentClosePolicyChildWorkflow] do
     # Terminate
     execute_workflow(ParentClosePolicyParentWorkflow, :parent_close_terminate,
                      more_workflows: [ParentClosePolicyChildWorkflow]) do |handle|
@@ -265,7 +273,9 @@ class WorkerWorkflowChildTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires custom search attributes that the Cloud harness does not provision.'
-  def test_search_attributes
+  history_test :test_search_attributes,
+               replay: :default,
+               workflows: %w[SearchAttributesParentWorkflow SearchAttributesChildWorkflow] do
     env.ensure_common_search_attribute_keys
 
     # Unchanged
@@ -327,7 +337,9 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  def test_many_children
+  history_test :test_many_children,
+               replay: :default,
+               workflows: %w[ManyChildrenWorkflow ManyChildrenChildWorkflow] do
     worker = Temporalio::Worker.new(
       client: env.client,
       task_queue: "tq-#{SecureRandom.uuid}",

@@ -168,6 +168,43 @@ approved snapshot pinning are separate, reviewed operations.
 
 ## Coverage boundaries
 
+### Enrolling a test
+
+Declare a normal Minitest method and its replay recipe together:
+
+```ruby
+history_test :test_example,
+             replay: :default,
+             workflows: %w[ExampleWorkflow ChildWorkflow] do
+  execute_workflow(ExampleWorkflow) { |handle| assert_equal 'done', handle.result }
+end
+```
+
+The name is written once and remains `Suite#test_example` for Minitest filters.
+`workflows` contains names resolved lazily in the declaring suite, including
+children and successor types. `replay` selects a reusable configuration profile
+in `HistoryFactories.replay_options`; for example `:payload_codec`,
+`:context_instance`, or `:memory_storage_codec`. Do not add a second test-name
+list or branch on a test name in the profile helper.
+
+`Test.history_test` is available with export disabled and only defines the
+ordinary method plus metadata. Setup, teardown, return/ensure behavior, Cloud
+annotations and the harness's generated fiber variants still use the ordinary
+Minitest lifecycle. Inherited methods retain their declaring recipe; an
+ordinary override does not inherit enrollment.
+
+Factory references retain their previous names. `HistoryFactories::DECLARATIONS`
+and `FILES` are derived from literal wrapper metadata, not maintained lists.
+The syntax scanner requires Prism, as does whole-suite static discovery;
+ordinary export-disabled tests only load the pure-Ruby enrollment helper.
+
+`prepare_release.rb` scans these wrappers and replaces only matching released
+method headers in a fresh source snapshot. Released method bodies, release tags
+and previously archived sources/receipts are not rewritten. Missing released
+methods are not backported. Each new snapshot includes its own annotated suites
+and factory implementation, so archived replay remains independent of current
+enrollment changes.
+
 ### Whole-suite discovery and nondefault configuration
 
 Generate a syntax-tree inventory independently of the opt-in registry:

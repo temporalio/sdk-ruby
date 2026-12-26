@@ -43,7 +43,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_user_provided_label_ids
+  history_test :test_user_provided_label_ids,
+               replay: :default,
+               workflows: %w[UserProvidedIdsWorkflow] do
     run_and_events(UserProvidedIdsWorkflow) do |_handle, events|
       assert_equal 4, events_of_type(events, :EVENT_TYPE_ACTIVITY_TASK_SCHEDULED).size
       assert_marker_ids(activity_event(events, 'activity-c'), label_marker_id('c-id'))
@@ -71,7 +73,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_label_payload_is_json_plain
+  history_test :test_label_payload_is_json_plain,
+               replay: :default,
+               workflows: %w[LabelPayloadWorkflow] do
     run_and_events(LabelPayloadWorkflow, activities: [NoopActivity, ControlActivity]) do |_handle, events|
       activity_a = activity_event(events, 'activity-a')
       activity_b = activity_event(events, 'activity-b')
@@ -82,7 +86,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_label_payload_uses_default_converter_not_worker_converter
+  history_test :test_label_payload_uses_default_converter_not_worker_converter,
+               replay: :event_group_string_converter,
+               workflows: %w[LabelPayloadWorkflow] do
     payload_converter = Temporalio::Converters::PayloadConverter::Composite.new(
       CustomStringConverter.new,
       *Temporalio::Converters::PayloadConverter.new_with_defaults.converters.values
@@ -103,7 +109,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_label_payload_is_codec_encoded_but_ids_are_not
+  history_test :test_label_payload_is_codec_encoded_but_ids_are_not,
+               replay: :payload_codec,
+               workflows: %w[LabelPayloadWorkflow] do
     codec = Base64Codec.new
     client = Temporalio::Client.new(
       **env.client.options.with(data_converter: Temporalio::Converters::DataConverter.new(payload_codec: codec)).to_h
@@ -146,7 +154,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_commands_in_a_scope_carry_its_marker
+  history_test :test_commands_in_a_scope_carry_its_marker,
+               replay: :default,
+               workflows: %w[ScopeBaselineWorkflow NoopChildWorkflow] do
     run_and_events(ScopeBaselineWorkflow, more_workflows: [NoopChildWorkflow]) do |_handle, events|
       a = label_marker_id('aaa')
       assert_markers(activity_event(events, 'activity'), a)
@@ -168,7 +178,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_nesting_scopes_composes
+  history_test :test_nesting_scopes_composes,
+               replay: :default,
+               workflows: %w[NestedScopesWorkflow] do
     run_and_events(NestedScopesWorkflow) do |_handle, events|
       a = label_marker_id('aaa')
       b = label_marker_id('bbb')
@@ -191,7 +203,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_reentering_a_group_nests_correctly
+  history_test :test_reentering_a_group_nests_correctly,
+               replay: :default,
+               workflows: %w[ReenteredScopeWorkflow] do
     run_and_events(ReenteredScopeWorkflow) do |_handle, events|
       a = label_marker_id('aaa')
       assert_markers(activity_event(events, 'a-before'), a)
@@ -232,7 +246,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_a_group_can_be_scoped_from_two_concurrent_branches
+  history_test :test_a_group_can_be_scoped_from_two_concurrent_branches,
+               replay: :default,
+               workflows: %w[ConcurrentScopesWorkflow] do
     run_and_events(ConcurrentScopesWorkflow) do |_handle, events|
       a = label_marker_id('aaa')
       b = label_marker_id('bbb')
@@ -270,7 +286,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_a_task_started_inside_a_scope_keeps_it_after_exit
+  history_test :test_a_task_started_inside_a_scope_keeps_it_after_exit,
+               replay: :default,
+               workflows: %w[DetachedTaskScopeWorkflow] do
     run_and_events(DetachedTaskScopeWorkflow) do |_handle, events|
       a = label_marker_id('aaa')
       assert_markers(activity_event(events, 'inside-before'), a)
@@ -294,7 +312,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_a_task_created_outside_a_scope_does_not_inherit_it
+  history_test :test_a_task_created_outside_a_scope_does_not_inherit_it,
+               replay: :default,
+               workflows: %w[OutsiderTaskScopeWorkflow] do
     run_and_events(OutsiderTaskScopeWorkflow) do |_handle, events|
       assert_markers(activity_event(events, 'in-a'), label_marker_id('aaa'))
       assert_markers(activity_event(events, 'outside-task'))
@@ -319,7 +339,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_a_scope_unwinds_cleanly_when_its_body_throws
+  history_test :test_a_scope_unwinds_cleanly_when_its_body_throws,
+               replay: :default,
+               workflows: %w[ThrowingScopeWorkflow] do
     run_and_events(ThrowingScopeWorkflow) do |_handle, events|
       a = label_marker_id('aaa')
       b = label_marker_id('bbb')
@@ -349,7 +371,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_static_signal_handler_implicit_group
+  history_test :test_static_signal_handler_implicit_group,
+               replay: :default,
+               workflows: %w[StaticSignalHandlerWorkflow] do
     execute_workflow(StaticSignalHandlerWorkflow, activities: [NoopActivity]) do |handle|
       handle.signal(StaticSignalHandlerWorkflow.my_signal)
       handle.result
@@ -386,7 +410,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_runtime_signal_handler_implicit_group
+  history_test :test_runtime_signal_handler_implicit_group,
+               replay: :default,
+               workflows: %w[RuntimeSignalHandlerWorkflow] do
     execute_workflow(RuntimeSignalHandlerWorkflow, activities: [NoopActivity]) do |handle|
       handle.signal(:mySignal)
       handle.result
@@ -422,7 +448,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_buffered_signal_keeps_its_original_implicit_marker
+  history_test :test_buffered_signal_keeps_its_original_implicit_marker,
+               replay: :default,
+               workflows: %w[BufferedSignalWorkflow] do
     execute_workflow(BufferedSignalWorkflow, activities: [NoopActivity]) do |handle|
       handle.signal(:mySignal)
       handle.signal(:unblock)
@@ -448,7 +476,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_catch_all_signal_handler_implicit_group
+  history_test :test_catch_all_signal_handler_implicit_group,
+               replay: :default,
+               workflows: %w[CatchAllSignalWorkflow] do
     execute_workflow(CatchAllSignalWorkflow, activities: [NoopActivity]) do |handle|
       handle.signal(:unknownSignal)
       handle.result
@@ -475,7 +505,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_static_update_handler_implicit_group
+  history_test :test_static_update_handler_implicit_group,
+               replay: :default,
+               workflows: %w[StaticUpdateHandlerWorkflow] do
     update_id = 'static-update-1'
     execute_workflow(StaticUpdateHandlerWorkflow, activities: [NoopActivity]) do |handle|
       handle.execute_update(StaticUpdateHandlerWorkflow.my_update, id: update_id)
@@ -513,7 +545,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_runtime_update_handler_implicit_group
+  history_test :test_runtime_update_handler_implicit_group,
+               replay: :default,
+               workflows: %w[RuntimeUpdateHandlerWorkflow] do
     update_id = 'runtime-update-1'
     execute_workflow(RuntimeUpdateHandlerWorkflow, activities: [NoopActivity]) do |handle|
       # Updates that arrive before registration are rejected, not buffered.
@@ -544,7 +578,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_catch_all_update_handler_implicit_group
+  history_test :test_catch_all_update_handler_implicit_group,
+               replay: :default,
+               workflows: %w[CatchAllUpdateWorkflow] do
     update_id = 'catch-all-update-1'
     execute_workflow(CatchAllUpdateWorkflow, activities: [NoopActivity]) do |handle|
       handle.execute_update(:unknownUpdate, id: update_id)
@@ -584,7 +620,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_markers_dedupe_by_id
+  history_test :test_markers_dedupe_by_id,
+               replay: :default,
+               workflows: %w[AggregationWorkflow] do
     run_and_events(AggregationWorkflow) do |_handle, events|
       a = label_marker_id('aaa')
       b = label_marker('b-id', 'bbb1')
@@ -629,7 +667,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_timer_commands_carry_markers
+  history_test :test_timer_commands_carry_markers,
+               replay: :default,
+               workflows: %w[TimerCommandsWorkflow] do
     run_and_events(TimerCommandsWorkflow, activities: []) do |_handle, events|
       both = [label_marker_id('direct'), label_marker_id('scope')]
       ambient = [label_marker_id('scope')]
@@ -665,7 +705,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_stdlib_timeout_and_sleep_carry_ambient_markers
+  history_test :test_stdlib_timeout_and_sleep_carry_ambient_markers,
+               replay: :default,
+               workflows: %w[StdlibTimerCommandsWorkflow] do
     run_and_events(StdlibTimerCommandsWorkflow, activities: []) do |_handle, events|
       ambient = [label_marker_id('scope')]
       timers = events_of_type(events, :EVENT_TYPE_TIMER_STARTED)
@@ -722,7 +764,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_activity_commands_carry_markers
+  history_test :test_activity_commands_carry_markers,
+               replay: :default,
+               workflows: %w[ActivityCommandsWorkflow] do
     run_and_events(ActivityCommandsWorkflow, activities: [NoopActivity, SleepActivity]) do |_handle, events|
       both = [label_marker_id('direct'), label_marker_id('scope')]
       assert_markers(activity_event(events, 'activity'), *both)
@@ -784,7 +828,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_local_activity_commands_carry_markers
+  history_test :test_local_activity_commands_carry_markers,
+               replay: :default,
+               workflows: %w[LocalActivityCommandsWorkflow] do
     execute_workflow(
       LocalActivityCommandsWorkflow,
       activities: [NoopActivity, SleepActivity, FailFirstActivity],
@@ -822,7 +868,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_local_activity_backoff_rebuilds_label_markers
+  history_test :test_local_activity_backoff_rebuilds_label_markers,
+               replay: :payload_codec,
+               workflows: %w[LocalActivityBackoffLabelWorkflow] do
     codec = Base64Codec.new
     client = Temporalio::Client.new(
       **env.client.options.with(data_converter: Temporalio::Converters::DataConverter.new(payload_codec: codec)).to_h
@@ -875,7 +923,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_child_workflow_commands_carry_markers
+  history_test :test_child_workflow_commands_carry_markers,
+               replay: :default,
+               workflows: %w[ChildWorkflowCommandsWorkflow NoopChildWorkflow SleepChildWorkflow] do
     run_and_events(
       ChildWorkflowCommandsWorkflow,
       activities: [],
@@ -920,7 +970,9 @@ class WorkerWorkflowEventGroupsTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires Cloud Nexus endpoint setup and a Go worker with Cloud TLS configuration.'
-  def test_nexus_operation_commands_carry_markers
+  history_test :test_nexus_operation_commands_carry_markers,
+               replay: :default,
+               workflows: %w[NexusCommandsWorkflow] do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
       run_and_events(NexusCommandsWorkflow, endpoint, activities: []) do |_handle, events|
@@ -954,7 +1006,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_external_workflow_commands_carry_markers
+  history_test :test_external_workflow_commands_carry_markers,
+               replay: :default,
+               workflows: %w[ExternalWorkflowCommandsWorkflow] do
     run_and_events(ExternalWorkflowCommandsWorkflow, activities: []) do |_handle, events|
       both = [label_marker_id('direct'), label_marker_id('scope')]
       assert_markers(single_event(events, :EVENT_TYPE_SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_INITIATED), *both)
@@ -975,7 +1029,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_child_workflow_signal_commands_carry_markers
+  history_test :test_child_workflow_signal_commands_carry_markers,
+               replay: :default,
+               workflows: %w[ChildWorkflowSignalCommandsWorkflow WaitForSignalChildWorkflow] do
     run_and_events(
       ChildWorkflowSignalCommandsWorkflow,
       activities: [],
@@ -1004,7 +1060,9 @@ class WorkerWorkflowEventGroupsTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires custom search attributes that the Cloud harness does not provision.'
-  def test_metadata_commands_carry_markers
+  history_test :test_metadata_commands_carry_markers,
+               replay: :default,
+               workflows: %w[MetadataCommandsWorkflow] do
     env.ensure_common_search_attribute_keys
     run_and_events(MetadataCommandsWorkflow, activities: []) do |_handle, events|
       both = [label_marker_id('direct'), label_marker_id('scope')]
@@ -1030,7 +1088,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_continue_as_new_carries_markers
+  history_test :test_continue_as_new_carries_markers,
+               replay: :default,
+               workflows: %w[ContinueAsNewCommandsWorkflow] do
     execute_workflow(ContinueAsNewCommandsWorkflow, false, activities: []) do |handle|
       handle.result
       first = env.client.workflow_handle(handle.id, run_id: handle.first_execution_run_id)
@@ -1057,7 +1117,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_event_group_rejects_empty_id_and_label
+  history_test :test_event_group_rejects_empty_id_and_label,
+               replay: :default,
+               workflows: %w[EmptyIdAndLabelWorkflow] do
     assert_equal(
       ['Event group id cannot be empty', 'Event group label cannot be empty'],
       execute_workflow(EmptyIdAndLabelWorkflow, activities: [])
@@ -1115,7 +1177,9 @@ class WorkerWorkflowEventGroupsTest < Test
     end
   end
 
-  def test_outbound_interceptor_can_add_event_groups
+  history_test :test_outbound_interceptor_can_add_event_groups,
+               replay: :event_group_interceptor,
+               workflows: %w[InterceptorCommandsWorkflow] do
     expected = [
       label_marker_id('direct'),
       label_marker_id('scope'),
