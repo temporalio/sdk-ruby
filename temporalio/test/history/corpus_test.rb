@@ -6,6 +6,16 @@ require 'history/replay'
 require 'test'
 
 class HistoryCorpusTest < Test
+  def test_worker_exit_and_timeout_are_strict
+    assert_equal 'passed', HistoryCorpus::Replay.child_status([RbConfig.ruby, '-e', 'exit 0'], env: {}, timeout: 10)
+    assert_equal 'failed', HistoryCorpus::Replay.child_status([RbConfig.ruby, '-e', 'exit 7'], env: {}, timeout: 10)
+    _, error = capture_io do
+      command = [RbConfig.ruby, '-e', 'reader, writer = IO.pipe; reader.read']
+      assert_equal 'timed_out', HistoryCorpus::Replay.child_status(command, env: {}, timeout: 0.1)
+    end
+    assert_includes error, 'FAIL replay worker timeout'
+  end
+
   def test_empty_replay_fails_and_dedup_keeps_sdk_control_data
     Dir.mktmpdir do |directory|
       assert_raises(RuntimeError) { HistoryCorpus::Replay.run(directory) }

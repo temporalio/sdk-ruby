@@ -94,10 +94,18 @@ ruby test/history/replay.rb ../build/history-corpus/fresh/VERSION
 ```
 
 Replay needs no server. It extracts committed tests, not historical SDK libraries,
-and uses a separate Ruby process for each source commit. Historical test autorun is
-disabled. A factory's histories share one replay worker. Every case is attempted;
+and uses a separate Ruby process for each source/factory session. Source extraction
+is shared by a commit's sessions. Historical test autorun is disabled. A factory's
+histories share one replay worker. Every case is attempted;
 load/configuration/session failures and nondeterminism fail the command.
 There is no expected-failure whitelist. Empty corpora fail validation.
+Each session worker has a 180-second deadline, including shutdown. Override it
+with `TEMPORAL_HISTORY_REPLAY_TIMEOUT_SECONDS` when diagnosing large groups.
+A timeout fails validation and the runner continues with other source groups;
+it is not an accepted replay failure. Set `TEMPORAL_HISTORY_REPLAY_REPORT` to a
+JSON output path for per-session status and case lists. A failed session makes
+all of its cases ineligible for strict publication even if individual replay
+calls returned before a shutdown failure.
 Only replay trusted corpora: factories execute committed Ruby code.
 Historical test dependencies must exist in the replay environment.
 
@@ -111,18 +119,24 @@ Capture retains fresh variants until replay; it only coalesces byte-identical
 histories for the same recipe. To produce a nonmutating publication plan:
 
 ```sh
-ruby test/history/dedup.rb ../build/history-corpus/fresh \
+bundle exec ruby test/history/dedup.rb ../build/history-corpus/fresh \
   ../build/history-corpus/deduplication.json /path/to/approved/ruby
 ruby test/history/report.rb ../build/history-corpus/fresh \
   ../build/history-corpus/coverage.json
 ```
 
-Publication deduplication deliberately requires canonical original history JSON,
-the same factory/environment, and an identical **complete test/configuration
-source snapshot**. Payloads, SDK control flags, marker details and external-storage
-representations are never stripped or rewritten. Other comparisons remain
-unproven and are retained/reported. This misses equivalents Python's source
-analyzer can prove, rather than interpreting dynamic Ruby or weakening replay.
+Publication deduplication requires matching typed history structure, the same
+factory/workflow type/environment, and an identical **complete test/configuration
+source snapshot**. The fingerprint normalizes known incidental server IDs,
+timestamps and ordinary application payload values, retaining payload counts and
+encoding metadata. SDK flags, event references, marker details, unknown encodings
+and external-storage payloads remain intact. Saved histories are never rewritten.
+Other comparisons remain unproven and are retained/reported. This misses
+equivalents Python's source analyzer can prove, rather than interpreting dynamic
+Ruby. In particular, distinct foreign parent event references can retain otherwise
+similar children in the 500-child test; the tool does not claim those are equivalent.
+Structural comparison is a publication coverage policy, not a proof of semantic
+equivalence for workflows that observe normalized IDs, time or payload values.
 The plan changes neither fresh cases nor the baseline. Corpus publication and
 approved snapshot pinning are separate, reviewed operations.
 

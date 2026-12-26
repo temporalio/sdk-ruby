@@ -18,6 +18,7 @@ module HistoryCorpus
     end
 
     def self.signature(manifest, bytes, repository, source_cache:)
+      require_relative 'structure'
       revision = manifest.fetch('source_revision')
       source = source_cache.fetch(revision) do
         tree = HistoryCorpus.git('ls-tree', '-r', revision, '--', *SOURCE_PATHS, repository:)
@@ -28,7 +29,8 @@ module HistoryCorpus
 
       HistoryCorpus.digest(JSON.generate([
                                            source, manifest.fetch('replay_factory'),
-                                           manifest.fetch('workflow_environment'), canonical(JSON.parse(bytes))
+                                           manifest.fetch('workflow_environment'), manifest.fetch('workflow_type'),
+                                           canonical(Structure.new.normalize(JSON.parse(bytes)))
                                          ]))
     end
 
@@ -52,7 +54,7 @@ module HistoryCorpus
                 'decision' => representative ? 'duplicate' : 'keep',
                 'representative' => representative,
                 'reason' => if representative
-                              'Identical history and test/configuration source snapshot'
+                              'Matching structural history and complete test/configuration source snapshot'
                             else
                               'No proven equivalent; retain original history'
                             end
@@ -67,18 +69,20 @@ module HistoryCorpus
       end
       {
         'schema_version' => 1,
-        'equivalence' => 'canonical-original-history-and-complete-test-source-snapshot',
+        'equivalence' => 'structural-history-v1-and-complete-test-source-snapshot',
         'counts' => {
           'candidates' => decisions.size,
           'duplicates' => decisions.count { |decision| decision.fetch('decision') == 'duplicate' },
           'kept' => decisions.count { |decision| decision.fetch('decision') == 'keep' },
-          'unresolved_sources' => unresolved.size
+          'unavailable_sources' => unresolved.size,
+          'source_snapshots' => source_cache.size
         },
         'decisions' => decisions,
         'analysis' => {
           'unresolved' => unresolved,
-          'conservative_retention' => 'Different source snapshots or history values are not proof of equivalence. ' \
-                                      'Retained without executing factories or interpreting Ruby.'
+          'conservative_retention' => 'Different source snapshots remain unresolved and retained. ' \
+                                      'Event refs, unknown encodings, markers and external payloads remain intact. ' \
+                                      'No factories are executed and no Ruby dependency analyzer is used.'
         }
       }
     end
