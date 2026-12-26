@@ -239,6 +239,9 @@ module HistoryFactories
       'with_start_payloads_are_stored_for_the_workflow' => %w[ClientTargetWorkflow],
       'client_headers_are_stored_for_the_call' => %w[ClientTargetWorkflow],
       'worker_reads_encoded_reference' => %w[EchoWorkflow],
+      'worker_retrieve_failure_fails_the_task_and_is_retried' => %w[EchoWorkflow],
+      'worker_store_failure_fails_the_task_and_is_retried' => %w[EchoWorkflow],
+      'workflow_worker_stores_carry_the_worker_namespace' => %w[NoInputWorkflow],
       'nexus_operation_input_is_stored' => %w[NexusWorkflow]
     }
   }.freeze
@@ -297,12 +300,20 @@ module HistoryFactories
     if class_name == 'WorkerExternalStorageTest'
       require 'in_memory_storage_driver'
       codec = %w[codec_encodes_payloads_before_they_are_stored worker_reads_encoded_reference].include?(test_name)
+      driver = case test_name
+               when 'worker_retrieve_failure_fails_the_task_and_is_retried'
+                 owner::FailOnceStorageDriver.new(fail_retrieve: true)
+               when 'worker_store_failure_fails_the_task_and_is_retried'
+                 owner::FailOnceStorageDriver.new(fail_store_containing: 'done')
+               else
+                 InMemoryStorageDriver.new
+               end
       return {
         namespace: 'default',
         data_converter: Temporalio::Converters::DataConverter.new(
           payload_codec: codec ? Base64Codec.new : nil,
           external_storage: Temporalio::Converters::ExternalStorage.new(
-            drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+            drivers: [driver], payload_size_threshold: 0
           )
         ),
         workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
