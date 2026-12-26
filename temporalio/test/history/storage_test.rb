@@ -5,6 +5,21 @@ require 'in_memory_storage_driver'
 require 'test'
 
 class HistoryStorageTest < Test
+  def test_driver_tracking_does_not_attach_prior_test_instances
+    require 'history/plugin'
+    original = HistoryCorpus.active
+    driver_class = Class.new(InMemoryStorageDriver) { prepend HistoryCorpus::Storage::DriverHook }
+    HistoryCorpus.active = nil
+    prior = driver_class.new
+    collector = HistoryCorpus::Collector.new('current-test', 'HistoryFactories.test')
+    HistoryCorpus.active = collector
+    current = driver_class.new
+    assert_equal [current], collector.instance_variable_get(:@storage_drivers)
+    refute_includes collector.instance_variable_get(:@storage_drivers), prior
+  ensure
+    HistoryCorpus.active = original
+  end
+
   def test_exact_claim_snapshot_restore_and_checksum
     driver = InMemoryStorageDriver.new
     payload = Temporalio::Api::Common::V1::Payload.new(metadata: { 'encoding' => 'json/plain' }, data: '"original"')

@@ -186,7 +186,13 @@ module HistoryCorpus
             'namespace' => namespace, 'workflow_id' => workflow_id, 'run_id' => run_id,
             'workflow_type' => start.fetch('workflowType').fetch('name'),
             'closed' => CLOSED_EVENT_TYPES.include?(last)
-          }.merge(storage_index.empty? ? {} : { 'in_memory_storage' => storage_index }),
+          }.merge(storage_index.empty? ? {} : {
+                    'in_memory_storage' => storage_index,
+                    'in_memory_storage_scope' => {
+                      'test_id' => @test_id,
+                      'driver_lifetime' => 'Only drivers constructed during this test setup/body/teardown are tracked'
+                    }
+                  }),
           bytes,
           payloads:
         )
