@@ -2,6 +2,7 @@
 
 require 'history/declarations'
 require 'history/enrollment'
+require 'history/factories'
 require 'test'
 
 class HistoryEnrollmentTest < Test
@@ -37,6 +38,10 @@ class HistoryEnrollmentTest < Test
     assert_nil child.history_recipe(:test_example)
     base.class_eval { define_method(:test_example) { :redefined } }
     assert_nil base.history_recipe(:test_example)
+    anonymous = temporary_class do
+      history_test(:test_anonymous, workflows: []) { :fixture }
+    end
+    assert_nil HistoryFactories.reference(anonymous, :test_anonymous)
   end
 
   def test_fiber_variants_and_cloud_annotations

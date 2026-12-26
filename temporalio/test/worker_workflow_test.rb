@@ -24,7 +24,7 @@ class WorkerWorkflowTest < Test
     assert_equal 'Hello, Temporal!', execute_workflow(SimpleWorkflow, 'Temporal')
   end
 
-  IGNORED_LOGGER = Logger.new($stdout) # rubocop:disable Layout/ClassStructure
+  IGNORED_LOGGER = Logger.new($stdout)
 
   class IllegalCallsWorkflow < Temporalio::Workflow::Definition
     def execute(scenario)

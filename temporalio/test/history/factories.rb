@@ -31,6 +31,8 @@ module HistoryFactories
 
   def self.reference(class_name, test_name)
     owner = class_name.is_a?(Class) ? class_name : Object.const_get(class_name)
+    return unless owner.name
+
     recipe = owner.history_recipe(test_name) if owner.respond_to?(:history_recipe)
     return unless recipe
 
