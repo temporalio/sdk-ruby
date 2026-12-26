@@ -45,7 +45,9 @@ module HistoryCorpus
     end
 
     def track_storage(driver)
-      @mutex.synchronize { @storage_drivers << driver }
+      @mutex.synchronize do
+        @storage_drivers << driver unless @storage_drivers.any? { |tracked| tracked.equal?(driver) }
+      end
     end
 
     def record_schedule(service, namespace, schedule_id, description = nil)

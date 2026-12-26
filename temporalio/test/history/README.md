@@ -121,11 +121,13 @@ calls returned before a shutdown failure.
 Only replay trusted corpora: factories execute committed Ruby code.
 Historical test dependencies must exist in the replay environment.
 
-The format is `<sdk-version>/<recipe-digest>/<original-history-sha256>/` containing
+The format is `<sdk-version>/<recipe-digest>/<case-digest>/` containing
 `manifest.json` and unchanged `history.json`. Ruby schema version 1 records test
 identity, factory, source revision, runtime identity, namespace, concrete workflow
 and run IDs, workflow type, closed/open status and the history checksum.
-It is a Ruby-specific schema, not the Python manifest schema.
+It is a Ruby-specific schema, not the Python manifest schema. The case digest is
+the original history SHA-256 for ordinary histories; storage-backed cases also
+bind the exact archived payload index.
 
 Capture retains fresh variants until replay; it only coalesces byte-identical
 histories for the same recipe. To produce a nonmutating publication plan:
@@ -171,10 +173,10 @@ approved snapshot pinning are separate, reviewed operations.
 Generate a syntax-tree inventory independently of the opt-in registry:
 
 ```sh
-ruby temporalio/test/history/discover.rb "$PWD" build/history-corpus/discovery.json
+ruby test/history/discover.rb "$PWD/.." ../build/history-corpus/discovery.json
 ```
 
-Run this command from the repository root. It enumerates literal Minitest
+Run this command from `temporalio/`. It enumerates literal Minitest
 definitions, the harness's generated fiber variants, setup/indirect helper
 paths, root RPC/schedule calls, explicit replay options, and parameter-driving
 loops. This is conservative static discovery, not proof of execution or source
@@ -216,10 +218,13 @@ definitions, Minitest instances, distinct recorded workflow start inputs,
 workflow types, histories and source revisions.
 
 Tests intentionally causing nondeterminism, deadlocks, incompatible workflow
-definitions, mutable process-global state, custom storage or unreconstructed
-interceptor/executor configuration are not opted in. Neither are Cloud, S3/GCS,
-time-skipping-only tests or foreign-worker/Nexus tests. These need explicit
-compatible recipes before collection; no failure is automatically whitelisted.
+definitions, mutable process-global state or unreconstructed configurations
+require individual review. Cloud, S3/GCS, time-skipping-only and Go-owned
+workflow histories are not eligible. Ruby Nexus roots and original in-memory
+test storage are supported by explicit recipes. Transient storage fault
+injection that returns replay `LANG_FAIL` is retained as failed experimental
+evidence, not added to normal export selection. No failure is automatically
+whitelisted.
 
 Additional default-config recipes are declared for event-group scopes, handlers,
 timers, local/remote activities, children, memo/search attributes, patches and
