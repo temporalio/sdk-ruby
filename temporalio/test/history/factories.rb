@@ -21,7 +21,8 @@ module HistoryFactories
       'sized_queue' => %w[SizedQueueWorkflow],
       'mutex' => %w[MutexWorkflow],
       'mutex_sleep' => %w[MutexSleepWorkflow],
-      'payload_codec' => %w[PayloadCodecWorkflow]
+      'payload_codec' => %w[PayloadCodecWorkflow],
+      'last_failure' => %w[LastFailureWorkflow]
     },
     'WorkerWorkflowActivityTest' => {
       'simple' => %w[SimpleWorkflow],
@@ -55,7 +56,47 @@ module HistoryFactories
       'update_with_start_simple' => %w[UpdateWithStartWorkflow],
       'update_with_start_update_failure' => %w[UpdateWithStartWorkflow],
       'update_with_start_cancel' => %w[UpdateWithStartWorkflow],
-      'signal_with_start' => %w[SignalWithStartWorkflow]
+      'signal_with_start' => %w[SignalWithStartWorkflow],
+      'signal_with_start_user_metadata' => %w[SignalWithStartWorkflow],
+      'update_with_start_user_metadata' => %w[UpdateWithStartWorkflow],
+      'handler_name_reuse' => %w[HandlerNameReuseWorkflow]
+    },
+    'WorkerWorkflowPriorityTest' => {
+      'workflow_priority' => %w[WorkflowUsingPriorities]
+    },
+    'WorkerWorkflowVersioningTest' => {
+      'default_build_id' => %w[NoVersioningAnnotationWorkflow],
+      'deployment_options_without_versioning' => %w[NoVersioningAnnotationWorkflow]
+    },
+    'WorkerWorkflowEventGroupsTest' => {
+      'user_provided_label_ids' => %w[UserProvidedIdsWorkflow],
+      'label_payload_is_json_plain' => %w[LabelPayloadWorkflow],
+      'commands_in_a_scope_carry_its_marker' => %w[ScopeBaselineWorkflow NoopChildWorkflow],
+      'nesting_scopes_composes' => %w[NestedScopesWorkflow],
+      'reentering_a_group_nests_correctly' => %w[ReenteredScopeWorkflow],
+      'a_group_can_be_scoped_from_two_concurrent_branches' => %w[ConcurrentScopesWorkflow],
+      'a_task_started_inside_a_scope_keeps_it_after_exit' => %w[DetachedTaskScopeWorkflow],
+      'a_task_created_outside_a_scope_does_not_inherit_it' => %w[OutsiderTaskScopeWorkflow],
+      'a_scope_unwinds_cleanly_when_its_body_throws' => %w[ThrowingScopeWorkflow],
+      'static_signal_handler_implicit_group' => %w[StaticSignalHandlerWorkflow],
+      'runtime_signal_handler_implicit_group' => %w[RuntimeSignalHandlerWorkflow],
+      'buffered_signal_keeps_its_original_implicit_marker' => %w[BufferedSignalWorkflow],
+      'catch_all_signal_handler_implicit_group' => %w[CatchAllSignalWorkflow],
+      'static_update_handler_implicit_group' => %w[StaticUpdateHandlerWorkflow],
+      'runtime_update_handler_implicit_group' => %w[RuntimeUpdateHandlerWorkflow],
+      'catch_all_update_handler_implicit_group' => %w[CatchAllUpdateWorkflow],
+      'markers_dedupe_by_id' => %w[AggregationWorkflow],
+      'timer_commands_carry_markers' => %w[TimerCommandsWorkflow],
+      'stdlib_timeout_and_sleep_carry_ambient_markers' => %w[StdlibTimerCommandsWorkflow],
+      'activity_commands_carry_markers' => %w[ActivityCommandsWorkflow],
+      'local_activity_commands_carry_markers' => %w[LocalActivityCommandsWorkflow],
+      'child_workflow_commands_carry_markers' => %w[ChildWorkflowCommandsWorkflow NoopChildWorkflow SleepChildWorkflow],
+      'external_workflow_commands_carry_markers' => %w[ExternalWorkflowCommandsWorkflow],
+      'child_workflow_signal_commands_carry_markers' => %w[ChildWorkflowSignalCommandsWorkflow
+                                                           WaitForSignalChildWorkflow],
+      'metadata_commands_carry_markers' => %w[MetadataCommandsWorkflow],
+      'continue_as_new_carries_markers' => %w[ContinueAsNewCommandsWorkflow],
+      'event_group_rejects_empty_id_and_label' => %w[EmptyIdAndLabelWorkflow]
     }
   }.freeze
 
@@ -64,13 +105,17 @@ module HistoryFactories
     'WorkerWorkflowActivityTest' => 'worker_workflow_activity_test',
     'WorkerWorkflowChildTest' => 'worker_workflow_child_test',
     'WorkerWorkflowExternalTest' => 'worker_workflow_external_test',
-    'WorkerWorkflowHandlerTest' => 'worker_workflow_handler_test'
+    'WorkerWorkflowHandlerTest' => 'worker_workflow_handler_test',
+    'WorkerWorkflowPriorityTest' => 'worker_workflow_priority_test',
+    'WorkerWorkflowVersioningTest' => 'worker_workflow_versioning_test',
+    'WorkerWorkflowEventGroupsTest' => 'worker_workflow_event_groups_test'
   }.freeze
 
   RECIPES.each do |class_name, tests|
     tests.each do |test_name, workflows|
       factory_name = :"#{FILES.fetch(class_name)}_#{test_name}"
       define_singleton_method(factory_name) do
+        require 'test'
         require FILES.fetch(class_name)
         owner = Object.const_get(class_name)
         options = {}

@@ -122,4 +122,15 @@ class HistoryPluginTest < Test
       end
     end
   end
+
+  def test_replay_factories_construct_without_live_fixtures
+    HistoryFactories::RECIPES.each do |class_name, tests|
+      tests.each_key do |name|
+        reference = HistoryFactories.reference(class_name, "test_#{name}")
+        factory = HistoryFactories.method(reference.delete_prefix('HistoryFactories.'))
+        assert_equal 0, factory.arity
+        assert_instance_of Temporalio::Worker::WorkflowReplayer, factory.call
+      end
+    end
+  end
 end

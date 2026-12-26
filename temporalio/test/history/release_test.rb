@@ -30,11 +30,14 @@ if $PROGRAM_NAME == __FILE__
   $LOAD_PATH.unshift(File.join(source, 'temporalio/test'))
   require 'history/factories'
   require 'test'
-  HistoryFactories::FILES.each_value { |file| require file }
+  files = HistoryFactories::FILES.select do |_, file|
+    File.file?(File.join(source, 'temporalio/test', "#{file}.rb"))
+  end
+  files.each_value { |file| require file }
   declared = HistoryFactories::RECIPES.flat_map do |class_name, recipes|
     recipes.keys.map { |name| "#{class_name}#test_#{name}" }
   end
-  available = HistoryFactories::FILES.keys.flat_map do |class_name|
+  available = files.keys.flat_map do |class_name|
     Object.const_get(class_name).public_instance_methods.grep(/\Atest_/).map { |name| "#{class_name}##{name}" }
   end
   inventory = {
@@ -47,6 +50,8 @@ if $PROGRAM_NAME == __FILE__
   File.write(File.join(source, 'inventory.json'), "#{JSON.pretty_generate(inventory)}\n")
   if history_only
     tests = HistoryFactories::RECIPES.flat_map do |class_name, recipes|
+      next [] unless files.key?(class_name)
+
       owner = Object.const_get(class_name)
       recipes.keys.filter_map do |name|
         "#{class_name}#test_#{name}(?:_in_fiber)?" if owner.method_defined?("test_#{name}")

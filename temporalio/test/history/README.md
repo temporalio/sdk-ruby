@@ -120,23 +120,35 @@ histories for the same recipe. To produce a nonmutating publication plan:
 
 ```sh
 bundle exec ruby test/history/dedup.rb ../build/history-corpus/fresh \
-  ../build/history-corpus/deduplication.json /path/to/approved/ruby
+  ../build/history-corpus/core-deduplication.json \
+  --core-history /absolute/path/to/prebuilt/core-history \
+  --receipts ../build/history-corpus/validation/eligibility.json
 ruby test/history/report.rb ../build/history-corpus/fresh \
   ../build/history-corpus/coverage.json
 ```
 
-Publication deduplication requires matching typed history structure, the same
-factory/workflow type/environment, and an identical **complete test/configuration
-source snapshot**. The fingerprint normalizes known incidental server IDs,
-timestamps and ordinary application payload values, retaining payload counts and
-encoding metadata. SDK flags, event references, marker details, unknown encodings
-and external-storage payloads remain intact. Saved histories are never rewritten.
-Other comparisons remain unproven and are retained/reported. This misses
-equivalents Python's source analyzer can prove, rather than interpreting dynamic
-Ruby. In particular, distinct foreign parent event references can retain otherwise
-similar children in the 500-child test; the tool does not claim those are equivalent.
-Structural comparison is a publication coverage policy, not a proof of semantic
-equivalence for workflows that observe normalized IDs, time or payload values.
+Publication uses the shared, independently built Core `core-history` executable.
+Its `fingerprint HISTORY.json ...` command returns one JSONL row per input path,
+containing either `fingerprint` or `error`. Ruby does not implement history
+normalization and never builds, downloads or substitutes a comparator. Invocation
+uses argument arrays, including executable paths containing spaces, and bounded
+batches. The plan records the executable SHA-256; results are not cached across
+binary revisions. CLI errors, malformed/missing rows or a changed executable
+retain affected cases as unresolved.
+
+Ruby additionally requires the same factory/workflow type/environment and an
+identical **complete test/configuration source snapshot**. Different source
+snapshots remain unproven and retained, rather than interpreting dynamic Ruby.
+Only cases listed in explicit clean producing/current replay receipts can enter
+the plan. Receipts must bind the exact history and manifest checksums, source
+revision and test ID; other raw cases are reported as excluded from the plan,
+not removed. For baseline comparisons, add `--against DIRECTORY` and
+`--against-receipts JSON`. Both inputs must have strict replay receipts.
+
+The shared Core normalization policy is a publication coverage comparison, not a
+proof of semantic equivalence for workflows that observe normalized values.
+Saved histories are never rewritten or pruned. Review normalization changes in
+the shared comparator, not in Ruby-specific forks.
 The plan changes neither fresh cases nor the baseline. Corpus publication and
 approved snapshot pinning are separate, reviewed operations.
 
@@ -156,3 +168,12 @@ definitions, mutable process-global state, custom storage or unreconstructed
 interceptor/executor configuration are not opted in. Neither are Cloud, S3/GCS,
 time-skipping-only tests or foreign-worker/Nexus tests. These need explicit
 compatible recipes before collection; no failure is automatically whitelisted.
+
+Additional default-config recipes are declared for event-group scopes, handlers,
+timers, local/remote activities, children, memo/search attributes, patches and
+continue-as-new; workflow/activity priorities and fairness; simple build-ID
+metadata; handler/start user metadata; and workflow retries/last-failure info.
+Declaring or constructing a recipe is not integration coverage: these require
+coordinated real-local-server capture and
+clean producing/current replay receipts before publication. Historical releases
+without a suite or test method report unavailable declarations in their inventory.

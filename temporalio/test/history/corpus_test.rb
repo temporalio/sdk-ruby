@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'history/corpus'
-require 'history/dedup'
 require 'history/replay'
 require 'test'
 
@@ -16,17 +15,10 @@ class HistoryCorpusTest < Test
     assert_includes error, 'FAIL replay worker timeout'
   end
 
-  def test_empty_replay_fails_and_dedup_keeps_sdk_control_data
+  def test_empty_replay_fails
     Dir.mktmpdir do |directory|
       assert_raises(RuntimeError) { HistoryCorpus::Replay.run(directory) }
     end
-    flags = { 'flags' => [3, 1], 'marker' => { 'data' => 'payload', 'metadata' => { 'encoding' => 'json/plain' } } }
-    reordered = { 'marker' => flags.fetch('marker'), 'flags' => [3, 1] }
-    assert_equal HistoryCorpus::Dedup.canonical(flags), HistoryCorpus::Dedup.canonical(reordered)
-    refute_equal HistoryCorpus::Dedup.canonical(flags),
-                 HistoryCorpus::Dedup.canonical(flags.merge('flags' => [3, 1, 2]))
-    refute_equal HistoryCorpus::Dedup.canonical(flags),
-                 HistoryCorpus::Dedup.canonical(flags.merge('marker' => { 'data' => 'other' }))
   end
 
   def test_immutable_original_history
