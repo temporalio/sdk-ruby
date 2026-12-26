@@ -48,7 +48,8 @@ module HistoryFactories
       'workflow_metadata' => %w[WorkflowMetadataWorkflow],
       'fail_workflow_payload_converter' => %w[FailWorkflowPayloadConverterWorkflow],
       'hints' => %w[HintWorkflow HintChildWorkflow HintWithStartWorkflow],
-      'stack_trace' => %w[StackTraceWorkflow]
+      'stack_trace' => %w[StackTraceWorkflow],
+      'reserved_names' => %w[ReservedNameDynamicWorkflow]
     },
     'WorkerWorkflowActivityTest' => {
       'simple' => %w[SimpleWorkflow],
@@ -239,8 +240,6 @@ module HistoryFactories
       'with_start_payloads_are_stored_for_the_workflow' => %w[ClientTargetWorkflow],
       'client_headers_are_stored_for_the_call' => %w[ClientTargetWorkflow],
       'worker_reads_encoded_reference' => %w[EchoWorkflow],
-      'worker_retrieve_failure_fails_the_task_and_is_retried' => %w[EchoWorkflow],
-      'worker_store_failure_fails_the_task_and_is_retried' => %w[EchoWorkflow],
       'workflow_worker_stores_carry_the_worker_namespace' => %w[NoInputWorkflow],
       'nexus_operation_input_is_stored' => %w[NexusWorkflow]
     }
@@ -300,14 +299,7 @@ module HistoryFactories
     if class_name == 'WorkerExternalStorageTest'
       require 'in_memory_storage_driver'
       codec = %w[codec_encodes_payloads_before_they_are_stored worker_reads_encoded_reference].include?(test_name)
-      driver = case test_name
-               when 'worker_retrieve_failure_fails_the_task_and_is_retried'
-                 owner::FailOnceStorageDriver.new(fail_retrieve: true)
-               when 'worker_store_failure_fails_the_task_and_is_retried'
-                 owner::FailOnceStorageDriver.new(fail_store_containing: 'done')
-               else
-                 InMemoryStorageDriver.new
-               end
+      driver = InMemoryStorageDriver.new
       return {
         namespace: 'default',
         data_converter: Temporalio::Converters::DataConverter.new(
@@ -321,6 +313,8 @@ module HistoryFactories
     end
     if class_name == 'WorkerWorkflowTest'
       case test_name
+      when 'reserved_names'
+        return { interceptors: [owner::ReservedNameInterceptor.new] }
       when 'context_instance'
         return { interceptors: [owner::ContextInstanceInterceptor.new] }
       when 'fail_workflow_payload_converter'
