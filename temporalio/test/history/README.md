@@ -72,6 +72,18 @@ It never adds historical SDK `lib/` to the load path. Base64 is preloaded becaus
 the original test codec assumes the full suite has loaded it.
 `--history-only` selects available original test methods with declared recipes;
 otherwise ordinary Minitest options can select a subset.
+For the maximum declared selection without repeating the large fan-out test, use
+one launcher invocation with:
+
+```sh
+ruby temporalio/test/history/release_test.rb VERSION SOURCE_DIRECTORY \
+  --history-only '--exclude=/\AWorkerWorkflowChildTest#test_many_children(?:_in_fiber)?\z/'
+```
+
+Set the workspace-local `GEM_HOME` and capture destination as above. For a focused
+addition-only run, pass an anchored Minitest `--name=/.../` pattern instead of
+`--history-only`. Use a new source-archive destination when collection plumbing
+changes; do not overlay an older archived source snapshot.
 Source archives are verified against their full Git commit before capture.
 The source commit, SDK release commit, package checksum and actual runtime paths
 are distinct provenance fields. Fetch/save all recorded source commits before
