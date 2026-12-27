@@ -56,6 +56,9 @@ module HistoryCorpus
             HistoryCorpus.validate_manifest!(manifest, bytes, case_directory: File.dirname(path))
             HistoryCorpus::Storage.restore!(replayer, manifest, File.dirname(path))
             unless HistoryCorpus.replayable?(JSON.parse(bytes))
+              raise 'Strict replay refuses histories without a completed workflow task' if
+                ENV['TEMPORAL_HISTORY_REPLAY_STRICT'] == '1'
+
               puts "SKIP no completed workflow task: #{path}"
               next
             end

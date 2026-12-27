@@ -105,6 +105,51 @@ jobs:
 
         run: bundle exec rake test TESTOPTS="--verbose"
 
+  history-replay:
+    name: Replay pinned trusted Ruby corpus
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Setup Ruby and Rust
+        uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+          cargo-cache: true
+          working-directory: ./temporalio
+      - uses: ./.github/actions/setup-tools
+      - name: Build SDK under test
+        working-directory: ./temporalio
+        run: |
+          bundle install
+          bundle exec rake compile
+      - name: Read immutable approved corpus revision
+        id: corpus
+        run: echo "sha=$(ruby temporalio/test/history/approved.rb pin .github/history-corpus.json)" >> "$GITHUB_OUTPUT"
+      - name: Check out trusted corpus
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: temporalio/sdk-history-corpus
+          ref: ${{ steps.corpus.outputs.sha }}
+          path: history-corpus
+          persist-credentials: false
+      - name: Verify corpus and fetch exact recorded sources
+        working-directory: ./temporalio
+        run: |
+          ruby test/history/approved.rb check ../history-corpus/ruby
+          ruby test/history/approved.rb fetch-sources ../history-corpus/ruby
+      - name: Strictly replay with current checkout
+        working-directory: ./temporalio
+        timeout-minutes: 15
+        env:
+          TEMPORAL_HISTORY_REPLAY_STRICT: "1"
+          TEMPORAL_HISTORY_REPLAY_REPORT: ../history-replay-report.json
+        run: bundle exec ruby -Ilib test/history/replay.rb ../history-corpus/ruby
+
   cloud-test:
     # Secrets are unavailable to workflows from forks.
     if: ${{ (github.event.pull_request.head.repo.full_name == '' || github.event.pull_request.head.repo.full_name == 'temporalio/sdk-ruby') && github.actor != 'dependabot[bot]' }}
@@ -238,6 +283,7 @@ jobs:
     needs:
       - build-lint-test
       - cloud-test
+      - history-replay
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any check failed or was cancelled

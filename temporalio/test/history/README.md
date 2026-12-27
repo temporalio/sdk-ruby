@@ -168,6 +168,31 @@ approved snapshot pinning are separate, reviewed operations.
 
 ## Coverage boundaries
 
+### Pinned corpus CI
+
+The independent `history-replay` job builds the SDK checkout and replays only
+the trusted `temporalio/sdk-history-corpus` revision in
+`.github/history-corpus.json`. It does not start a server or export histories.
+An empty or moving pin fails closed. First import the reviewed Ruby corpus and
+publish its exact recorded SDK source refs, then fill the immutable corpus SHA;
+the SDK CI change cannot become green before that sequencing is complete.
+
+From `temporalio/`, the local equivalent after `bundle install` and
+`bundle exec rake compile` is:
+
+```sh
+ruby test/history/approved.rb check /path/to/trusted-corpus/ruby
+ruby test/history/approved.rb fetch-sources /path/to/trusted-corpus/ruby
+TEMPORAL_HISTORY_REPLAY_STRICT=1 \
+  bundle exec ruby -Ilib test/history/replay.rb /path/to/trusted-corpus/ruby
+```
+
+The checker verifies the exact indexed case set, histories, sidecars, checksums,
+producer release and source commits. Fetching uses only recorded branch refs
+in the fixed SDK repository and rejects moved refs or a wrong release parent.
+Strict mode rejects nondurable histories instead of skipping them. There is no
+expected-failure list or broad skip policy.
+
 ### Enrolling a test
 
 Declare a normal Minitest method and its replay recipe together:
