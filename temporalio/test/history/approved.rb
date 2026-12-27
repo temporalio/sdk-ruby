@@ -41,6 +41,9 @@ module HistoryCorpus
       manifests = actual.grep(%r{/manifest\.json\z})
       raise 'Approved corpus case count mismatch' unless manifests.size == index.fetch('case_count')
 
+      all_manifests = Dir.glob(File.join(root, '**/manifest.json')).map { |path| path.delete_prefix("#{root}/") }.sort
+      raise 'Unindexed histories outside the approved version directory' unless all_manifests == manifests.sort
+
       manifests.each do |relative|
         path = File.join(root, relative)
         manifest = JSON.parse(File.binread(path))
