@@ -4,7 +4,7 @@ require 'temporalio/worker/workflow_replayer'
 require_relative 'declarations'
 
 module HistoryFactories
-  TEST_ROOT = File.expand_path('..', __dir__)
+  TEST_ROOT = File.expand_path('..', File.dirname(__FILE__))
   DECLARATIONS = HistoryTests::Declarations.scan(TEST_ROOT).freeze
   FILES = DECLARATIONS.to_h do |entry|
     [entry.fetch('owner'), entry.fetch('file').delete_prefix("#{TEST_ROOT}/").delete_suffix('.rb')]
@@ -92,7 +92,7 @@ module HistoryFactories
         name: 'simple-plugin',
         data_converter: Temporalio::Converters::DataConverter.new(payload_converter: converter),
         workflows: [owner::SimpleWorkflow],
-        run_context: proc { |options, next_call|
+        run_context: lambda { |options, next_call|
           values << options
           next_call.call(options)
         }

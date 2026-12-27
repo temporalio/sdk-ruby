@@ -8,7 +8,7 @@ require 'tmpdir'
 
 # Test-only, append-only storage. Publication may prove more equivalences later.
 module HistoryCorpus
-  ROOT = File.expand_path('../../..', __dir__)
+  ROOT = File.expand_path('../../..', File.dirname(__FILE__))
   SOURCE_PATHS = %w[temporalio/test temporalio/extra temporalio/Gemfile temporalio/Gemfile.lock
                     temporalio/Rakefile temporalio/temporalio.gemspec].freeze
 
@@ -35,6 +35,8 @@ module HistoryCorpus
       expected_paths = []
       tree.each_line do |line|
         metadata, path = line.strip.split("\t", 2)
+        raise 'Invalid recorded source tree entry' unless metadata && path
+
         expected_paths << path
         bytes = File.binread(File.join(ROOT, path))
         blob = Digest::SHA1.hexdigest("blob #{bytes.bytesize}\0#{bytes}")

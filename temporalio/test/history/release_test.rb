@@ -11,7 +11,7 @@ if $PROGRAM_NAME == __FILE__
   abort 'Usage: ruby test/history/release_test.rb VERSION SOURCE_DIRECTORY [TESTOPTS]' unless version && source
   source = File.expand_path(source)
   history_only = ARGV.delete('--history-only')
-  ENV['TEMPORAL_HISTORY_REPOSITORY'] ||= File.expand_path('../../..', __dir__)
+  ENV['TEMPORAL_HISTORY_REPOSITORY'] ||= File.expand_path('../../..', File.dirname(__FILE__))
   metadata_path = ENV.fetch('TEMPORAL_HISTORY_SOURCE_METADATA', File.join(source, 'source.json'))
   metadata = JSON.parse(File.read(metadata_path))
   abort 'Source release/version mismatch' unless metadata.fetch('release') == "v#{version}"
@@ -21,6 +21,8 @@ if $PROGRAM_NAME == __FILE__
   require 'temporalio/client'
   require 'temporalio/worker/workflow_replayer'
   spec = Gem.loaded_specs.fetch('temporalio')
+  abort 'Release capture requires an installed gem specification' unless spec.is_a?(Gem::Specification)
+
   ENV['TEMPORAL_HISTORY_SDK_PACKAGE_SHA256'] = Digest::SHA256.file(spec.cache_file).hexdigest
   native = $LOADED_FEATURES.find { |path| path.match?(/temporalio_bridge\.(bundle|so)\z/) }
   abort 'Wrong SDK version loaded' unless version == Temporalio::VERSION

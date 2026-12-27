@@ -66,23 +66,41 @@ module HistoryTests
       elsif node.is_a?(Prism::DefNode)
         nil
       elsif node.is_a?(Prism::CallNode) && node.name == :history_test && node.block.is_a?(Prism::BlockNode)
+        raise "History declaration has no arguments: #{path}" unless node.arguments
+
         arguments = node.arguments.arguments
         name = arguments.first
         raise "History test name must be a literal symbol: #{path}" unless name.is_a?(Prism::SymbolNode)
 
-        keywords = arguments.grep(Prism::KeywordHashNode).flat_map(&:elements).to_h do |entry|
-          [entry.key.unescaped, entry.value]
+        # @type var keywords: Hash[String, Prism::node]
+        keywords = {}
+        arguments.each do |argument|
+          next unless argument.is_a?(Prism::KeywordHashNode)
+
+          argument.elements.each do |entry|
+            unless entry.is_a?(Prism::AssocNode) && entry.key.is_a?(Prism::SymbolNode)
+              raise "History recipe keys must be literal keywords: #{path}"
+            end
+
+            keywords[entry.key.unescaped] = entry.value
+          end
         end
         profile = keywords['replay']
         workflows = keywords.fetch('workflows')
-        unless (!profile || profile.is_a?(Prism::SymbolNode)) && workflows.is_a?(Prism::ArrayNode) &&
-               workflows.elements.all?(Prism::StringNode)
+        unless (!profile || profile.is_a?(Prism::SymbolNode)) && workflows.is_a?(Prism::ArrayNode)
           raise "History recipes need literal profile/workflow names: #{path}:#{node.location.start_line}"
         end
 
+        names = workflows.elements.map do |element|
+          raise "History workflow names must be literal strings: #{path}" unless element.is_a?(Prism::StringNode)
+
+          element.unescaped
+        end
+
         result << {
-          'owner' => owner, 'name' => name.unescaped, 'replay' => profile&.unescaped || 'default',
-          'workflows' => workflows.elements.map(&:unescaped), 'file' => path,
+          'owner' => owner, 'name' => name.unescaped,
+          'replay' => profile.is_a?(Prism::SymbolNode) ? profile.unescaped : 'default',
+          'workflows' => names, 'file' => path,
           'line' => node.location.start_line, 'header' => node.location.slice.lines.take(
             node.block.opening_loc.start_line - node.location.start_line + 1
           ).join.rstrip

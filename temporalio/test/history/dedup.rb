@@ -113,7 +113,7 @@ module HistoryCorpus
       candidates, excluded, receipt_identity = validated_cases(directory, receipts, baseline: false)
       raise ArgumentError, 'No strictly validated cases selected' if candidates.empty?
 
-      baseline, baseline_excluded, baseline_identity = if against
+      baseline, baseline_excluded, baseline_identity = if against && against_receipts
                                                          validated_cases(against, against_receipts, baseline: true)
                                                        else
                                                          [[], [], nil]

@@ -1,0 +1,187 @@
+module HistoryTests
+  type recipe = { owner: Class, name: String, replay: Symbol, workflows: Array[String], file: String }
+
+  module ClassMethods : Class
+    def history_test: (String | Symbol name, workflows: Array[String], ?replay: Symbol) ?{ () [self: top] -> untyped } -> Symbol
+    def history_recipe: (String | Symbol name) -> recipe?
+  end
+
+  module Declarations
+    def self.scan: (String root) -> Array[Hash[String, untyped]]
+    def self.parse: (String source, String path) -> Array[Hash[String, untyped]]
+    def self.backport: (String source, String path, Array[Hash[String, untyped]] entries) -> String
+    def self.collect_headers: (Prism::node? node, String? owner, Hash[untyped, untyped] recipes, Array[untyped] replacements) -> void
+    def self.visit: (Prism::node? node, String? owner, String path, Array[Hash[String, untyped]] result) -> void
+  end
+end
+
+class Test
+  def self.history_test: (String | Symbol name, workflows: Array[String], ?replay: Symbol) ?{ () [self: instance] -> untyped } -> Symbol
+  def self.history_recipe: (String | Symbol name) -> HistoryTests::recipe?
+end
+
+module HistoryCorpus
+  type object = Hash[String, untyped]
+  ROOT: String
+  SOURCE_PATHS: Array[String]
+  def self.git: (*String args, ?repository: String) -> String
+  def self.digest: (String value) -> String
+  def self.replayable?: (object history) -> bool
+  def self.source_revision: () -> String
+  def self.write_case: (String directory, object manifest, String history, ?payloads: Hash[String, String]) -> String
+  def self.validate_manifest!: (object manifest, String bytes, ?case_directory: String?) -> void
+  def self.native_identity: () -> Hash[String, String]
+  def self.install!: () -> void
+  attr_accessor self.active: Collector?
+  attr_accessor self.directory: String?
+  attr_accessor self.revision: String?
+
+  class Discovery
+    @root: String
+    @classes: Hash[String, object]
+    @methods: Hash[String, object]
+    @errors: Array[object]
+    def initialize: (String root) -> void
+    def scan: () -> object
+    private
+    def relative: (String path) -> String
+    def visit: (Prism::node? node, Array[String] owners, String path, inside_method: bool) -> void
+    def method_contents: (Prism::node? node, Array[object] calls, Array[object] drivers) -> void
+    def test_class?: (String owner, ?Array[String] seen) -> bool
+    def resolve: (String owner, object call) -> Array[object]
+    def reachable: (object method) -> Array[object]
+  end
+
+  class Collector
+    def initialize: (String test_id, String factory) -> void
+    def track_storage: (InMemoryStorageDriver driver) -> void
+    def record_schedule: (untyped service, String namespace, String schedule_id, ?untyped description) -> void
+    def snapshot_schedules: (?target: String?) -> void
+    def record: (untyped service, String namespace, String workflow_id, String? run_id) -> void
+    def observe: (untyped service, Symbol rpc, untyped request, untyped response) -> void
+    def snapshot: (?target: String?) -> void
+    def publish: () -> void
+  end
+
+  module EnvironmentHook : Temporalio::Testing::WorkflowEnvironment
+    def initialize: (*untyped args, **untyped kwargs) -> void
+    def shutdown: () -> void
+  end
+  module GoFixtureHook : Test::TestEnvironment
+    def kitchen_sink_exe: () -> String
+  end
+  module TestHook : Test
+    def run: () -> Minitest::Result
+  end
+
+  module Approved
+    def self.pin: (String path) -> object
+    def self.check: (String directory) -> object
+    def self.cohorts: (object index) -> Hash[String, object]
+    def self.fetch_sources: (String directory, ?repository: String, ?remote: String) -> object
+  end
+  module Replay
+    def self.case_checksums: (String directory) -> Hash[String, String]
+    def self.child_status: (Array[String] command, env: Hash[String, String?], timeout: Numeric) -> String
+    def self.worker_succeeded?: (String source, Array[String] manifests) -> bool
+    def self.run: (String directory, ?repository: String) -> bool
+  end
+  module Storage
+    module DriverHook : InMemoryStorageDriver
+      def initialize: (*untyped args, **untyped kwargs) -> void
+    end
+    def self.install!: () -> void
+    def self.snapshot: (Array[InMemoryStorageDriver] drivers) -> [object, Hash[String, String]]
+    def self.validate!: (object manifest, String directory) -> void
+    def self.restore!: (Temporalio::Worker::WorkflowReplayer replayer, object manifest, String directory) -> void
+  end
+  module Dedup
+    def self.canonical: (untyped value) -> untyped
+    def self.signature: (object manifest, String fingerprint, String repository, source_cache: Hash[String, String]) -> String
+    def self.validated_cases: (String directory, String receipts, baseline: bool) -> [Array[Hash[Symbol, untyped]], Array[object], object]
+    def self.core_fingerprints: (String executable, Array[String] paths) -> Hash[String, object]
+    def self.plan: (String directory, core_history: String, receipts: String, ?against: String?, ?against_receipts: String?, ?repository: String) -> object
+  end
+  module Release
+    def self.write: (String path, untyped value) -> void
+    def self.seal: (String work) -> object
+    def self.verify_capture: (String work, object summary) -> Array[String]
+    def self.cases: (String directory) -> Array[String]
+    def self.receipts: (String directory, String report_path) -> Array[object]
+    def self.replay: (String directory, output: String, version: String, environment: Hash[String, String?], ?repository: String) -> Array[object]
+    def self.validate_fresh: (String directory, version: String, revision: String, release_revision: String) -> Array[String]
+    def self.stage: (baseline: String, fresh: String, output: String, version: String, revision: String, release_revision: String, source_ref: String, fresh_report: String?, baseline_report: String, core_history: String, ?repository: String) -> object
+  end
+  module Publish
+    # Minitest's inherited mocking API is used only by publisher boundary tests.
+    def self.stub: [T] (Symbol name, untyped replacement) { () -> T } -> T
+    def self.read: (String root, String path) -> object
+    def self.plan: (String source, String checkout, version: String, revision: String) -> object
+    def self.command: (String checkout, *String arguments, ?allowed: Array[Integer]) -> [String, Integer]
+    def self.verify_public_release!: (String source, version: String, revision: String) -> void
+    def self.run: (source: String, checkout: String, version: String, revision: String, run_url: String, ?publish: bool) -> object
+    def self.main: () -> void
+  end
+end
+
+module HistoryFactories
+  def self.factory_name: (String file, String name) -> String
+  def self.reference: (String | singleton(Test) class_name, String | Symbol test_name) -> String?
+  def self.replay_options: (Symbol profile, Class owner) -> Hash[Symbol, untyped]
+end
+
+module HistoryRelease
+  def self.comparator_ref: (String path) -> String
+  def self.install: (dist: String, version: String, revision: String, gem_home: String, output: String) -> void
+  def self.run: (baseline: String, work: String, version: String, revision: String, core_history: String, installation: String) -> void
+  def self.main: () -> void
+end
+
+# These APIs are present in the pinned tools but absent from their collection signatures.
+module Bundler
+  class LazySpecification
+    attr_reader source: untyped
+  end
+  class LockfileParser
+    attr_reader bundler_version: Gem::Version?
+  end
+end
+module Gem
+  class Specification
+    def cache_file: () -> String
+    def full_gem_path: () -> String
+  end
+  class Platform
+    def self.match_spec?: (Gem::Specification spec) -> bool
+  end
+end
+
+class HistoryCorpusTest < Test
+end
+class HistoryApprovedTest < Test
+end
+class HistoryStorageTest < Test
+end
+class HistoryDiscoveryTest < Test
+end
+class HistoryDedupTest < Test
+  def with_core: [T] (String body) { (String executable) -> T } -> T
+  def make_case: (String directory, String value, ?factory: String, ?revision: String?) -> String
+  def write_receipts: (String directory, Array[String] cases) -> String
+end
+class HistoryEnrollmentTest < Test
+  # Anonymous classes intentionally define a different method set in each fixture.
+  def temporary_class: (?Class parent) ?{ () [self: singleton(Test)] -> untyped } -> untyped
+end
+class HistoryPluginTest < Test
+  def history_page: (Array[Temporalio::Api::History::V1::HistoryEvent] events, ?token: String) -> Temporalio::Api::WorkflowService::V1::GetWorkflowExecutionHistoryResponse
+end
+class HistoryReleaseProcessTest < Test
+  private
+  def with_publication_environment: [T] (String revision) { () -> T } -> T
+  def publication_fixture: [T] (?no_new: bool) { (String, String, String, String) -> T } -> T
+  def fixture: [T] () { (String, String, String, String, String) -> T } -> T
+  def write_case: (String directory, String revision, ?version: String, ?workflow: String, ?suffix: Integer) -> String
+  def replay_report: (String directory, String path) -> String
+  def stage: (String directory, String baseline, String fresh, String revision, String baseline_report, fresh_report: String?, ?core: String, ?output: String) -> Hash[String, untyped]
+end

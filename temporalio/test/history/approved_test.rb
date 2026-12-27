@@ -2,8 +2,32 @@
 
 require 'history/approved'
 require 'test'
+require 'yaml'
 
 class HistoryApprovedTest < Test
+  def test_workflow_pin_steps_propagate_failure_without_emitting_a_checkout_ref
+    # @type var workflows: Hash[String, [String, String]]
+    workflows = {
+      '.github/workflows/ci.yml' => %w[history-replay corpus],
+      '.github/workflows/release-publish.yml' => %w[history_cases history]
+    }
+    Dir.mktmpdir do |directory|
+      ruby = File.join(directory, 'ruby')
+      File.write(ruby, "#!/bin/sh\nexit 23\n")
+      File.chmod(0o755, ruby)
+      workflows.each do |path, (job, step)|
+        config = YAML.load_file(File.join(HistoryCorpus::ROOT, path))
+        script = config.fetch('jobs').fetch(job).fetch('steps').find { |entry| entry['id'] == step }.fetch('run')
+        output = File.join(directory, job)
+        env = { 'GITHUB_OUTPUT' => output, 'PATH' => "#{directory}:#{ENV.fetch('PATH')}" }
+        _, _, status = Open3.capture3(env, 'bash', '-euo', 'pipefail', '-c', script,
+                                      chdir: HistoryCorpus::ROOT)
+        refute status.success?
+        assert !File.exist?(output) || File.empty?(output)
+      end
+    end
+  end
+
   def test_pin_is_immutable_and_fail_closed_until_corpus_import
     Dir.mktmpdir do |directory|
       path = File.join(directory, 'pin.json')

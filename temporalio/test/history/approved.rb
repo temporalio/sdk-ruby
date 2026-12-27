@@ -133,6 +133,8 @@ end
 
 if $PROGRAM_NAME == __FILE__
   command, path, repository = ARGV
+  abort 'Supply a pin or corpus path' unless path
+
   case command
   when 'pin'
     puts HistoryCorpus::Approved.pin(path).fetch('revision')

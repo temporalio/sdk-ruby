@@ -92,14 +92,21 @@ class HistoryPluginTest < Test
     initial = HistoryCorpus::REPORT.fetch('tests').size
     %i[setup body teardown skip pass].each do |phase|
       test_class = Class.new(Test) do
+        # @type self: singleton(Test)
         define_singleton_method(:name) { 'WorkerWorkflowTest' }
-        define_method(:setup) { flunk 'setup failure' if phase == :setup }
+        define_method(:setup) do
+          # @type self: Test
+          flunk 'setup failure' if phase == :setup
+        end
         history_test :test_simple, workflows: [] do
           flunk 'body failure' if phase == :body
           skip 'skip' if phase == :skip
           assert true
         end
-        define_method(:teardown) { flunk 'teardown failure' if phase == :teardown }
+        define_method(:teardown) do
+          # @type self: Test
+          flunk 'teardown failure' if phase == :teardown
+        end
         define_method(:after_teardown) { nil }
       end
       Minitest::Runnable.runnables.delete(test_class)
@@ -125,6 +132,8 @@ class HistoryPluginTest < Test
     HistoryFactories::DECLARATIONS.each do |entry|
       require entry.fetch('file')
       reference = HistoryFactories.reference(entry.fetch('owner'), entry.fetch('name'))
+      raise 'Missing declared replay factory' unless reference
+
       factory = HistoryFactories.method(reference.delete_prefix('HistoryFactories.'))
       assert_equal 0, factory.arity
       assert_instance_of Temporalio::Worker::WorkflowReplayer, factory.call

@@ -1,9 +1,117 @@
 # frozen_string_literal: true
 
+require 'history/publish'
 require 'history/release_process'
+require 'minitest/mock'
 require 'test'
 
 class HistoryReleaseProcessTest < Test
+  def test_publication_write_apis_are_explicit_and_append_only
+    publication_fixture do |source, checkout, version, revision|
+      before = HistoryCorpus::Approved.check(File.join(checkout, 'ruby')).fetch('files')
+      calls = []
+      runner = lambda do |_directory, *arguments, **_options|
+        calls << arguments
+        if arguments == %w[git remote get-url origin]
+          ['https://github.com/temporalio/sdk-history-corpus.git', 0]
+        elsif arguments == %w[git rev-parse HEAD]
+          [revision, 0]
+        elsif arguments[0, 4] == %w[git ls-remote --exit-code --heads]
+          ['', 2]
+        elsif arguments == %w[git ls-remote origin refs/heads/main]
+          ["#{revision}\trefs/heads/main", 0]
+        elsif arguments[0, 3] == %w[gh pr list]
+          ['[]', 0]
+        elsif arguments[0, 3] == %w[gh pr create]
+          ['unit-proposal-url', 0]
+        else
+          ['', 0]
+        end
+      end
+      with_publication_environment(revision) do
+        HistoryCorpus::Publish.stub(:command, runner) do
+          HistoryCorpus::Publish.stub(:verify_public_release!, nil) do
+            result = HistoryCorpus::Publish.run(
+              source:, checkout:, version:, revision:, publish: true,
+              run_url: 'https://github.com/temporalio/sdk-ruby/actions/runs/1'
+            )
+            assert_equal 'opened_pr', result.fetch('state')
+            assert_equal 'unit-proposal-url', result.fetch('url')
+          end
+        end
+      end
+      assert_equal(1, calls.count { |arguments| arguments.include?('push') })
+      assert_equal(1, calls.count { |arguments| arguments[0, 3] == %w[gh pr create] })
+      refute calls.flatten.include?('--force')
+      refute calls.flatten.include?('merge')
+      before.each do |path, checksum|
+        assert_equal checksum, Digest::SHA256.file(File.join(checkout, 'ruby', path)).hexdigest
+      end
+    end
+  end
+
+  def test_publication_dry_run_never_changes_checkout
+    publication_fixture do |source, checkout, version, revision|
+      before = HistoryCorpus::Replay.case_checksums(File.join(checkout, 'ruby'))
+      index = File.binread(File.join(checkout, 'ruby/index.json'))
+      result = HistoryCorpus::Publish.run(source:, checkout:, version:, revision:, run_url: 'unused-in-dry-run')
+      assert_equal 'would_open_pr', result.fetch('state')
+      assert_equal 1, result.fetch('new_cases')
+      assert_equal before, HistoryCorpus::Replay.case_checksums(File.join(checkout, 'ruby'))
+      assert_equal index, File.binread(File.join(checkout, 'ruby/index.json'))
+      refute Dir.exist?(File.join(checkout, '.git'))
+    end
+  end
+
+  def test_no_new_publication_is_noop_without_credentials_even_when_publish_requested
+    publication_fixture(no_new: true) do |source, checkout, version, revision|
+      result = HistoryCorpus::Publish.run(source:, checkout:, version:, revision:, run_url: '', publish: true)
+      assert_equal 'no_new_cases', result.fetch('state')
+      assert_equal 0, result.fetch('new_cases')
+      refute Dir.exist?(File.join(checkout, '.git'))
+    end
+  end
+
+  def test_already_merged_exact_proposal_creates_nothing_on_retry
+    publication_fixture do |source, checkout, version, revision|
+      FileUtils.rm_rf(File.join(checkout, 'ruby'))
+      FileUtils.cp_r(File.join(source, 'candidate/ruby'), File.join(checkout, 'ruby'))
+      result = HistoryCorpus::Publish.run(source:, checkout:, version:, revision:, run_url: '', publish: true)
+      assert_equal 'no_new_cases', result.fetch('state')
+      assert_equal 0, result.fetch('new_cases')
+      refute Dir.exist?(File.join(checkout, '.git'))
+    end
+  end
+
+  def test_publication_rejects_failed_changed_and_stale_artifacts
+    publication_fixture do |source, checkout, version, revision|
+      File.write(File.join(source, 'failure.json'), '{}')
+      assert_raises(RuntimeError) { HistoryCorpus::Publish.plan(source, checkout, version:, revision:) }
+      FileUtils.rm(File.join(source, 'failure.json'))
+      summary = File.join(source, 'candidate/summary.json')
+      original = File.binread(summary)
+      File.write(summary, "#{original}\n")
+      assert_raises(RuntimeError) { HistoryCorpus::Publish.plan(source, checkout, version:, revision:) }
+      File.binwrite(summary, original)
+      index = File.join(checkout, 'ruby/index.json')
+      value = JSON.parse(File.binread(index)).merge('review_note' => 'baseline advanced')
+      HistoryCorpus::Release.write(index, value)
+      error = assert_raises(RuntimeError) { HistoryCorpus::Publish.plan(source, checkout, version:, revision:) }
+      assert_includes error.message, 'Corpus advanced'
+    end
+  end
+
+  def test_retained_case_success_cannot_hide_a_failed_fresh_session
+    publication_fixture do |source, _checkout, _version, _revision|
+      path = File.join(source, 'fresh-replay.json')
+      report = JSON.parse(File.binread(path))
+      report.fetch('sessions').first['status'] = 'timed_out'
+      HistoryCorpus::Release.write(path, report)
+      error = assert_raises(RuntimeError) { HistoryCorpus::Release.seal(source) }
+      assert_includes error.message, 'complete clean sessions'
+    end
+  end
+
   def test_pending_and_moving_comparator_refs_fail_closed
     Dir.mktmpdir do |directory|
       path = File.join(directory, 'comparator.json')
@@ -150,6 +258,65 @@ class HistoryReleaseProcessTest < Test
   end
 
   private
+
+  def with_publication_environment(revision)
+    values = {
+      'GITHUB_REPOSITORY' => 'temporalio/sdk-ruby', 'GITHUB_EVENT_NAME' => 'workflow_dispatch',
+      'GITHUB_SHA' => revision, 'GITHUB_ACTIONS' => 'true', 'GH_TOKEN' => 'unit-not-a-real-token'
+    }
+    previous = values.to_h { |key, _| [key, ENV.fetch(key, nil)] }
+    ENV.update(values)
+    yield
+  ensure
+    previous.each { |key, value| value ? ENV[key] = value : ENV.delete(key) }
+  end
+
+  def publication_fixture(no_new: false)
+    fixture do |directory, baseline, fresh, revision, baseline_report|
+      version = no_new ? '1.13.0' : '1.14.0'
+      write_case(fresh, revision, version:, workflow: no_new ? 'Existing' : 'New', suffix: no_new ? 0 : 9)
+      path = HistoryCorpus::Release.cases(fresh).fetch(0)
+      manifest = JSON.parse(File.binread(path))
+      manifest.fetch('runtime')['sdk_package_sha256'] = 'f' * 64
+      HistoryCorpus::Release.write(path, manifest)
+      if no_new
+        original = HistoryCorpus::Release.cases(baseline).fetch(0)
+        HistoryCorpus::Release.write(original, manifest)
+        index = JSON.parse(File.binread(File.join(baseline, 'index.json')))
+        index['files'] = HistoryCorpus::Replay.case_checksums(baseline)
+        HistoryCorpus::Release.write(File.join(baseline, 'index.json'), index)
+        baseline_report = replay_report(baseline, baseline_report)
+        HistoryCorpus::Release.write(File.join(baseline, 'validation/eligibility.json'), {
+                                       'strictly_validated_cases' =>
+                                        HistoryCorpus::Release.receipts(baseline, baseline_report)
+                                     })
+      end
+      source = File.join(directory, 'release')
+      FileUtils.mkdir_p(source)
+      fresh_report = replay_report(fresh, File.join(source, 'fresh-replay.json'))
+      FileUtils.cp_r(fresh, File.join(source, 'fresh'))
+      summary = stage(directory, baseline, fresh, revision, baseline_report,
+                      fresh_report:, output: 'release/candidate')
+      replay_report(File.join(source, 'candidate/ruby'), File.join(source, 'staged-replay.json'))
+      installation = {
+        'version' => version, 'release_revision' => revision,
+        'sdk_package_filename' => "temporalio-#{version}-arm64-darwin.gem", 'sdk_package_sha256' => 'f' * 64
+      }
+      HistoryCorpus::Release.write(File.join(source, 'installation.json'), installation)
+      HistoryCorpus::Release.write(File.join(source, 'source.json'),
+                                   { 'release' => "v#{version}", 'source_revision' => revision,
+                                     'sdk_release_revision' => revision })
+      HistoryCorpus::Release.write(File.join(source, 'inventory.json'), { 'selected_test_instances' => ['Unit#test'] })
+      summary = summary.merge('exact_staged_replay' => 'passed', 'release_artifact' => installation,
+                              'test_instances' => 1, 'assertions' => 1)
+      HistoryCorpus::Release.write(File.join(source, 'candidate/summary.json'), summary)
+      HistoryCorpus::Release.seal(source)
+      checkout = File.join(directory, 'checkout')
+      FileUtils.mkdir_p(checkout)
+      FileUtils.cp_r(baseline, File.join(checkout, 'ruby'))
+      yield source, checkout, version, revision
+    end
+  end
 
   def fixture
     Dir.mktmpdir do |directory|

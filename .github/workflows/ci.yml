@@ -121,15 +121,19 @@ jobs:
           bundler-cache: true
           cargo-cache: true
           working-directory: ./temporalio
+      - name: Read immutable approved corpus revision before building
+        id: corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(ruby temporalio/test/history/approved.rb pin .github/history-corpus.json)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-tools
       - name: Build SDK under test
         working-directory: ./temporalio
         run: |
           bundle install
           bundle exec rake compile
-      - name: Read immutable approved corpus revision
-        id: corpus
-        run: echo "sha=$(ruby temporalio/test/history/approved.rb pin .github/history-corpus.json)" >> "$GITHUB_OUTPUT"
       - name: Check out trusted corpus
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:

@@ -171,7 +171,7 @@ module HistoryCorpus
         start = history.fetch('events').first.fetch('workflowExecutionStartedEventAttributes')
         last = history.fetch('events').last.fetch('eventType')
         HistoryCorpus.write_case(
-          HistoryCorpus.directory,
+          HistoryCorpus.directory || raise('History capture destination is not configured'),
           {
             'schema_version' => 1, 'sdk_version' => Temporalio::VERSION,
             'source_revision' => HistoryCorpus.revision,
@@ -253,9 +253,10 @@ module HistoryCorpus
 
       raise 'Concurrent test capture is unsupported' if HistoryCorpus.active
 
-      HistoryCorpus.active = Collector.new("#{self.class.name}##{name}", factory)
+      collector = Collector.new("#{self.class.name}##{name}", factory)
+      HistoryCorpus.active = collector
       super
-      capture_exceptions { HistoryCorpus.active.publish } if passed?
+      capture_exceptions { collector.publish } if passed?
       Minitest::Result.from(self)
     ensure
       HistoryCorpus.active = nil if factory
@@ -268,7 +269,8 @@ module HistoryCorpus
     destination = option ? option.split('=', 2).last : ENV.fetch('TEMPORAL_TEST_HISTORY_DIR')
     raise 'History export destination cannot be empty' if destination.empty?
 
-    self.directory = File.expand_path(destination)
+    directory = File.expand_path(destination)
+    self.directory = directory
     self.revision = source_revision
     if ENV['TEMPORAL_TEST_ENV_CONFIG_SERVER'] || ARGV.include?('--cloud') ||
        (defined?(TemporalioTestMode) && TemporalioTestMode.cloud?) ||

@@ -77,7 +77,7 @@ module HistoryCorpus
         'schema_version' => 1,
         'method' => 'Prism enumeration with conservative owner/inherited/unique-helper traversal; ' \
                     'no test execution, Ruby interpretation or dependency-equivalence proof',
-        'parse_errors' => @errors, 'classes' => @classes, 'tests' => rows.sort_by { |row| row.fetch('test_id') },
+        'parse_errors' => @errors, 'classes' => @classes, 'tests' => rows.sort_by { |row| row.fetch('test_id').to_s },
         'non_test_named_methods' => other_methods.map { |method| method.slice('id', 'file', 'line') }
       }
     end
@@ -113,7 +113,11 @@ module HistoryCorpus
         end
       when Prism::CallNode
         if owners.last && !inside_method && node.name == :history_test && node.block.is_a?(Prism::BlockNode)
-          name = node.arguments.arguments.first.unescaped
+          arguments = node.arguments
+          name_node = arguments&.arguments&.first
+          raise 'History declarations need a literal test name' unless arguments && name_node.is_a?(Prism::SymbolNode)
+
+          name = name_node.unescaped
           calls = []
           drivers = []
           method_contents(node.block.body, calls, drivers)
@@ -122,7 +126,7 @@ module HistoryCorpus
             'id' => key, 'owner' => owners.last, 'name' => name,
             'file' => relative(path), 'line' => node.location.start_line, 'end_line' => node.location.end_line,
             'calls' => calls, 'source' => node.slice, 'parameter_drivers' => drivers,
-            'history_enrollment' => node.arguments.slice
+            'history_enrollment' => arguments.slice
           }
           return
         end
@@ -141,12 +145,17 @@ module HistoryCorpus
 
       if node.is_a?(Prism::CallNode)
         arguments = node.arguments&.arguments || []
-        configuration = arguments.grep(Prism::KeywordHashNode).flat_map(&:elements).filter_map do |entry|
-          key = entry.is_a?(Prism::AssocNode) ? entry.key.slice.delete_suffix(':').delete_prefix(':') : nil
-          next unless CONFIG_KEYS.include?(key)
+        configuration = {}
+        arguments.each do |argument|
+          next unless argument.is_a?(Prism::KeywordHashNode)
 
-          [key, entry.value.slice]
-        end.to_h
+          argument.elements.each do |entry|
+            next unless entry.is_a?(Prism::AssocNode)
+
+            key = entry.key.slice.delete_suffix(':').delete_prefix(':')
+            configuration[key] = entry.value.slice if CONFIG_KEYS.include?(key)
+          end
+        end
         calls << {
           'name' => node.name.to_s, 'receiver' => node.receiver&.slice, 'line' => node.location.start_line,
           'arguments' => arguments.grep_v(Prism::KeywordHashNode).map(&:slice),

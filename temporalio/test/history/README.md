@@ -269,6 +269,8 @@ The uploaded `ruby-history-review-VERSION` artifact contains:
 - Deduplication plan, selected-test inventory, original fresh histories,
   sidecars, capture log, strict baseline/fresh/staged replay reports and logs,
   dependency installation checksums and Go fixture provenance.
+- `publication.json`: checksum-bound inventory of the successful staged replay,
+  candidate index/eligibility, counts, original source and release-artifact identity.
 
 No-new output is explicit: `state: no_new_cases` requires no corpus PR.
 `empty_fresh: true` separately distinguishes a completed eligible test selection
@@ -313,6 +315,45 @@ the command does not overwrite prior experiments. Review before importing:
    append-only corpus diff and submit it through normal corpus review.
 5. After that corpus change **merges**, separately review an SDK pin update to
    the real merged commit. Do not use the candidate PR head as a final pin.
+
+### Optional guarded corpus PR creation
+
+Configure `HISTORY_CORPUS_APP_ID` and `HISTORY_CORPUS_APP_PRIVATE_KEY` for a
+GitHub App installed **only** on `temporalio/sdk-history-corpus`, with contents
+and pull-request write permissions. No SDK write token is needed. Tokens stay
+in `GH_TOKEN`, never remote URLs, Git configuration or committed files.
+
+The separate `publish_history_corpus` job requires successful collection,
+published-gem smoke checks and draft-release creation. It downloads only this
+run's successful artifact and preflights it before minting the App token.
+No-new output, including an already merged identical proposal, creates no commit,
+push or PR. Missing App configuration leaves review artifacts available without
+enabling publication.
+
+The publisher independently checks the sealed evidence, strict producing
+receipts and exact staged replay; every old case, cohort and source identity;
+the baseline index; and exactly the allowed new files and metadata changes.
+Before write APIs it verifies the public SDK refs and downloads the published
+platform gem to check its producing-artifact checksum. Unpublished tags/gems,
+stale baselines, changed evidence, conflicting branches and previously closed
+proposals fail closed. Existing open proposals are reused; there is no
+force-push, merge or automatic SDK pin update.
+
+The CLI defaults to a read-only dry run. This does not alter the corpus checkout,
+require write credentials, push, or open a PR:
+
+```sh
+ruby .github/scripts/publish_history_corpus.rb --dry-run \
+  --source "$PWD/build/release-histories" --checkout /path/to/corpus-checkout \
+  --version VERSION --revision RELEASE_SHA \
+  --run-url https://github.com/temporalio/sdk-ruby/actions/runs/RUN_ID
+```
+
+`--publish` is accepted only inside the canonical release workflow, with its
+matching release SHA and corpus-only token. It creates an ordinary review PR,
+not an approved corpus snapshot. A release whose public tag is not yet available
+must wait and rerun the proposal job after publication; do not weaken the ref
+check. Pin updates remain a separate human-reviewed SDK PR after corpus merge.
 
 ### Enrolling a test
 

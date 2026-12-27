@@ -7,9 +7,12 @@ module HistoryTests
       raise ArgumentError, 'History tests need a test_ name and a body' unless name.start_with?('test_') && body
       raise ArgumentError, "History test already defined: #{name}" if method_defined?(name.to_sym, false)
 
+      location = body.source_location
+      raise ArgumentError, 'History test bodies need a Ruby source location' unless location
+
       recipe = {
         owner: self, name:, replay:, workflows: workflows.map(&:to_s).freeze,
-        file: body.source_location.first
+        file: location.first
       }.freeze
       (@history_recipes ||= {})[name] = recipe
       define_method(name, &body)

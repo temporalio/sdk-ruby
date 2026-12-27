@@ -13,6 +13,49 @@ module HistoryCorpus
       File.write(path, "#{JSON.pretty_generate(value)}\n")
     end
 
+    def self.seal(work)
+      raise 'Failed release artifacts cannot be proposed' if File.exist?(File.join(work, 'failure.json'))
+
+      candidate = File.join(work, 'candidate')
+      summary = JSON.parse(File.binread(File.join(candidate, 'summary.json')))
+      raise 'Exact staged replay is not complete' unless summary.fetch('exact_staged_replay') == 'passed'
+
+      verify_capture(work, summary)
+      Approved.check(File.join(candidate, 'ruby'))
+      receipts(File.join(candidate, 'ruby'), File.join(work, 'staged-replay.json'))
+      files = %w[candidate/summary.json candidate/append.json candidate/deduplication.json
+                 candidate/ruby/index.json candidate/ruby/validation/eligibility.json
+                 staged-replay.json installation.json inventory.json source.json]
+      files << 'fresh-replay.json' unless summary.fetch('empty_fresh')
+      proof = {
+        'schema_version' => 1,
+        'files' => files.to_h { |path| [path, Digest::SHA256.file(File.join(work, path)).hexdigest] }
+      }
+      write(File.join(work, 'publication.json'), proof)
+      proof
+    end
+
+    def self.verify_capture(work, summary)
+      fresh = File.join(work, 'fresh')
+      paths = validate_fresh(fresh, version: summary.fetch('producing_sdk_version'),
+                                    revision: summary.fetch('source_revision'),
+                                    release_revision: summary.fetch('sdk_release_revision'))
+      unless paths.empty? == summary.fetch('empty_fresh') &&
+             paths.size == summary.fetch('deduplication').fetch('candidates')
+        raise 'Full fresh capture does not match the reviewed selection/deduplication counts'
+      end
+
+      receipts(fresh, File.join(work, 'fresh-replay.json')) unless paths.empty?
+      paths.each do |path|
+        manifest = JSON.parse(File.binread(path))
+        unless manifest.fetch('runtime').fetch('sdk_package_sha256') ==
+               summary.fetch('release_artifact').fetch('sdk_package_sha256')
+          raise "Fresh case was not produced by the verified release gem: #{path}"
+        end
+      end
+      paths
+    end
+
     def self.cases(directory)
       Dir.glob(File.join(File.expand_path(directory), '**/manifest.json'))
     end
@@ -49,7 +92,8 @@ module HistoryCorpus
         'TEMPORAL_HISTORY_REPLAY_SDK_VERSION' => version, 'TEMPORAL_HISTORY_REPLAY_REPORT' => report
       )
       File.open("#{output}.log", 'w') do |log|
-        unless system(env, RbConfig.ruby, File.join(__dir__, 'replay.rb'), directory, repository, out: log, err: log)
+        unless system(env, RbConfig.ruby, File.join(File.dirname(__FILE__), 'replay.rb'),
+                      directory, repository, out: log, err: log)
           raise "Strict replay failed: #{output}.{json,log}; no candidate may be published"
         end
       end
@@ -98,7 +142,9 @@ module HistoryCorpus
       # The trusted baseline carries producing validation; this release supplies only the new current-role replay.
       raise 'Baseline producing/current case sets differ' unless original.size == baseline_current.size
 
-      fresh_receipts = fresh_paths.empty? ? [] : receipts(fresh, fresh_report)
+      raise 'Fresh cases need their complete replay report' if !fresh_paths.empty? && !fresh_report
+
+      fresh_receipts = fresh_report && !fresh_paths.empty? ? receipts(fresh, fresh_report) : []
       FileUtils.mkdir_p(output)
       fresh_receipt_path = File.join(output, 'fresh-eligibility.json')
       baseline_receipt_path = File.join(output, 'baseline-eligibility.json')
@@ -197,6 +243,7 @@ module HistoryCorpus
       summary = {
         'state' => added.empty? ? 'no_new_cases' : 'candidate_requires_review', 'new_cases' => added.size,
         'exact_staged_replay' => 'pending',
+        'producing_sdk_version' => version, 'sdk_release_revision' => release_revision,
         'empty_fresh' => fresh_paths.empty?, 'baseline_cases' => baseline_current.size,
         'staged_cases' => index.fetch('case_count'), 'deduplication' => plan.fetch('counts'),
         'source_revision' => revision, 'source_ref' => source_ref,

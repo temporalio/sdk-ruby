@@ -72,6 +72,7 @@ module HistoryRelease
     HistoryCorpus::Release.write(File.join(output, 'installation.json'), {
                                    'version' => version, 'release_revision' => revision, 'gem_home' => gem_home,
                                    'sdk_package_sha256' => Digest::SHA256.file(package).hexdigest,
+                                   'sdk_package_filename' => File.basename(package),
                                    'lock_sha256' => Digest::SHA256.file(lock).hexdigest,
                                    'activation_sha256' => Digest::SHA256.file(activation).hexdigest,
                                    'artifact_gemfile_sha256' => Digest::SHA256.file(gemfile).hexdigest,
@@ -179,6 +180,10 @@ module HistoryRelease
       'test_instances' => result.first.to_i, 'assertions' => result.last.to_i
     )
     HistoryCorpus::Release.write(summary_path, summary)
+    HistoryCorpus::Release.seal(work)
+    if (output = ENV.fetch('GITHUB_OUTPUT', nil))
+      File.open(output, 'a') { |file| file.puts("new_cases=#{summary.fetch('new_cases')}") }
+    end
     puts JSON.pretty_generate(summary)
   rescue StandardError => e
     if created

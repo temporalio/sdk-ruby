@@ -7,6 +7,8 @@ require 'test'
 
 class HistoryEnrollmentTest < Test
   def temporary_class(parent = Test, &body)
+    # Anonymous fixture methods cannot be described by a single static Class block signature.
+    # @type var body: untyped
     Class.new(parent, &body).tap { |owner| Minitest::Runnable.runnables.delete(owner) }
   end
 
@@ -34,9 +36,15 @@ class HistoryEnrollmentTest < Test
     end
     child = temporary_class(base)
     assert_equal base.history_recipe(:test_example), child.history_recipe(:test_example)
-    child.class_eval { define_method(:test_example) { :override } }
+    child.class_eval do
+      # @type self: Class
+      define_method(:test_example) { :override }
+    end
     assert_nil child.history_recipe(:test_example)
-    base.class_eval { define_method(:test_example) { :redefined } }
+    base.class_eval do
+      # @type self: Class
+      define_method(:test_example) { :redefined }
+    end
     assert_nil base.history_recipe(:test_example)
     anonymous = temporary_class do
       history_test(:test_anonymous, workflows: []) { :fixture }

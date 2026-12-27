@@ -10,3 +10,5 @@ temporalio/lib/temporalio/internal/bridge/temporalio_bridge.bundle
 temporalio/.bundle
 .idea/
 /build/history-corpus/
+/build/current-bundle/
+/build/bundle-user/

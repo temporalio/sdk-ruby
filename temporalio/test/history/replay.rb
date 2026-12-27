@@ -19,7 +19,7 @@ module HistoryCorpus
     end
 
     def self.child_status(command, env:, timeout:)
-      pid = Process.spawn(env, *command, pgroup: true)
+      pid = Kernel.spawn(env, *command, pgroup: true)
       waiter = Process.detach(pid)
       return waiter.value.success? ? 'passed' : 'failed' if waiter.join(timeout)
 
@@ -46,6 +46,8 @@ module HistoryCorpus
       require 'temporalio/worker/workflow_replayer'
       if (expected = ENV.fetch('TEMPORAL_HISTORY_REPLAY_SDK_VERSION', nil))
         spec = Gem.loaded_specs.fetch('temporalio')
+        raise 'Release replay requires an installed gem specification' unless spec.is_a?(Gem::Specification)
+
         native = $LOADED_FEATURES.find { |path| path.match?(/temporalio_bridge\.(bundle|so)\z/) }
         ruby_sdk = $LOADED_FEATURES.find { |path| path.end_with?('/temporalio/client.rb') }
         unless expected == Temporalio::VERSION && native&.start_with?("#{spec.full_gem_path}/") &&
@@ -95,6 +97,7 @@ module HistoryCorpus
       raise 'No corpus cases found' if paths.empty?
 
       success = true
+      # @type var report: Hash[String, untyped]
       report = { 'schema_version' => 1, 'sessions' => [], 'invalid_cases' => [] }
       report['case_files_sha256'] = case_checksums(directory)
       groups = {}
