@@ -188,10 +188,129 @@ TEMPORAL_HISTORY_REPLAY_STRICT=1 \
 ```
 
 The checker verifies the exact indexed case set, histories, sidecars, checksums,
-producer release and source commits. Fetching uses only recorded branch refs
-in the fixed SDK repository and rejects moved refs or a wrong release parent.
+producer release and source commits. It accepts the initial single-cohort
+schema 1 and the append-only multi-cohort schema 2. Every cohort has an exact
+case count and SDK release revision; every source entry identifies its release.
+Unindexed cases in other version directories, symlinks and missing sidecars fail.
+Fetching uses only recorded history-source branch refs or stable release tag
+refs in the fixed SDK repository. It rejects moved refs and requires either the
+release commit itself or a collection-only commit directly descending from it.
 Strict mode rejects nondurable histories instead of skipping them. There is no
-expected-failure list or broad skip policy.
+expected-failure list or broad skip policy. Replay reports bind the complete
+case-file checksum map, including payload sidecars, and fail if those bytes
+change during replay. CI rechecks the index afterwards and uploads diagnostics
+even when replay fails.
+
+### Release collection and append-only review
+
+`release-publish.yml` has a separate `history_cases` job, depending only on
+artifact verification. No gem publication job depends on it. It has read-only
+permissions: it does not publish gems, push branches, open corpus PRs, merge or
+change pins. The output is a review artifact, not automatic approval.
+
+Two immutable pins must be configured before enabling a successful run:
+
+1. `.github/history-corpus.json`: the actual **merged approved corpus commit**,
+   never a PR head or a local stand-in.
+2. `.github/history-comparator.json`: a real public SDK Core commit containing
+   the shared `core-history` executable and a buildable locked dependency graph.
+   The job builds that checkout with `cargo build --locked --release --bin
+   core-history`. A missing/unpublished comparator pin fails closed; there is no
+   Ruby-specific normalization fallback.
+
+Both pins remain pending until their respective prerequisites exist.
+
+The release job downloads the verified native gem from **this workflow run**.
+`history_release.rb install` selects exactly one compatible platform gem, records
+its checksum and release SHA, and installs it into a new isolated `GEM_HOME`.
+All dependency and Bundler versions come from the release's `Gemfile.lock`.
+An artifact-only Gemfile, resolved locally with every version fixed, prevents
+Bundler from loading the checkout's path gem. No checkout SDK/native build is
+substituted for the release artifact. Missing or incompatible locked dependencies
+are errors, not permission to upgrade the SDK or lockfile.
+
+The release command then:
+
+1. Verifies the pinned baseline's complete index and fetches its exact public SDK
+   source refs. It strictly replays **all cohorts** with the release artifact.
+2. Runs `release_test.rb VERSION CHECKOUT --history-only --verbose` without a
+   name/exclusion override. The inventory records every selected concrete/fiber
+   instance; the run must complete that full selection with no failures,
+   errors or skips. The original Go fixture is built with `-mod=readonly`,
+   normal checksum verification and workspace-local caches. Test helpers pin
+   the real local Temporal server; loopback ports are assigned automatically.
+3. Checks every fresh case's SDK version, source/release commits, package
+   checksum and local-server topology. New release sources already contain the
+   wrapper declarations: their source revision is the release SHA, not a
+   synthetic source commit or a historical release label.
+4. Strictly replays every fresh case **before** structural comparison. A single
+   replay error, timeout or incomplete shutdown blocks a publishable candidate.
+   Logs and session statuses remain intact. There is no clean-case filtering,
+   timeout acceptance policy or exception whitelist in this release path.
+5. Compares against the approved baseline and within the fresh release using
+   the shared Core fingerprint plus the existing complete-source,
+   factory/configuration and payload-storage gate. Uncertain comparisons are
+   retained and reported; neither SDK control data nor payloads are rewritten.
+   Baseline producing evidence must still match every original case. The new
+   release replay supplies only its current-SDK role for those older cohorts.
+6. Copies all existing cohorts unchanged, appends retained original cases and
+   sidecars, and updates only the aggregate index/eligibility metadata. It
+   strictly replays the **exact staged union** with the release artifact and
+   rechecks indexed bytes. A new case's producer and SDK-under-test are this
+   same release artifact; this is one clean replay, not two independent runs.
+
+The uploaded `ruby-history-review-VERSION` artifact contains:
+
+- `candidate/ruby/`: complete proposed Ruby tree, including unchanged cohorts.
+- `candidate/append.json`: exact added case files/checksums, baseline index
+  checksum and metadata-update allowlist.
+- `candidate/summary.json`: baseline, fresh, duplicate, retained and unresolved
+  counts, release identities, and `exact_staged_replay: passed` on success.
+- Deduplication plan, selected-test inventory, original fresh histories,
+  sidecars, capture log, strict baseline/fresh/staged replay reports and logs,
+  dependency installation checksums and Go fixture provenance.
+
+No-new output is explicit: `state: no_new_cases` requires no corpus PR.
+`empty_fresh: true` separately distinguishes a completed eligible test selection
+that produced no histories; it does not bypass baseline/staged replay or the
+full-selection check. Never import an artifact containing `failure.json`, a
+pending exact-staged replay, or missing reports, even if a partial candidate
+directory exists. Workflow failure diagnostics are uploaded for inspection,
+not acceptance.
+
+To reproduce from the repository root, using verified release-dist files and a
+built, checksum-reviewed shared comparator:
+
+```sh
+SHA=$(git rev-parse HEAD)
+ruby .github/scripts/history_release.rb install \
+  --dist "$PWD/release-dist" --version VERSION --revision "$SHA" \
+  --gem-home "$PWD/build/history-gems" --output "$PWD/build/history-installation"
+ruby .github/scripts/history_release.rb run \
+  --baseline "$PWD/history-corpus/ruby" --version VERSION --revision "$SHA" \
+  --work "$PWD/build/release-histories" \
+  --installation "$PWD/build/history-installation" \
+  --core-history /absolute/path/to/core-history
+```
+
+The SDK checkout must be clean at that release SHA. Use fresh output directories;
+the command does not overwrite prior experiments. Review before importing:
+
+1. Require successful exact-staged replay; inspect counts, exclusions, unresolved
+   comparisons and all failed-session diagnostics. Do not narrow the selection
+   or whitelist failures to make a release candidate pass.
+2. Verify the release's exact public `refs/tags/vVERSION` resolves to its recorded
+   source commit. If the release tag is not public yet, wait; the artifact can
+   be prepared beforehand but cannot become an approved corpus dependency.
+3. In a separate corpus checkout, require the current Ruby index checksum to
+   equal `append.json`'s baseline checksum. If the corpus advanced, rerun against
+   the new approved baseline instead of overwriting newer cohorts.
+4. Copy only the listed new case files and metadata updates from `candidate/ruby`.
+   Verify every old indexed file remains byte-identical, run `approved.rb check`
+   and `fetch-sources`, and strictly replay the exact proposed tree. Review the
+   append-only corpus diff and submit it through normal corpus review.
+5. After that corpus change **merges**, separately review an SDK pin update to
+   the real merged commit. Do not use the candidate PR head as a final pin.
 
 ### Enrolling a test
 

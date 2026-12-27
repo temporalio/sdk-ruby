@@ -12,7 +12,8 @@ if $PROGRAM_NAME == __FILE__
   source = File.expand_path(source)
   history_only = ARGV.delete('--history-only')
   ENV['TEMPORAL_HISTORY_REPOSITORY'] ||= File.expand_path('../../..', __dir__)
-  metadata = JSON.parse(File.read(File.join(source, 'source.json')))
+  metadata_path = ENV.fetch('TEMPORAL_HISTORY_SOURCE_METADATA', File.join(source, 'source.json'))
+  metadata = JSON.parse(File.read(metadata_path))
   abort 'Source release/version mismatch' unless metadata.fetch('release') == "v#{version}"
   ENV['TEMPORAL_HISTORY_SOURCE_REVISION'] = metadata.fetch('source_revision')
   ENV['TEMPORAL_HISTORY_SDK_REVISION'] = metadata.fetch('sdk_release_revision')
@@ -47,12 +48,16 @@ if $PROGRAM_NAME == __FILE__
     'excluded_test_instances' => available.reject { |name| declared.include?(name.delete_suffix('_in_fiber')) }.sort,
     'exclusion_reason' => 'No history_test wrapper on the original method; see history/README.md coverage boundaries'
   }
-  File.write(File.join(source, 'inventory.json'), "#{JSON.pretty_generate(inventory)}\n")
+  selected = available.select do |id|
+    class_name, name = id.split('#', 2)
+    HistoryFactories.reference(class_name, name)
+  end
+  inventory['selected_test_instances'] = selected.sort
+  inventory_path = ENV.fetch('TEMPORAL_HISTORY_INVENTORY', File.join(source, 'inventory.json'))
+  File.write(inventory_path, "#{JSON.pretty_generate(inventory)}\n")
   if history_only
-    selected = available.select do |id|
-      class_name, name = id.split('#', 2)
-      HistoryFactories.reference(class_name, name)
-    end
+    abort 'No history-enrolled tests available' if selected.empty?
+
     tests = selected.map { |id| Regexp.escape(id) }
     ARGV << "--name=/\\A(?:#{tests.join('|')})\\z/"
   end

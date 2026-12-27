@@ -114,6 +114,91 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Corpus collection is independent of gem publication. This job never pushes or opens a PR.
+  history_cases:
+    name: Validate and stage release corpus additions
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      RELEASE_SHA: ${{ needs.verify.outputs.head_sha }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ needs.verify.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: false
+          cargo-cache: false
+      - name: Read trusted corpus and comparator pins
+        id: history
+        run: |
+          set -euo pipefail
+          echo "corpus=$(ruby temporalio/test/history/approved.rb pin .github/history-corpus.json)" >> "$GITHUB_OUTPUT"
+          echo "comparator=$(ruby .github/scripts/history_release.rb comparator-ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: temporalio/sdk-history-corpus
+          ref: ${{ steps.history.outputs.corpus }}
+          path: history-corpus
+          persist-credentials: false
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: temporalio/sdk-rust
+          ref: ${{ steps.history.outputs.comparator }}
+          path: history-comparator
+          persist-credentials: false
+      - name: Build the pinned shared comparator, not the Ruby SDK
+        working-directory: history-comparator
+        run: cargo build --locked --release --bin core-history
+      - uses: ./.github/actions/setup-tools
+      - name: Download verified release gems
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "release-dist-$VERSION" --dir release-dist
+      - name: Install exact locked dependencies and the native release artifact
+        run: |
+          ruby .github/scripts/history_release.rb install \
+            --dist "$GITHUB_WORKSPACE/release-dist" --version "$VERSION" \
+            --revision "$RELEASE_SHA" \
+            --gem-home "$GITHUB_WORKSPACE/build/history-gems" \
+            --output "$GITHUB_WORKSPACE/build/history-installation"
+      - name: Replay approved cases, collect all eligible tests, deduplicate and replay staged files
+        run: |
+          ruby .github/scripts/history_release.rb run \
+            --baseline "$GITHUB_WORKSPACE/history-corpus/ruby" \
+            --work "$GITHUB_WORKSPACE/build/release-histories" \
+            --version "$VERSION" --revision "$RELEASE_SHA" \
+            --installation "$GITHUB_WORKSPACE/build/history-installation" \
+            --core-history "$GITHUB_WORKSPACE/history-comparator/target/release/core-history"
+      - name: Upload review candidate and diagnostics, including failed sessions
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ruby-history-review-${{ needs.verify.outputs.version }}
+          path: |
+            build/release-histories
+            build/history-installation
+            !build/release-histories/go-cache
+            !build/release-histories/go-modcache
+            !build/release-histories/golangworker
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Record review and pin sequencing
+        run: |
+          echo 'Review candidate/summary.json, deduplication.json and staged-replay.json.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'No-new output requires no corpus change. Never import a failed/incomplete candidate.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Verify the exact public SDK source ref, review the append-only corpus change, merge it, then separately update the SDK corpus pin.' >> "$GITHUB_STEP_SUMMARY"
+
   publish:
     name: Publish to rubygems.org
     needs: verify

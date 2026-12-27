@@ -7,6 +7,17 @@ require 'rbconfig'
 module HistoryCorpus
   # Session processes isolate historical native shutdown failures without changing replay options.
   module Replay
+    def self.case_checksums(directory)
+      root = File.expand_path(directory)
+      Dir.glob(File.join(root, '**/manifest.json')).flat_map do |manifest|
+        Dir.glob(File.join(File.dirname(manifest), '**/*'), File::FNM_DOTMATCH).filter_map do |path|
+          raise "Symlink in replay case: #{path}" if File.symlink?(path)
+
+          [path.delete_prefix("#{root}/"), Digest::SHA256.file(path).hexdigest] if File.file?(path)
+        end
+      end.sort.to_h
+    end
+
     def self.child_status(command, env:, timeout:)
       pid = Process.spawn(env, *command, pgroup: true)
       waiter = Process.detach(pid)
@@ -85,6 +96,7 @@ module HistoryCorpus
 
       success = true
       report = { 'schema_version' => 1, 'sessions' => [], 'invalid_cases' => [] }
+      report['case_files_sha256'] = case_checksums(directory)
       groups = {}
       paths.each do |path|
         manifest = JSON.parse(File.read(path))
@@ -123,6 +135,10 @@ module HistoryCorpus
           'error' => "#{e.class}: #{e.message}", 'cases' => cases
         }
         warn "FAIL source #{revision} (#{cases.size} cases): #{e.class}: #{e.message}"
+      end
+      unless case_checksums(directory) == report.fetch('case_files_sha256')
+        success = false
+        report.fetch('invalid_cases') << { 'error' => 'Case files changed during replay' }
       end
       if (report_path = ENV.fetch('TEMPORAL_HISTORY_REPLAY_REPORT', nil))
         File.write(report_path, "#{JSON.pretty_generate(report.merge('success' => success))}\n")

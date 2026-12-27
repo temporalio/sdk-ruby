@@ -22,7 +22,8 @@ class HistoryApprovedTest < Test
     Dir.mktmpdir do |directory|
       FileUtils.mkdir_p(File.join(directory, '1.13.0'))
       index = {
-        'schema_version' => 1, 'case_count' => 1, 'producing_sdk_version' => '1.13.0', 'files' => {}
+        'schema_version' => 1, 'case_count' => 1, 'producing_sdk_version' => '1.13.0',
+        'sdk_release_revision' => 'a' * 40, 'files' => {}
       }
       path = File.join(directory, 'index.json')
       File.write(path, JSON.generate(index))
