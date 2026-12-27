@@ -57,6 +57,13 @@ class HistoryReleaseProcessTest < Test
       result = HistoryCorpus::Publish.run(source:, checkout:, version:, revision:, run_url: 'unused-in-dry-run')
       assert_equal 'would_open_pr', result.fetch('state')
       assert_equal 1, result.fetch('new_cases')
+      output, error, status = Open3.capture3(
+        RbConfig.ruby, File.join(HistoryCorpus::ROOT, '.github/scripts/publish_history_corpus.rb'),
+        '--dry-run', '--source', source, '--checkout', checkout,
+        '--version', version, '--revision', revision, '--run-url', 'unused-in-dry-run'
+      )
+      assert status.success?, error
+      assert_equal 'would_open_pr', JSON.parse(output).fetch('state')
       assert_equal before, HistoryCorpus::Replay.case_checksums(File.join(checkout, 'ruby'))
       assert_equal index, File.binread(File.join(checkout, 'ruby/index.json'))
       refute Dir.exist?(File.join(checkout, '.git'))
