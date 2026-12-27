@@ -166,6 +166,7 @@ class HistoryDiscoveryTest < Test
 end
 class HistoryDedupTest < Test
   def with_core: [T] (String body) { (String executable) -> T } -> T
+  def with_source_revisions: [T] () { (String repository, String revision, String other_revision) -> T } -> T
   def make_case: (String directory, String value, ?factory: String, ?revision: String?) -> String
   def write_receipts: (String directory, Array[String] cases) -> String
 end

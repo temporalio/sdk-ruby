@@ -15,6 +15,23 @@ class HistoryDedupTest < Test
     end
   end
 
+  def with_source_revisions
+    Dir.mktmpdir do |repository|
+      HistoryCorpus.git('init', '--quiet', repository:)
+      path = File.join(repository, 'temporalio/test/source_fixture.rb')
+      FileUtils.mkdir_p(File.dirname(path))
+      revisions = %w[first second].map do |version|
+        File.write(path, "# #{version} source snapshot\n")
+        HistoryCorpus.git('add', '--', 'temporalio/test/source_fixture.rb', repository:)
+        HistoryCorpus.git('-c', 'user.name=History fixture', '-c', 'user.email=history-fixture@example.invalid',
+                          '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null',
+                          'commit', '--quiet', '-m', "#{version} fixture source", repository:)
+        HistoryCorpus.git('rev-parse', 'HEAD', repository:)
+      end
+      yield repository, revisions.fetch(0), revisions.fetch(1)
+    end
+  end
+
   def make_case(directory, value, factory: 'HistoryFactories.test', revision: nil)
     revision ||= HistoryCorpus.git('rev-parse', 'HEAD')
     HistoryCorpus.write_case(
@@ -47,20 +64,24 @@ class HistoryDedupTest < Test
 
   def test_shared_fingerprints_still_require_source_config_and_replay_receipts
     with_core("ARGV.each { |path| puts JSON.generate({path: path, fingerprint: 'core-v1:same'}) }\n") do |executable|
-      Dir.mktmpdir do |directory|
-        first = make_case(directory, '1')
-        second = make_case(directory, '2')
-        other_factory = make_case(directory, '3', factory: 'HistoryFactories.other')
-        other_source = make_case(directory, '4', revision: HistoryCorpus.git('rev-parse', 'HEAD^'))
-        make_case(directory, 'unvalidated')
-        receipts = write_receipts(directory, [first, second, other_factory, other_source])
-        result = HistoryCorpus::Dedup.plan(directory, core_history: executable, receipts:)
-        assert_equal 4, result.fetch('counts').fetch('candidates')
-        assert_equal 1, result.fetch('counts').fetch('duplicates')
-        assert_equal 3, result.fetch('counts').fetch('kept')
-        assert_equal 1, result.fetch('counts').fetch('excluded_without_strict_receipt')
-        assert_equal Digest::SHA256.file(executable).hexdigest, result.fetch('comparator').fetch('sha256')
-        assert_equal 5, Dir.glob("#{directory}/**/history.json").size
+      with_source_revisions do |repository, revision, other_revision|
+        Dir.mktmpdir do |directory|
+          first = make_case(directory, '1', revision:)
+          second = make_case(directory, '2', revision:)
+          other_factory = make_case(directory, '3', factory: 'HistoryFactories.other', revision:)
+          other_source = make_case(directory, '4', revision: other_revision)
+          make_case(directory, 'unvalidated', revision:)
+          receipts = write_receipts(directory, [first, second, other_factory, other_source])
+          result = HistoryCorpus::Dedup.plan(directory, core_history: executable, receipts:, repository:)
+          assert_equal 4, result.fetch('counts').fetch('candidates')
+          assert_equal 1, result.fetch('counts').fetch('duplicates')
+          assert_equal 3, result.fetch('counts').fetch('kept')
+          assert_equal 2, result.fetch('counts').fetch('source_snapshots')
+          assert_equal 0, result.fetch('counts').fetch('unresolved')
+          assert_equal 1, result.fetch('counts').fetch('excluded_without_strict_receipt')
+          assert_equal Digest::SHA256.file(executable).hexdigest, result.fetch('comparator').fetch('sha256')
+          assert_equal 5, Dir.glob("#{directory}/**/history.json").size
+        end
       end
     end
   end
