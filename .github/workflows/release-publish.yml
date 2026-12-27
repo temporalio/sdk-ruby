@@ -197,7 +197,8 @@ jobs:
         run: |
           echo 'Review candidate/summary.json, deduplication.json and staged-replay.json.' >> "$GITHUB_STEP_SUMMARY"
           echo 'No-new output requires no corpus change. Never import a failed/incomplete candidate.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Verify the exact public SDK source ref, review the append-only corpus change, merge it, then separately update the SDK corpus pin.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Require successful gem publication/smoke checks and the exact public SDK source ref before corpus import.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Review the append-only corpus change, merge it, then separately update the SDK corpus pin.' >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: Publish to rubygems.org

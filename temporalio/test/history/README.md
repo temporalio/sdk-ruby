@@ -299,9 +299,11 @@ the command does not overwrite prior experiments. Review before importing:
 1. Require successful exact-staged replay; inspect counts, exclusions, unresolved
    comparisons and all failed-session diagnostics. Do not narrow the selection
    or whitelist failures to make a release candidate pass.
-2. Verify the release's exact public `refs/tags/vVERSION` resolves to its recorded
-   source commit. If the release tag is not public yet, wait; the artifact can
-   be prepared beforehand but cannot become an approved corpus dependency.
+2. Require successful `publish` and `smoke_published` jobs and verify the
+   published gem's checksum against the installation record. Verify the exact
+   public `refs/tags/vVERSION` resolves to its recorded source commit. If the
+   gem or tag is not public yet, wait; the artifact can be prepared beforehand
+   but cannot become an approved corpus dependency.
 3. In a separate corpus checkout, require the current Ruby index checksum to
    equal `append.json`'s baseline checksum. If the corpus advanced, rerun against
    the new approved baseline instead of overwriting newer cohorts.
