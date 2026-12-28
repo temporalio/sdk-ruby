@@ -37,6 +37,12 @@ class ActivityInfoStandaloneTest < Test
     end
   end
 
+  def self.replay_info_workflow_scheduled_fields_set_correctly
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [CallActivityWorkflow]
+    )
+  end
+
   def capture_next
     Timeout.timeout(15) { CAPTURED.pop }
   end
@@ -68,8 +74,7 @@ class ActivityInfoStandaloneTest < Test
   end
 
   history_test :test_info_workflow_scheduled_fields_set_correctly,
-               replay: :default,
-               workflows: %w[CallActivityWorkflow] do
+               replay: :replay_info_workflow_scheduled_fields_set_correctly do
     drain_captures
     task_queue = "saa-tq-#{SecureRandom.uuid}"
     worker = Temporalio::Worker.new(

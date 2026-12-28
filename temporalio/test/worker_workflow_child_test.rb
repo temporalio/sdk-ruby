@@ -43,9 +43,13 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  history_test :test_simple,
-               replay: :default,
-               workflows: %w[SimpleParentWorkflow SimpleChildWorkflow] do
+  def self.replay_simple
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SimpleParentWorkflow, SimpleChildWorkflow]
+    )
+  end
+
+  history_test :test_simple, replay: :replay_simple do
     # Success
     result = execute_workflow(SimpleParentWorkflow, :success, 'val', more_workflows: [SimpleChildWorkflow])
     assert_equal %w[val val val], result
@@ -99,9 +103,13 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  history_test :test_cancel,
-               replay: :default,
-               workflows: %w[CancelParentWorkflow CancelChildWorkflow] do
+  def self.replay_cancel
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [CancelParentWorkflow, CancelChildWorkflow]
+    )
+  end
+
+  history_test :test_cancel, replay: :replay_cancel do
     # Cancel wait
     assert_equal 'done', execute_workflow(CancelParentWorkflow, :cancel_wait, more_workflows: [CancelChildWorkflow])
 
@@ -165,9 +173,13 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  history_test :test_signal,
-               replay: :default,
-               workflows: %w[SignalParentWorkflow SignalChildWorkflow] do
+  def self.replay_signal
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SignalParentWorkflow, SignalChildWorkflow]
+    )
+  end
+
+  history_test :test_signal, replay: :replay_signal do
     # Successful signals
     execute_workflow(SignalParentWorkflow, :signal, more_workflows: [SignalChildWorkflow]) do |handle|
       child_id = handle.result #: String
@@ -222,9 +234,13 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  history_test :test_parent_close_policy,
-               replay: :default,
-               workflows: %w[ParentClosePolicyParentWorkflow ParentClosePolicyChildWorkflow] do
+  def self.replay_parent_close_policy
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ParentClosePolicyParentWorkflow, ParentClosePolicyChildWorkflow]
+    )
+  end
+
+  history_test :test_parent_close_policy, replay: :replay_parent_close_policy do
     # Terminate
     execute_workflow(ParentClosePolicyParentWorkflow, :parent_close_terminate,
                      more_workflows: [ParentClosePolicyChildWorkflow]) do |handle|
@@ -273,9 +289,13 @@ class WorkerWorkflowChildTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires custom search attributes that the Cloud harness does not provision.'
-  history_test :test_search_attributes,
-               replay: :default,
-               workflows: %w[SearchAttributesParentWorkflow SearchAttributesChildWorkflow] do
+  def self.replay_search_attributes
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SearchAttributesParentWorkflow, SearchAttributesChildWorkflow]
+    )
+  end
+
+  history_test :test_search_attributes, replay: :replay_search_attributes do
     env.ensure_common_search_attribute_keys
 
     # Unchanged
@@ -297,6 +317,12 @@ class WorkerWorkflowChildTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'The Go kitchen-sink worker does not receive Cloud TLS configuration.'
+  def self.replay_many_children
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ManyChildrenWorkflow, ManyChildrenChildWorkflow]
+    )
+  end
+
   def test_child_workflow_without_result_from_go_sdk
     env.with_kitchen_sink_worker do |child_task_queue|
       execute_workflow(GoNoResultParentWorkflow, child_task_queue) do |handle|
@@ -337,9 +363,7 @@ class WorkerWorkflowChildTest < Test
     end
   end
 
-  history_test :test_many_children,
-               replay: :default,
-               workflows: %w[ManyChildrenWorkflow ManyChildrenChildWorkflow] do
+  history_test :test_many_children, replay: :replay_many_children do
     worker = Temporalio::Worker.new(
       client: env.client,
       task_queue: "tq-#{SecureRandom.uuid}",

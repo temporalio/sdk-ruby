@@ -81,9 +81,13 @@ class WorkerWorkflowPriorityTest < Test
     end
   end
 
-  history_test :test_workflow_priority,
-               replay: :default,
-               workflows: %w[WorkflowUsingPriorities] do
+  def self.replay_workflow_priority
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [WorkflowUsingPriorities]
+    )
+  end
+
+  history_test :test_workflow_priority, replay: :replay_workflow_priority do
     execute_workflow(
       WorkflowUsingPriorities, 1, false, 'tenant-main', 0.8,
       activities: [ActivityWithPriority],

@@ -82,6 +82,24 @@ class WorkerWorkflowVersioningTest < Test
     end
   end
 
+  def self.replay_workflows_can_use_default_versioning_behavior
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NoVersioningAnnotationWorkflow]
+    )
+  end
+
+  def self.replay_workflows_can_use_versioning_override
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [DeploymentVersioningWorkflowV1AutoUpgrade]
+    )
+  end
+
+  def self.replay_child_workflow_without_versioning_override
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ChildVersioningOverrideWorkflow, AutoUpgradeVersionedChildWorkflow, PinnedVersionedChildWorkflow]
+    )
+  end
+
   def test_worker_deployment_version
     deployment_name = "deployment-#{SecureRandom.uuid}"
     worker_v1 = Temporalio::WorkerDeploymentVersion.new(
@@ -442,8 +460,7 @@ class WorkerWorkflowVersioningTest < Test
   end
 
   history_test :test_workflows_can_use_default_versioning_behavior,
-               replay: :default,
-               workflows: %w[NoVersioningAnnotationWorkflow] do
+               replay: :replay_workflows_can_use_default_versioning_behavior do
     deployment_name = "deployment-default-versioning-#{SecureRandom.uuid}"
     worker_v1 = Temporalio::WorkerDeploymentVersion.new(
       deployment_name: deployment_name, build_id: '1.0'
@@ -484,9 +501,7 @@ class WorkerWorkflowVersioningTest < Test
     end
   end
 
-  history_test :test_default_build_id,
-               replay: :default,
-               workflows: %w[NoVersioningAnnotationWorkflow] do
+  history_test :test_default_build_id, replay: :replay_workflows_can_use_default_versioning_behavior do
     worker = Temporalio::Worker.new(
       client: env.client,
       task_queue: "tq-#{SecureRandom.uuid}",
@@ -512,8 +527,7 @@ class WorkerWorkflowVersioningTest < Test
   end
 
   history_test :test_deployment_options_without_versioning,
-               replay: :default,
-               workflows: %w[NoVersioningAnnotationWorkflow] do
+               replay: :replay_workflows_can_use_default_versioning_behavior do
     build_id = 'my-custom-build-id-1.0'
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -605,9 +619,7 @@ class WorkerWorkflowVersioningTest < Test
     )
   end
 
-  history_test :test_workflows_can_use_versioning_override,
-               replay: :default,
-               workflows: %w[DeploymentVersioningWorkflowV1AutoUpgrade] do
+  history_test :test_workflows_can_use_versioning_override, replay: :replay_workflows_can_use_versioning_override do
     # Test that versioning override works when starting a workflow
     deployment_name = "deployment-versioning-override-#{SecureRandom.uuid}"
     worker_v1 = Temporalio::WorkerDeploymentVersion.new(
@@ -698,42 +710,22 @@ class WorkerWorkflowVersioningTest < Test
   end
 
   history_test :test_child_workflow_without_versioning_override,
-               replay: :default,
-               workflows: %w[
-                 ChildVersioningOverrideWorkflow
-                 AutoUpgradeVersionedChildWorkflow
-                 PinnedVersionedChildWorkflow
-               ] do
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test(nil, use_execute: true)
   end
 
   history_test :test_child_workflow_pinned_versioning_override,
-               replay: :default,
-               workflows: %w[
-                 ChildVersioningOverrideWorkflow
-                 AutoUpgradeVersionedChildWorkflow
-                 PinnedVersionedChildWorkflow
-               ] do
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test('pinned', use_execute: false)
   end
 
   history_test :test_child_workflow_auto_upgrade_versioning_override,
-               replay: :default,
-               workflows: %w[
-                 ChildVersioningOverrideWorkflow
-                 AutoUpgradeVersionedChildWorkflow
-                 PinnedVersionedChildWorkflow
-               ] do
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test('auto_upgrade', use_execute: true)
   end
 
   history_test :test_child_workflow_one_time_versioning_override,
-               replay: :default,
-               workflows: %w[
-                 ChildVersioningOverrideWorkflow
-                 AutoUpgradeVersionedChildWorkflow
-                 PinnedVersionedChildWorkflow
-               ] do
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test('one_time', use_execute: false)
   end
 

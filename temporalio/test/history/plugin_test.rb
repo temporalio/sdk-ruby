@@ -54,7 +54,7 @@ class HistoryPluginTest < Test
     }
     service = Service.new(histories)
     HistoryCorpus::LOCAL_TARGETS[TARGET] = true
-    collector = HistoryCorpus::Collector.new('test', 'HistoryFactories.test')
+    collector = HistoryCorpus::Collector.new('test', 'HistoryFixture.replay_test')
     collector.record(service, 'default', 'root', 'run')
     collector.snapshot(target: TARGET)
     assert_equal 4, service.calls.size
@@ -67,7 +67,7 @@ class HistoryPluginTest < Test
   end
 
   def test_unregistered_server_and_missing_run_rejected
-    collector = HistoryCorpus::Collector.new('test', 'HistoryFactories.test')
+    collector = HistoryCorpus::Collector.new('test', 'HistoryFixture.replay_test')
     assert_raises(RuntimeError) { collector.record(Service.new({}), 'default', 'id', 'run') }
     assert_raises(RuntimeError) { collector.record(Service.new({}), 'default', 'id', '') }
   end
@@ -77,7 +77,7 @@ class HistoryPluginTest < Test
     initial = HistoryCorpus::REPORT.fetch('tests').size
     Dir.mktmpdir do |directory|
       HistoryCorpus.directory = directory
-      collector = HistoryCorpus::Collector.new('test', 'HistoryFactories.test')
+      collector = HistoryCorpus::Collector.new('test', 'HistoryFixture.replay_test')
       collector.instance_variable_get(:@histories)[[TARGET, 'default', 'wf', 'run']] = '{"events":[]}'
       collector.publish
       assert_empty Dir.glob("#{directory}/**/manifest.json")
@@ -98,7 +98,7 @@ class HistoryPluginTest < Test
           # @type self: Test
           flunk 'setup failure' if phase == :setup
         end
-        history_test :test_simple, workflows: [] do
+        history_test :test_simple, replay: :replay_fixture do
           flunk 'body failure' if phase == :body
           skip 'skip' if phase == :skip
           assert true
@@ -119,24 +119,24 @@ class HistoryPluginTest < Test
     HistoryCorpus::REPORT.fetch('tests').slice!(initial..)
   end
 
-  def test_factories_match_current_original_workflow_types
-    HistoryFactories::DECLARATIONS.each do |entry|
+  def test_registered_factories_are_owned_by_tests
+    HistoryTests::Replayers::DECLARATIONS.each do |entry|
       require entry.fetch('file')
       owner = Object.const_get(entry.fetch('owner'))
       assert owner.method_defined?(entry.fetch('name'))
-      entry.fetch('workflows').each { |workflow| assert owner.const_defined?(workflow, false) }
+      assert owner.respond_to?(entry.fetch('replay'))
+      assert_equal 0, owner.method(entry.fetch('replay')).arity
     end
   end
 
   def test_replay_factories_construct_without_live_fixtures
-    HistoryFactories::DECLARATIONS.each do |entry|
+    HistoryTests::Replayers::DECLARATIONS.each do |entry|
       require entry.fetch('file')
-      reference = HistoryFactories.reference(entry.fetch('owner'), entry.fetch('name'))
+      reference = HistoryTests::Replayers.reference(entry.fetch('owner'), entry.fetch('name'))
       raise 'Missing declared replay factory' unless reference
 
-      factory = HistoryFactories.method(reference.delete_prefix('HistoryFactories.'))
-      assert_equal 0, factory.arity
-      assert_instance_of Temporalio::Worker::WorkflowReplayer, factory.call
+      assert_equal "#{entry.fetch('owner')}.#{entry.fetch('replay')}", reference
+      assert_instance_of Temporalio::Worker::WorkflowReplayer, HistoryTests::Replayers.build(reference)
     end
   end
 end

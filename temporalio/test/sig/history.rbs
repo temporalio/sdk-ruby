@@ -1,8 +1,8 @@
 module HistoryTests
-  type recipe = { owner: Class, name: String, replay: Symbol, workflows: Array[String], file: String }
+  type recipe = { owner: Class, name: String, replay: Symbol, file: String }
 
   module ClassMethods : Class
-    def history_test: (String | Symbol name, workflows: Array[String], ?replay: Symbol) ?{ () [self: top] -> untyped } -> Symbol
+    def history_test: (String | Symbol name, replay: Symbol) ?{ () [self: top] -> untyped } -> Symbol
     def history_recipe: (String | Symbol name) -> recipe?
   end
 
@@ -10,13 +10,14 @@ module HistoryTests
     def self.scan: (String root) -> Array[Hash[String, untyped]]
     def self.parse: (String source, String path) -> Array[Hash[String, untyped]]
     def self.backport: (String source, String path, Array[Hash[String, untyped]] entries) -> String
-    def self.collect_headers: (Prism::node? node, String? owner, Hash[untyped, untyped] recipes, Array[untyped] replacements) -> void
+    def self.collect_headers: (Prism::node? node, String? owner, Hash[untyped, untyped] recipes, Array[untyped] replacements) -> Array[Hash[String, untyped]]
+    def self.collect_factories: (Prism::node? node, String? owner, Hash[untyped, untyped] result) -> void
     def self.visit: (Prism::node? node, String? owner, String path, Array[Hash[String, untyped]] result) -> void
   end
 end
 
 class Test
-  def self.history_test: (String | Symbol name, workflows: Array[String], ?replay: Symbol) ?{ () [self: instance] -> untyped } -> Symbol
+  def self.history_test: (String | Symbol name, replay: Symbol) ?{ () [self: instance] -> untyped } -> Symbol
   def self.history_recipe: (String | Symbol name) -> HistoryTests::recipe?
 end
 
@@ -124,10 +125,10 @@ module HistoryCorpus
   end
 end
 
-module HistoryFactories
-  def self.factory_name: (String file, String name) -> String
+module HistoryTests::Replayers
   def self.reference: (String | singleton(Test) class_name, String | Symbol test_name) -> String?
-  def self.replay_options: (Symbol profile, Class owner) -> Hash[Symbol, untyped]
+  def self.build: (String reference) -> Temporalio::Worker::WorkflowReplayer
+  def self.invoke: (Class owner, String | Symbol factory) -> Temporalio::Worker::WorkflowReplayer
 end
 
 module HistoryRelease

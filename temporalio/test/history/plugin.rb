@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'history/corpus'
-require 'history/factories'
+require 'history/replayers'
 require 'history/storage'
 require 'temporalio/client/connection/workflow_service'
 require 'temporalio/workflow_history'
@@ -248,7 +248,7 @@ module HistoryCorpus
 
   module TestHook
     def run
-      factory = HistoryFactories.reference(self.class, name)
+      factory = HistoryTests::Replayers.reference(self.class, name)
       return super unless factory
 
       raise 'Concurrent test capture is unsupported' if HistoryCorpus.active

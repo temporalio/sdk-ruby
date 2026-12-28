@@ -31,13 +31,13 @@ if $PROGRAM_NAME == __FILE__
     path.start_with?("#{spec.full_gem_path}/")
   end
   $LOAD_PATH.unshift(File.join(source, 'temporalio/test'))
-  require 'history/factories'
+  require 'history/replayers'
   require 'test'
-  files = HistoryFactories::FILES.select do |_, file|
+  files = HistoryTests::Replayers::FILES.select do |_, file|
     File.file?(File.join(source, 'temporalio/test', "#{file}.rb"))
   end
   files.each_value { |file| require file }
-  declared = HistoryFactories::DECLARATIONS.map do |entry|
+  declared = HistoryTests::Replayers::DECLARATIONS.map do |entry|
     "#{entry.fetch('owner')}##{entry.fetch('name')}"
   end
   available = files.keys.flat_map do |class_name|
@@ -52,7 +52,7 @@ if $PROGRAM_NAME == __FILE__
   }
   selected = available.select do |id|
     class_name, name = id.split('#', 2)
-    HistoryFactories.reference(class_name, name)
+    HistoryTests::Replayers.reference(class_name, name)
   end
   inventory['selected_test_instances'] = selected.sort
   inventory_path = ENV.fetch('TEMPORAL_HISTORY_INVENTORY', File.join(source, 'inventory.json'))

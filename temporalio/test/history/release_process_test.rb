@@ -352,7 +352,7 @@ class HistoryReleaseProcessTest < Test
     manifest = {
       'schema_version' => 1, 'sdk_version' => version, 'workflow_environment' => 'local',
       'source_revision' => revision, 'runtime' => { 'sdk_release_revision' => revision },
-      'test_id' => 'HistoryFixture#test_case', 'replay_factory' => 'HistoryFactories.example',
+      'test_id' => 'HistoryFixture#test_case', 'replay_factory' => 'HistoryFixture.replay_example',
       'workflow_type' => workflow,
       'in_memory_storage' => { 'memory' => { 'type' => 'test', 'claims' => {
         'original-key' => { 'file' => "payloads/#{checksum}.payload", 'sha256' => checksum }

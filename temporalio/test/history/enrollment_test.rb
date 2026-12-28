@@ -2,7 +2,7 @@
 
 require 'history/declarations'
 require 'history/enrollment'
-require 'history/factories'
+require 'history/replayers'
 require 'test'
 
 class HistoryEnrollmentTest < Test
@@ -15,7 +15,7 @@ class HistoryEnrollmentTest < Test
   def test_ordinary_minitest_method_return_ensure_and_filter
     owner = temporary_class
     owner.class_eval(<<~RUBY, __FILE__, __LINE__ + 1)
-      history_test :test_example, workflows: %w[SomeWorkflow] do
+      history_test :test_example, replay: :replay_example do
         return :ordinary_return
       ensure
         @ensured = true
@@ -26,13 +26,13 @@ class HistoryEnrollmentTest < Test
     assert instance.instance_variable_get(:@ensured)
     assert_includes owner.runnable_methods, 'test_example'
     assert_equal ['test_example'], owner.runnable_methods.grep(/\Atest_example\z/)
-    assert_equal %w[SomeWorkflow], owner.history_recipe(:test_example).fetch(:workflows)
-    assert_equal :default, owner.history_recipe(:test_example).fetch(:replay)
+    assert_equal :replay_example, owner.history_recipe(:test_example).fetch(:replay)
+    refute owner.history_recipe(:test_example).key?(:workflows)
   end
 
   def test_inheritance_and_ordinary_overrides_do_not_leak_enrollment
     base = temporary_class do
-      history_test(:test_example, replay: :payload_codec, workflows: %w[SomeWorkflow]) { :base }
+      history_test(:test_example, replay: :replay_codec) { :base }
     end
     child = temporary_class(base)
     assert_equal base.history_recipe(:test_example), child.history_recipe(:test_example)
@@ -47,16 +47,16 @@ class HistoryEnrollmentTest < Test
     end
     assert_nil base.history_recipe(:test_example)
     anonymous = temporary_class do
-      history_test(:test_anonymous, workflows: []) { :fixture }
+      history_test(:test_anonymous, replay: :replay_fixture) { :fixture }
     end
-    assert_nil HistoryFactories.reference(anonymous, :test_anonymous)
+    assert_nil HistoryTests::Replayers.reference(anonymous, :test_anonymous)
   end
 
   def test_fiber_variants_and_cloud_annotations
     owner = temporary_class do
       also_run_all_tests_in_fiber
       exclude_from_cloud :requires_local_server, 'wrapper regression'
-      history_test(:test_example, workflows: []) { assert true }
+      history_test(:test_example, replay: :replay_fixture) { assert true }
     end
     assert_equal :requires_local_server, owner.cloud_test_exclusion('test_example').reason
     return unless Temporalio::Internal::Bridge.fibers_supported
@@ -69,17 +69,45 @@ class HistoryEnrollmentTest < Test
 
   def test_duplicate_and_invalid_declarations_are_rejected
     owner = temporary_class
-    assert_raises(ArgumentError) { owner.history_test(:helper, workflows: []) { :unused } }
-    assert_raises(ArgumentError) { owner.history_test(:test_missing_body, workflows: []) }
-    owner.history_test(:test_example, workflows: []) { :ordinary }
-    assert_raises(ArgumentError) { owner.history_test(:test_example, workflows: []) { :unused } }
+    assert_raises(ArgumentError) { owner.history_test(:helper, replay: :replay_fixture) { :unused } }
+    assert_raises(ArgumentError) { owner.history_test(:test_missing_body, replay: :replay_fixture) }
+    assert_raises(ArgumentError) { owner.history_test(:test_no_factory) { :unused } }
+    assert_raises(ArgumentError) { owner.history_test(:test_old_profile, replay: :default) { :unused } }
+    owner.history_test(:test_example, replay: :replay_fixture) { :ordinary }
+    assert_raises(ArgumentError) { owner.history_test(:test_example, replay: :replay_fixture) { :unused } }
+  end
+
+  def test_factory_contract_and_explicit_sharing_create_fresh_replayers
+    support = Module.new do
+      def replay_shared
+        Temporalio::Worker::WorkflowReplayer.new(workflows: [])
+      end
+    end
+    owner = temporary_class
+    owner.extend(support)
+    owner.history_test(:test_first, replay: :replay_shared) { :first }
+    owner.history_test(:test_second, replay: :replay_shared) { :second }
+    assert_equal owner.history_recipe(:test_first).fetch(:replay), owner.history_recipe(:test_second).fetch(:replay)
+    first = HistoryTests::Replayers.invoke(owner, :replay_shared)
+    second = HistoryTests::Replayers.invoke(owner, :replay_shared)
+    assert_instance_of Temporalio::Worker::WorkflowReplayer, first
+    refute_same first, second
+    assert_raises(ArgumentError) { HistoryTests::Replayers.invoke(owner, :replay_missing) }
+    owner.define_singleton_method(:replay_wrong_arity) { |_argument| first }
+    assert_raises(ArgumentError) { HistoryTests::Replayers.invoke(owner, :replay_wrong_arity) }
+    owner.define_singleton_method(:replay_wrong_type) { :not_a_replayer }
+    assert_raises(TypeError) { HistoryTests::Replayers.invoke(owner, :replay_wrong_type) }
+    assert_raises(ArgumentError) { HistoryTests::Replayers.build('Kernel.replay_system') }
   end
 
   def test_release_backport_uses_wrappers_without_changing_method_bodies
     wrapped = <<~RUBY
       module Example
         class Suite < Test
-          history_test :test_example, replay: :payload_codec, workflows: %w[Workflow] do
+          def self.replay_example
+            Temporalio::Worker::WorkflowReplayer.new(workflows: [Workflow])
+          end
+          history_test :test_example, replay: :replay_example do
             assert true
           end
         end
@@ -105,6 +133,7 @@ class HistoryEnrollmentTest < Test
     assert_includes annotated, "return :original\n"
     assert_includes annotated, "ensure\n      @original = true"
     assert_includes annotated, 'def test_not_enrolled'
+    assert_includes annotated, 'def self.replay_example'
     assert_equal(['test_example'], HistoryTests::Declarations.parse(annotated, 'suite.rb').map do |entry|
       entry['name']
     end)

@@ -107,6 +107,8 @@ module HistoryCorpus
     end
 
     factory = manifest.fetch('replay_factory')
-    raise 'Invalid factory reference' unless /\AHistoryFactories\.[a-z_]+\z/.match?(factory)
+    return if /\A[A-Z][A-Za-z0-9_]*(?:::[A-Z][A-Za-z0-9_]*)*\.replay_[a-z0-9_]+\z/.match?(factory)
+
+    raise 'Invalid test-owned factory reference'
   end
 end

@@ -11,7 +11,7 @@ class HistoryStorageTest < Test
     driver_class = Class.new(InMemoryStorageDriver) { prepend HistoryCorpus::Storage::DriverHook }
     HistoryCorpus.active = nil
     prior = driver_class.new
-    collector = HistoryCorpus::Collector.new('current-test', 'HistoryFactories.test')
+    collector = HistoryCorpus::Collector.new('current-test', 'HistoryFixture.replay_test')
     HistoryCorpus.active = collector
     current = driver_class.new
     assert_equal [current], collector.instance_variable_get(:@storage_drivers)
@@ -28,7 +28,7 @@ class HistoryStorageTest < Test
     index, payloads = HistoryCorpus::Storage.snapshot([driver])
     manifest = {
       'schema_version' => 1, 'sdk_version' => 'unit', 'source_revision' => 'a' * 40,
-      'test_id' => 'storage', 'replay_factory' => 'HistoryFactories.test', 'workflow_environment' => 'local',
+      'test_id' => 'storage', 'replay_factory' => 'HistoryFixture.replay_test', 'workflow_environment' => 'local',
       'in_memory_storage' => index
     }
     Dir.mktmpdir do |directory|

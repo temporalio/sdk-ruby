@@ -58,10 +58,10 @@ module HistoryCorpus
       # Historical tests require autorun as a side effect; replay must not execute tests.
       def Minitest.autorun; end
       $LOAD_PATH.unshift(File.join(source, 'temporalio/test'))
-      require File.join(source, 'temporalio/test/history/factories')
+      require File.join(source, 'temporalio/test/history/replayers')
       failures = 0
       manifests.group_by { |path| JSON.parse(File.read(path)).fetch('replay_factory') }.each do |factory, paths|
-        replayer = HistoryFactories.public_send(factory.delete_prefix('HistoryFactories.'))
+        replayer = HistoryTests::Replayers.build(factory)
         replayer.with_replay_worker do |worker|
           paths.each do |path|
             bytes = File.binread(File.join(File.dirname(path), 'history.json'))

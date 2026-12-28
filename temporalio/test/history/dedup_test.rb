@@ -32,7 +32,7 @@ class HistoryDedupTest < Test
     end
   end
 
-  def make_case(directory, value, factory: 'HistoryFactories.test', revision: nil)
+  def make_case(directory, value, factory: 'HistoryFixture.replay_test', revision: nil)
     revision ||= HistoryCorpus.git('rev-parse', 'HEAD')
     HistoryCorpus.write_case(
       directory,
@@ -68,7 +68,7 @@ class HistoryDedupTest < Test
         Dir.mktmpdir do |directory|
           first = make_case(directory, '1', revision:)
           second = make_case(directory, '2', revision:)
-          other_factory = make_case(directory, '3', factory: 'HistoryFactories.other', revision:)
+          other_factory = make_case(directory, '3', factory: 'HistoryFixture.replay_other', revision:)
           other_source = make_case(directory, '4', revision: other_revision)
           make_case(directory, 'unvalidated', revision:)
           receipts = write_receipts(directory, [first, second, other_factory, other_source])

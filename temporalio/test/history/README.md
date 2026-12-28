@@ -17,11 +17,11 @@ TEMPORAL_TEST_HISTORY_DIR="$PWD/../build/history-corpus/fresh" bundle exec rake 
 Commit test sources and configuration first. Collection refuses dirty tests,
 including untracked files. SDK implementation changes are allowed.
 `--export-histories=...` takes precedence over `TEMPORAL_TEST_HISTORY_DIR`.
-Only explicitly listed test methods in `history/factories.rb` contribute cases.
-Factories are zero-argument module methods returning a `WorkflowReplayer`;
+Only test methods explicitly enrolled with `history_test` contribute cases.
+Factories are test-owned zero-argument class methods returning a `WorkflowReplayer`;
 register every possible child and successor workflow and reproduce all converters,
 codecs, interceptors, executors and workflow failure settings.
-The codec recipe demonstrates nondefault configuration.
+Configuration belongs to the declaring test suite, not a harness profile registry.
 
 Capture observes successful start, signal-with-start, reset and multi-operation
 start RPCs, including RPCs from test background threads. It fetches complete
@@ -357,22 +357,33 @@ check. Pin updates remain a separate human-reviewed SDK PR after corpus merge.
 
 ### Enrolling a test
 
-Declare a normal Minitest method and its replay recipe together:
+Declare a normal Minitest method and explicitly select its test-owned factory:
 
 ```ruby
-history_test :test_example,
-             replay: :default,
-             workflows: %w[ExampleWorkflow ChildWorkflow] do
+def self.replay_example
+  Temporalio::Worker::WorkflowReplayer.new(
+    workflows: [ExampleWorkflow, ChildWorkflow],
+    data_converter: example_data_converter
+  )
+end
+
+history_test :test_example, replay: :replay_example do
   execute_workflow(ExampleWorkflow) { |handle| assert_equal 'done', handle.result }
 end
 ```
 
 The name is written once and remains `Suite#test_example` for Minitest filters.
-`workflows` contains names resolved lazily in the declaring suite, including
-children and successor types. `replay` selects a reusable configuration profile
-in `HistoryFactories.replay_options`; for example `:payload_codec`,
-`:context_instance`, or `:memory_storage_codec`. Do not add a second test-name
-list or branch on a test name in the profile helper.
+`replay` is required and names a public `replay_` class method on the declaring
+suite. That factory constructs the complete replayer: workflows, converters,
+interceptors, plugins, storage and all other options. There is no implicit
+default, profile switch, duplicated `workflows:` enrollment list or harness-owned
+configuration. A factory must take exactly zero arguments and return a
+`WorkflowReplayer`; missing factories and incorrect return types fail closed.
+
+Tests may deliberately name the same factory, or explicitly extend a shared
+support module. Sharing is ordinary Ruby chosen by those tests, not a centrally
+assigned profile. Construct fresh mutable converters, interceptors and storage
+drivers on every call; do not retain live test/environment fixtures.
 
 `Test.history_test` is available with export disabled and only defines the
 ordinary method plus metadata. Setup, teardown, return/ensure behavior, Cloud
@@ -380,17 +391,21 @@ annotations and the harness's generated fiber variants still use the ordinary
 Minitest lifecycle. Inherited methods retain their declaring recipe; an
 ordinary override does not inherit enrollment.
 
-Factory references retain their previous names. `HistoryFactories::DECLARATIONS`
-and `FILES` are derived from literal wrapper metadata, not maintained lists.
+Manifests name the selected factory directly, for example
+`WorkerWorkflowTest.replay_payload_codec`. The generic `history/replayers.rb`
+loader only discovers declared methods and validates/invokes them. It contains
+no replayer construction, workflow list, options, profile registry or legacy
+factory adapters. The unmerged SDK/corpus changes use this one reference format.
 The syntax scanner requires Prism, as does whole-suite static discovery;
 ordinary export-disabled tests only load the pure-Ruby enrollment helper.
 
-`prepare_release.rb` scans these wrappers and replaces only matching released
-method headers in a fresh source snapshot. Released method bodies, release tags
-and previously archived sources/receipts are not rewritten. Missing released
-methods are not backported. Each new snapshot includes its own annotated suites
-and factory implementation, so archived replay remains independent of current
-enrollment changes.
+`prepare_release.rb` replaces matching released method headers and adds only
+their explicitly selected test-owned factory methods to a fresh source snapshot.
+Released workflow/test bodies and release tags are never replaced with current
+implementations. Missing released methods are not backported. A factory supplied
+by a shared module must have its support explicitly backported; the preparer
+rejects missing factory source rather than guessing its dependencies. Every
+snapshot carries the exact factory implementation used to collect/replay it.
 
 ### Whole-suite discovery and nondefault configuration
 

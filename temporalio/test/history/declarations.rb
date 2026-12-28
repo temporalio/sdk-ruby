@@ -16,6 +16,12 @@ module HistoryTests
 
       result = []
       visit(parsed.value, nil, path, result)
+      factories = {}
+      collect_factories(parsed.value, nil, factories)
+      result.each do |entry|
+        factory = factories[[entry.fetch('owner'), entry.fetch('replay')]]
+        entry.merge!(factory) if factory
+      end
       result
     end
 
@@ -36,23 +42,60 @@ module HistoryTests
     end
 
     def self.collect_headers(node, owner, recipes, replacements)
-      return unless node
+      return [] unless node
 
       if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
         part = node.constant_path.slice.delete_prefix('::')
         owner = part.include?('::') ? part : [owner, part].compact.join('::')
-        collect_headers(node.body, owner, recipes, replacements)
+        matched = collect_headers(node.body, owner, recipes, replacements)
+        local = matched.select { |entry| entry.fetch('owner') == owner }.uniq { |entry| entry.fetch('replay') }
+        unless local.empty?
+          indentation = node.end_keyword_loc.start_column + 2
+          methods = local.map do |entry|
+            code = entry.fetch('factory_source') do
+              raise "Backport the explicitly shared factory support for #{owner}.#{entry.fetch('replay')}"
+            end
+            prefix = ' ' * entry.fetch('factory_indent')
+            code.lines.map { |line| (' ' * indentation) + line.delete_prefix(prefix) }.join
+          end.join("\n")
+          position = node.end_keyword_loc.start_offset - node.end_keyword_loc.start_column
+          replacements << [position, 0, "\n#{methods}\n"]
+        end
+        matched
       elsif node.is_a?(Prism::DefNode)
         entry = recipes[[owner, node.name.to_s]]
-        return unless entry && !node.receiver
+        return [] unless entry && !node.receiver
 
         raise "Cannot wrap parameterized history method #{owner}##{node.name}" if node.parameters
 
         first = node.def_keyword_loc.start_offset
         last = node.name_loc.end_offset
         replacements << [first, last - first, entry.fetch('header')]
+        [entry]
       else
-        node.compact_child_nodes.each { |child| collect_headers(child, owner, recipes, replacements) }
+        node.compact_child_nodes.flat_map { |child| collect_headers(child, owner, recipes, replacements) }
+      end
+    end
+
+    def self.collect_factories(node, owner, result)
+      return unless node
+
+      if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        part = node.constant_path.slice.delete_prefix('::')
+        owner = part.include?('::') ? part : [owner, part].compact.join('::')
+        collect_factories(node.body, owner, result)
+      elsif node.is_a?(Prism::DefNode)
+        return unless node.receiver.is_a?(Prism::SelfNode) && node.name.to_s.start_with?('replay_')
+
+        raise "Replay factories must have no parameters: #{owner}.#{node.name}" if node.parameters
+
+        indentation = node.location.start_column
+        result[[owner, node.name.to_s]] = {
+          'factory_source' => "#{' ' * indentation}#{node.location.slice}\n",
+          'factory_indent' => indentation
+        }
+      else
+        node.compact_child_nodes.each { |child| collect_factories(child, owner, result) }
       end
     end
 
@@ -85,22 +128,15 @@ module HistoryTests
             keywords[entry.key.unescaped] = entry.value
           end
         end
-        profile = keywords['replay']
-        workflows = keywords.fetch('workflows')
-        unless (!profile || profile.is_a?(Prism::SymbolNode)) && workflows.is_a?(Prism::ArrayNode)
-          raise "History recipes need literal profile/workflow names: #{path}:#{node.location.start_line}"
-        end
-
-        names = workflows.elements.map do |element|
-          raise "History workflow names must be literal strings: #{path}" unless element.is_a?(Prism::StringNode)
-
-          element.unescaped
+        factory = keywords['replay']
+        unless keywords.keys == ['replay'] && factory.is_a?(Prism::SymbolNode) &&
+               /\Areplay_[a-z0-9_]+\z/.match?(factory.unescaped)
+          raise "History tests must explicitly name a test-owned replay_ factory: #{path}:#{node.location.start_line}"
         end
 
         result << {
           'owner' => owner, 'name' => name.unescaped,
-          'replay' => profile.is_a?(Prism::SymbolNode) ? profile.unescaped : 'default',
-          'workflows' => names, 'file' => path,
+          'replay' => factory.unescaped, 'file' => path,
           'line' => node.location.start_line, 'header' => node.location.slice.lines.take(
             node.block.opening_loc.start_line - node.location.start_line + 1
           ).join.rstrip

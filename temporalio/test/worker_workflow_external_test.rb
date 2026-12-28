@@ -49,9 +49,13 @@ class WorkerWorkflowExternalTest < Test
     end
   end
 
-  history_test :test_signal,
-               replay: :default,
-               workflows: %w[ExternalWorkflow ExternalWaitingWorkflow] do
+  def self.replay_signal
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ExternalWorkflow, ExternalWaitingWorkflow]
+    )
+  end
+
+  history_test :test_signal, replay: :replay_signal do
     # Start an external workflow
     execute_workflow(ExternalWaitingWorkflow,
                      more_workflows: [ExternalWorkflow], activities: [ExternalDoNothingActivity]) do |handle, worker|
@@ -78,9 +82,7 @@ class WorkerWorkflowExternalTest < Test
     end
   end
 
-  history_test :test_cancel,
-               replay: :default,
-               workflows: %w[ExternalWorkflow ExternalWaitingWorkflow] do
+  history_test :test_cancel, replay: :replay_signal do
     # Start an external workflow
     execute_workflow(ExternalWaitingWorkflow, more_workflows: [ExternalWorkflow]) do |handle, worker|
       # Now run workflow to perform cancel

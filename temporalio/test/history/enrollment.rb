@@ -2,16 +2,19 @@
 
 module HistoryTests
   module ClassMethods
-    def history_test(name, workflows:, replay: :default, &body)
+    def history_test(name, replay:, &body)
       name = name.to_s
       raise ArgumentError, 'History tests need a test_ name and a body' unless name.start_with?('test_') && body
+      unless replay.is_a?(Symbol) && /\Areplay_[a-z0-9_]+\z/.match?(replay.to_s)
+        raise ArgumentError, 'Name an explicit test-owned replay_ factory method'
+      end
       raise ArgumentError, "History test already defined: #{name}" if method_defined?(name.to_sym, false)
 
       location = body.source_location
       raise ArgumentError, 'History test bodies need a Ruby source location' unless location
 
       recipe = {
-        owner: self, name:, replay:, workflows: workflows.map(&:to_s).freeze,
+        owner: self, name:, replay:,
         file: location.first
       }.freeze
       (@history_recipes ||= {})[name] = recipe

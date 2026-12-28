@@ -71,6 +71,12 @@ class ClientWorkflowInterceptorChainTest < Test
     end
   end
 
+  def self.replay_two_workflow_interceptors_called_in_order_on_start
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SimpleWorkflow]
+    )
+  end
+
   def client_with_interceptors(interceptors)
     Temporalio::Client.new(**env.client.options.with(interceptors: interceptors).to_h)
   end
@@ -86,8 +92,7 @@ class ClientWorkflowInterceptorChainTest < Test
   end
 
   history_test :test_two_workflow_interceptors_called_in_order_on_start,
-               replay: :default,
-               workflows: %w[SimpleWorkflow] do
+               replay: :replay_two_workflow_interceptors_called_in_order_on_start do
     events = []
     a = RecordingInterceptor.new('A', events)
     b = RecordingInterceptor.new('B', events)
@@ -105,8 +110,7 @@ class ClientWorkflowInterceptorChainTest < Test
   end
 
   history_test :test_workflow_interceptor_list_order_determines_call_order,
-               replay: :default,
-               workflows: %w[SimpleWorkflow] do
+               replay: :replay_two_workflow_interceptors_called_in_order_on_start do
     events = []
     b = RecordingInterceptor.new('B', events)
     a = RecordingInterceptor.new('A', events)

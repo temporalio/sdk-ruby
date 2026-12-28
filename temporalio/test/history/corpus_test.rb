@@ -26,7 +26,7 @@ class HistoryCorpusTest < Test
       bytes = '{"events":[{"workflowTaskCompletedEventAttributes":{},"sdkMetadata":{"langUsedFlags":[3,1]}}]}'
       manifest = {
         'schema_version' => 1, 'sdk_version' => 'test', 'workflow_environment' => 'local',
-        'source_revision' => 'a' * 40, 'test_id' => 'test', 'replay_factory' => 'HistoryFactories.test'
+        'source_revision' => 'a' * 40, 'test_id' => 'test', 'replay_factory' => 'HistoryFixture.replay_test'
       }
       first = HistoryCorpus.write_case(directory, manifest, bytes)
       assert_equal bytes, File.binread(File.join(first, 'history.json'))
