@@ -193,7 +193,8 @@ class ClientTest < Test
     end
   end
 
-  def test_result_retries_when_history_long_poll_returns_no_events
+  history_test :test_result_retries_when_history_long_poll_returns_no_events,
+               replay: :replay_result_retries_when_history_long_poll_returns_no_events do
     workflow_service = env.client.workflow_service
     original_fetch = workflow_service.method(:get_workflow_execution_history)
     empty_responses_remaining = 2
@@ -401,7 +402,7 @@ class ClientTest < Test
     end
   end
 
-  def test_last_completion_result
+  history_test :test_last_completion_result, replay: :replay_last_completion_result do
     id = "wf-#{SecureRandom.uuid}"
     task_queue = "tq-#{SecureRandom.uuid}"
     handle = env.client.create_schedule(
@@ -434,7 +435,7 @@ class ClientTest < Test
     end
   end
 
-  def test_has_last_completion_result
+  history_test :test_has_last_completion_result, replay: :replay_has_last_completion_result do
     id = "wf-#{SecureRandom.uuid}"
     task_queue = "tq-#{SecureRandom.uuid}"
     handle = env.client.create_schedule(
@@ -460,4 +461,23 @@ class ClientTest < Test
 
     handle.delete
   end
+
+  def self.replay_result_retries_when_history_long_poll_returns_no_events
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SimpleWorkflow]
+    )
+  end
+
+  def self.replay_last_completion_result
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [LastResultWorkflow]
+    )
+  end
+
+  def self.replay_has_last_completion_result
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [HasLastResultWorkflow]
+    )
+  end
+
 end

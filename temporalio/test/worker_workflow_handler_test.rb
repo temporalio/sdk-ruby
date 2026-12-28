@@ -30,7 +30,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_simple
+  history_test :test_simple, replay: :replay_simple do
     execute_workflow(SimpleWorkflow) do |handle|
       handle.signal(SimpleWorkflow.my_signal, 'signal arg')
       assert_equal 'signal arg', handle.query(SimpleWorkflow.my_signal_result)
@@ -72,7 +72,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_manual_definition
+  history_test :test_manual_definition, replay: :replay_manual_definition do
     # Test regular
     execute_workflow(ManualDefinitionWorkflow) do |handle|
       # Send 3 signals, then send a signal to define handler
@@ -131,7 +131,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_custom_name
+  history_test :test_custom_name, replay: :replay_custom_name do
     execute_workflow(CustomNameWorkflow) do |handle|
       assert_equal 'query result for: arg1', handle.query(CustomNameWorkflow.my_query, 'arg1')
       assert_equal 'query result for: arg2', handle.query('custom_name2', 'arg2')
@@ -184,7 +184,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_arguments
+  history_test :test_arguments, replay: :replay_arguments do
     # Too few/many args
     execute_workflow(ArgumentsWorkflow) do |handle|
       # For signals, too few are just dropped, too many are trimmed
@@ -292,7 +292,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_dynamic
+  history_test :test_dynamic, replay: :replay_dynamic do
     [true, false].each do |manual_override|
       prefix = manual_override ? 'manual ' : ''
       execute_workflow(DynamicWorkflow, manual_override) do |handle|
@@ -346,7 +346,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_validator
+  history_test :test_update_validator, replay: :replay_update_validator do
     execute_workflow(UpdateValidatorWorkflow) do |handle|
       assert_equal 'manual result for: good', handle.execute_update('manual-update', 'good')
       assert_equal 'result for: good', handle.execute_update(UpdateValidatorWorkflow.some_update, 'good')
@@ -392,7 +392,8 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_rejected_update_does_not_evaluate_conditions
+  history_test :test_rejected_update_does_not_evaluate_conditions,
+               replay: :replay_rejected_update_does_not_evaluate_conditions do
     execute_workflow(ConditionEvaluationWorkflow) do |handle|
       evaluations = handle.query(ConditionEvaluationWorkflow.condition_evaluations)
 
@@ -461,7 +462,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_unfinished_handlers_warn
+  history_test :test_unfinished_handlers_warn, replay: :replay_unfinished_handlers_warn do
     # Canceled workflow shows warning
     _, err = safe_capture_io do
       execute_workflow(UnfinishedHandlersWorkflow, logger: Logger.new($stdout)) do |handle|
@@ -508,7 +509,7 @@ class WorkerWorkflowHandlerTest < Test
                  JSON.parse(trailing_arr) # steep:ignore
   end
 
-  def test_unfinished_handlers_all_finished
+  history_test :test_unfinished_handlers_all_finished, replay: :replay_unfinished_handlers_warn do
     execute_workflow(UnfinishedHandlersWorkflow) do |handle|
       assert handle.query(UnfinishedHandlersWorkflow.all_handlers_finished?)
       handle.signal(UnfinishedHandlersWorkflow.some_signal1)
@@ -562,7 +563,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_and_workflow_completion
+  history_test :test_update_and_workflow_completion, replay: :replay_update_and_workflow_completion do
     # Normal complete, workflow done first
     execute_workflow(UpdateAndWorkflowCompletionWorkflow, :wait, true) do |handle|
       update_handle = handle.start_update(
@@ -628,7 +629,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_info
+  history_test :test_update_info, replay: :replay_update_info do
     out, = safe_capture_io do
       execute_workflow(UpdateInfoWorkflow, logger: Logger.new($stdout)) do |handle|
         update1 = handle.start_update(
@@ -676,7 +677,7 @@ class WorkerWorkflowHandlerTest < Test
 
   exclude_from_cloud :requires_local_server,
                      'Requires local server metrics and update-related dynamic configuration.'
-  def test_retry_start_update
+  history_test :test_retry_start_update, replay: :replay_retry_start_update do
     # This test confirms that the UpdateWorkflowExecution call occurs multiple times if it hasn't reached accepted. We
     # check this via metrics.
     buffer = Temporalio::Runtime::MetricBuffer.new(10_000)
@@ -758,7 +759,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_with_start_simple
+  history_test :test_update_with_start_simple, replay: :replay_update_with_start_simple do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -817,7 +818,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_with_start_update_failure
+  history_test :test_update_with_start_update_failure, replay: :replay_update_with_start_simple do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -840,7 +841,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_with_start_validator_rejection
+  history_test :test_update_with_start_validator_rejection, replay: :replay_update_with_start_simple do
     worker = Temporalio::Worker.new(
       client: env.client,
       task_queue: "tq-#{SecureRandom.uuid}",
@@ -864,7 +865,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_with_start_cancel
+  history_test :test_update_with_start_cancel, replay: :replay_update_with_start_simple do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -902,7 +903,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_with_start_start_fail
+  history_test :test_update_with_start_start_fail, replay: :replay_update_with_start_simple do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -932,7 +933,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_update_with_start_user_metadata
+  history_test :test_update_with_start_user_metadata, replay: :replay_update_with_start_simple do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -976,7 +977,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_signal_with_start
+  history_test :test_signal_with_start, replay: :replay_signal_with_start do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -1019,7 +1020,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_signal_with_start_user_metadata
+  history_test :test_signal_with_start_user_metadata, replay: :replay_signal_with_start do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -1064,7 +1065,7 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  def test_handler_name_reuse
+  history_test :test_handler_name_reuse, replay: :replay_handler_name_reuse do
     execute_workflow(HandlerNameReuseWorkflow) do |handle|
       assert_equal 'query-done', handle.query(HandlerNameReuseWorkflow.foo_query)
       assert_equal 'update-done', handle.execute_update(HandlerNameReuseWorkflow.foo_update)
@@ -1072,4 +1073,89 @@ class WorkerWorkflowHandlerTest < Test
       assert_equal 'signal-done', handle.result
     end
   end
+
+  def self.replay_simple
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SimpleWorkflow]
+    )
+  end
+
+  def self.replay_manual_definition
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ManualDefinitionWorkflow]
+    )
+  end
+
+  def self.replay_custom_name
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [CustomNameWorkflow]
+    )
+  end
+
+  def self.replay_arguments
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ArgumentsWorkflow]
+    )
+  end
+
+  def self.replay_dynamic
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [DynamicWorkflow]
+    )
+  end
+
+  def self.replay_update_validator
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [UpdateValidatorWorkflow]
+    )
+  end
+
+  def self.replay_rejected_update_does_not_evaluate_conditions
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ConditionEvaluationWorkflow]
+    )
+  end
+
+  def self.replay_unfinished_handlers_warn
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [UnfinishedHandlersWorkflow]
+    )
+  end
+
+  def self.replay_update_and_workflow_completion
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [UpdateAndWorkflowCompletionWorkflow]
+    )
+  end
+
+  def self.replay_update_info
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [UpdateInfoWorkflow]
+    )
+  end
+
+  def self.replay_retry_start_update
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [RetryStartUpdateWorkflow]
+    )
+  end
+
+  def self.replay_update_with_start_simple
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [UpdateWithStartWorkflow]
+    )
+  end
+
+  def self.replay_signal_with_start
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SignalWithStartWorkflow]
+    )
+  end
+
+  def self.replay_handler_name_reuse
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [HandlerNameReuseWorkflow]
+    )
+  end
+
 end

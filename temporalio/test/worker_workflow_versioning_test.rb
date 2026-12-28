@@ -441,7 +441,8 @@ class WorkerWorkflowVersioningTest < Test
     assert_includes error.message, 'must specify a versioning behavior'
   end
 
-  def test_workflows_can_use_default_versioning_behavior
+  history_test :test_workflows_can_use_default_versioning_behavior,
+               replay: :replay_workflows_can_use_default_versioning_behavior do
     deployment_name = "deployment-default-versioning-#{SecureRandom.uuid}"
     worker_v1 = Temporalio::WorkerDeploymentVersion.new(
       deployment_name: deployment_name, build_id: '1.0'
@@ -482,7 +483,7 @@ class WorkerWorkflowVersioningTest < Test
     end
   end
 
-  def test_default_build_id
+  history_test :test_default_build_id, replay: :replay_workflows_can_use_default_versioning_behavior do
     worker = Temporalio::Worker.new(
       client: env.client,
       task_queue: "tq-#{SecureRandom.uuid}",
@@ -507,7 +508,8 @@ class WorkerWorkflowVersioningTest < Test
     end
   end
 
-  def test_deployment_options_without_versioning
+  history_test :test_deployment_options_without_versioning,
+               replay: :replay_workflows_can_use_default_versioning_behavior do
     build_id = 'my-custom-build-id-1.0'
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -599,7 +601,7 @@ class WorkerWorkflowVersioningTest < Test
     )
   end
 
-  def test_workflows_can_use_versioning_override
+  history_test :test_workflows_can_use_versioning_override, replay: :replay_workflows_can_use_versioning_override do
     # Test that versioning override works when starting a workflow
     deployment_name = "deployment-versioning-override-#{SecureRandom.uuid}"
     worker_v1 = Temporalio::WorkerDeploymentVersion.new(
@@ -689,19 +691,23 @@ class WorkerWorkflowVersioningTest < Test
     workflow_versioning_behavior Temporalio::VersioningBehavior::PINNED
   end
 
-  def test_child_workflow_without_versioning_override
+  history_test :test_child_workflow_without_versioning_override,
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test(nil, use_execute: true)
   end
 
-  def test_child_workflow_pinned_versioning_override
+  history_test :test_child_workflow_pinned_versioning_override,
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test('pinned', use_execute: false)
   end
 
-  def test_child_workflow_auto_upgrade_versioning_override
+  history_test :test_child_workflow_auto_upgrade_versioning_override,
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test('auto_upgrade', use_execute: true)
   end
 
-  def test_child_workflow_one_time_versioning_override
+  history_test :test_child_workflow_one_time_versioning_override,
+               replay: :replay_child_workflow_without_versioning_override do
     run_child_workflow_versioning_override_test('one_time', use_execute: false)
   end
 
@@ -1018,4 +1024,23 @@ class WorkerWorkflowVersioningTest < Test
       assert false, 'RPC error during routing config check'
     end
   end
+
+  def self.replay_workflows_can_use_default_versioning_behavior
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NoVersioningAnnotationWorkflow]
+    )
+  end
+
+  def self.replay_workflows_can_use_versioning_override
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [DeploymentVersioningWorkflowV1AutoUpgrade]
+    )
+  end
+
+  def self.replay_child_workflow_without_versioning_override
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ChildVersioningOverrideWorkflow, AutoUpgradeVersionedChildWorkflow, PinnedVersionedChildWorkflow]
+    )
+  end
+
 end

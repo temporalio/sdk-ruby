@@ -208,7 +208,8 @@ class WorkerTest < Test
     end
   end
 
-  def test_can_run_with_autoscaling_poller_behavior
+  history_test :test_can_run_with_autoscaling_poller_behavior,
+               replay: :replay_can_run_with_autoscaling_poller_behavior do
     prom_addr = "127.0.0.1:#{find_free_port}"
     runtime = Temporalio::Runtime.new(
       telemetry: Temporalio::Runtime::TelemetryOptions.new(
@@ -311,7 +312,7 @@ class WorkerTest < Test
     end
   end
 
-  def test_custom_slot_supplier_simple
+  history_test :test_custom_slot_supplier_simple, replay: :replay_custom_slot_supplier_simple do
     supplier = TrackingSlotSupplier.new
     execute_workflow(
       SlotSupplierWorkflow,
@@ -406,7 +407,7 @@ class WorkerTest < Test
     end
   end
 
-  def test_custom_slot_supplier_blocking
+  history_test :test_custom_slot_supplier_blocking, replay: :replay_custom_slot_supplier_blocking do
     supplier = BlockingSlotSupplier.new
     waiting_contexts = execute_workflow(
       BlockingSlotSupplierWorkflow,
@@ -480,7 +481,7 @@ class WorkerTest < Test
     end
   end
 
-  def test_custom_slot_supplier_raising
+  history_test :test_custom_slot_supplier_raising, replay: :replay_custom_slot_supplier_raising do
     supplier = RaisingSlotSupplier.new
     assert_equal 'done', execute_workflow(
       SlotSupplierRaisingWorkflow,
@@ -491,4 +492,29 @@ class WorkerTest < Test
       )
     )
   end
+
+  def self.replay_can_run_with_autoscaling_poller_behavior
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [WaitOnSignalWorkflow]
+    )
+  end
+
+  def self.replay_custom_slot_supplier_simple
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SlotSupplierWorkflow]
+    )
+  end
+
+  def self.replay_custom_slot_supplier_blocking
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [BlockingSlotSupplierWorkflow]
+    )
+  end
+
+  def self.replay_custom_slot_supplier_raising
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SlotSupplierRaisingWorkflow]
+    )
+  end
+
 end

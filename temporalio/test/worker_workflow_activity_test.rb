@@ -43,7 +43,7 @@ class WorkerWorkflowActivityTest < Test
     end
   end
 
-  def test_simple
+  history_test :test_simple, replay: :replay_simple do
     assert_equal 'from activity: remote',
                  execute_workflow(SimpleWorkflow, :remote, activities: [SimpleActivity])
     assert_equal 'from activity: remote',
@@ -70,7 +70,7 @@ class WorkerWorkflowActivityTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'The Go kitchen-sink worker does not receive Cloud TLS configuration.'
-  def test_activity_without_result_from_go_sdk
+  history_test :test_activity_without_result_from_go_sdk, replay: :replay_activity_without_result_from_go_sdk do
     env.with_kitchen_sink_worker do |activity_task_queue|
       execute_workflow(GoNoResultActivityWorkflow, activity_task_queue) do |handle|
         assert_nil assert_eventually_complete(handle:)
@@ -94,7 +94,7 @@ class WorkerWorkflowActivityTest < Test
     end
   end
 
-  def test_failure
+  history_test :test_failure, replay: :replay_failure do
     # Most activity failure testing is already part of activity tests, this is just for checking it's propagated
 
     err = assert_raises(Temporalio::Error::WorkflowFailedError) do
@@ -199,7 +199,7 @@ class WorkerWorkflowActivityTest < Test
     end
   end
 
-  def test_cancellation
+  history_test :test_cancellation, replay: :replay_cancellation do
     [true, false].each do |local|
       # Try cancel
       # TODO(cretz): This is not working for local because worker shutdown hangs when local activity completes after
@@ -278,7 +278,7 @@ class WorkerWorkflowActivityTest < Test
     end
   end
 
-  def test_local_backoff
+  history_test :test_local_backoff, replay: :replay_local_backoff do
     execute_workflow(LocalBackoffWorkflow, activities: [LocalBackoffActivity]) do |handle|
       assert_equal 'done', handle.result
       history = handle.fetch_history
@@ -339,7 +339,7 @@ class WorkerWorkflowActivityTest < Test
 
   exclude_from_cloud :requires_cloud_provisioning,
                      'Requires Activity pause and reset APIs that are not enabled in Cloud CI.'
-  def test_cancellation_pause
+  history_test :test_cancellation_pause, replay: :replay_cancellation_pause do
     # Swallow
     queue = Queue.new
     execute_workflow(
@@ -396,7 +396,7 @@ class WorkerWorkflowActivityTest < Test
 
   exclude_from_cloud :requires_cloud_provisioning,
                      'Requires Activity pause and reset APIs that are not enabled in Cloud CI.'
-  def test_cancellation_reset
+  history_test :test_cancellation_reset, replay: :replay_cancellation_pause do
     queue = Queue.new
     execute_workflow(
       CancellationDetailsWorkflow, true,
@@ -420,7 +420,7 @@ class WorkerWorkflowActivityTest < Test
     end
   end
 
-  def test_activity_summary
+  history_test :test_activity_summary, replay: :replay_simple do
     data_converter = Temporalio::Converters::DataConverter.default
     execute_workflow(SimpleWorkflow, :remote_with_summary, activities: [SimpleActivity]) do |handle|
       handle.result
@@ -432,7 +432,7 @@ class WorkerWorkflowActivityTest < Test
     end
   end
 
-  def test_local_activity_summary
+  history_test :test_local_activity_summary, replay: :replay_simple do
     data_converter = Temporalio::Converters::DataConverter.default
     execute_workflow(SimpleWorkflow, :local_with_summary, activities: [SimpleActivity]) do |handle|
       handle.result
@@ -446,4 +446,41 @@ class WorkerWorkflowActivityTest < Test
       assert_nil activity_events.first.user_metadata.details
     end
   end
+
+  def self.replay_simple
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SimpleWorkflow]
+    )
+  end
+
+  def self.replay_activity_without_result_from_go_sdk
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [GoNoResultActivityWorkflow]
+    )
+  end
+
+  def self.replay_failure
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [FailureWorkflow]
+    )
+  end
+
+  def self.replay_cancellation
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [CancellationWorkflow]
+    )
+  end
+
+  def self.replay_local_backoff
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [LocalBackoffWorkflow]
+    )
+  end
+
+  def self.replay_cancellation_pause
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [CancellationDetailsWorkflow]
+    )
+  end
+
 end

@@ -67,7 +67,8 @@ class ActivityInfoStandaloneTest < Test
     assert_equal env.client.namespace, captured[:namespace]
   end
 
-  def test_info_workflow_scheduled_fields_set_correctly
+  history_test :test_info_workflow_scheduled_fields_set_correctly,
+               replay: :replay_info_workflow_scheduled_fields_set_correctly do
     drain_captures
     task_queue = "saa-tq-#{SecureRandom.uuid}"
     worker = Temporalio::Worker.new(
@@ -95,4 +96,11 @@ class ActivityInfoStandaloneTest < Test
     assert_equal env.client.namespace, captured[:workflow_namespace],
                  'workflow-scheduled activity should have workflow_namespace equal to namespace'
   end
+
+  def self.replay_info_workflow_scheduled_fields_set_correctly
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [CallActivityWorkflow]
+    )
+  end
+
 end
