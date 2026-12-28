@@ -121,11 +121,20 @@ module Temporalio
                   raise ArgumentError, 'Expected proto search attribute'
                 end
 
-                SearchAttributes.new(proto.indexed_fields.map do |key_name, payload| # rubocop:disable Style/MapToHash
-                  key = Key.new(key_name, IndexedValueType::PROTO_VALUES[payload.metadata['type']])
+                attrs_hash = proto.indexed_fields.each_with_object({}) do |(key_name, payload), hash|
+                  type = IndexedValueType::PROTO_VALUES[payload.metadata['type']]
+                  key = Key.new(key_name, type)
                   value = _value_from_payload(payload)
-                  [key, value]
-                end.to_h)
+                  # Older SDKs may encode non-KeywordList search attributes as single-element arrays.
+                  if type != IndexedValueType::KEYWORD_LIST && value.is_a?(Array)
+                    next unless value.length == 1
+
+                    value = value.first
+                    value = Time.iso8601(value) if type == IndexedValueType::TIME && value.is_a?(String)
+                  end
+                  hash[key] = value
+                end
+                SearchAttributes.new(attrs_hash)
               else
                 SearchAttributes.new
               end
@@ -137,7 +146,9 @@ module Temporalio
     def self._value_from_payload(payload)
       value = Converters::PayloadConverter.default.from_payload(payload)
       # Time needs to be converted
-      value = Time.iso8601(value) if payload.metadata['type'] == 'DateTime' && value.is_a?(String)
+      if IndexedValueType::PROTO_VALUES[payload.metadata['type']] == IndexedValueType::TIME && value.is_a?(String)
+        value = Time.iso8601(value)
+      end
       value
     end
 
