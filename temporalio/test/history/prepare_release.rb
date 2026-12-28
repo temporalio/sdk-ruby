@@ -9,7 +9,8 @@ module HistoryCorpus
     def self.run(tag, destination)
       release = HistoryCorpus.git('rev-parse', "#{tag}^{commit}")
       version = tag.delete_prefix('v')
-      paths = Dir.glob(File.join(File.dirname(__FILE__), '*.rb')).map { |path| path.delete_prefix("#{ROOT}/") }
+      directory = File.expand_path(File.dirname(__FILE__))
+      paths = Dir.glob(File.join(directory, '*.rb')).map { |path| path.delete_prefix("#{ROOT}/") }
       Dir.mktmpdir('ruby-history-index-') do |tmp|
         env = { 'GIT_INDEX_FILE' => File.join(tmp, 'index') }
         system(env, 'git', '-C', ROOT, 'read-tree', release) || raise('Cannot read release tree')
