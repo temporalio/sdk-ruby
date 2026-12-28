@@ -9,7 +9,7 @@ module HistoryCorpus
     def self.run(tag, destination)
       release = HistoryCorpus.git('rev-parse', "#{tag}^{commit}")
       version = tag.delete_prefix('v')
-      directory = File.expand_path(File.dirname(__FILE__))
+      directory = __dir__ || raise('Cannot locate collection plumbing source')
       paths = Dir.glob(File.join(directory, '*.rb')).map { |path| path.delete_prefix("#{ROOT}/") }
       Dir.mktmpdir('ruby-history-index-') do |tmp|
         env = { 'GIT_INDEX_FILE' => File.join(tmp, 'index') }
