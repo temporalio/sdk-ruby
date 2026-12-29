@@ -143,7 +143,7 @@ jobs:
         id: history
         run: |
           set -euo pipefail
-          corpus="$(ruby temporalio/test/history/approved.rb pin .github/history-corpus.json)"
+          corpus="$(ruby temporalio/test/history/approved.rb pin .github/history-corpus-revision)"
           comparator="$(ruby .github/scripts/history_release.rb comparator-ref)"
           echo "corpus=$corpus" >> "$GITHUB_OUTPUT"
           echo "comparator=$comparator" >> "$GITHUB_OUTPUT"

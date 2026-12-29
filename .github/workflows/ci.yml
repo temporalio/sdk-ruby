@@ -136,7 +136,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sha="$(ruby temporalio/test/history/approved.rb pin .github/history-corpus.json)"
+          sha="$(ruby temporalio/test/history/approved.rb pin .github/history-corpus-revision)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-tools
       - name: Build SDK under test

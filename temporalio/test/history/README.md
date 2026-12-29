@@ -192,7 +192,7 @@ approved snapshot pinning are separate, reviewed operations.
 
 The independent `history-replay` job builds the SDK checkout and replays only
 the trusted `temporalio/sdk-history-corpus` revision in
-`.github/history-corpus.json`. It does not start a server or export histories.
+`.github/history-corpus-revision`. It does not start a server or export histories.
 An empty or moving pin fails closed. First import the reviewed Ruby corpus and
 publish its exact recorded SDK source refs, then fill the immutable corpus SHA;
 the SDK CI change cannot become green before that sequencing is complete.
@@ -229,7 +229,7 @@ change pins. The output is a review artifact, not automatic approval.
 
 Two immutable pins must be configured before enabling a successful run:
 
-1. `.github/history-corpus.json`: the actual **merged approved corpus commit**,
+1. `.github/history-corpus-revision`: the actual **merged approved corpus commit**,
    never a PR head or a local stand-in.
 2. `.github/history-comparator.json`: a real public SDK Core commit containing
    the shared `core-history` executable and a buildable locked dependency graph.

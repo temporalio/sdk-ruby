@@ -7,14 +7,10 @@ module HistoryCorpus
     SDK_REPOSITORY = 'https://github.com/temporalio/sdk-ruby.git'
 
     def self.pin(path)
-      value = JSON.parse(File.binread(path))
-      unless value.fetch('repository') == 'temporalio/sdk-history-corpus' &&
-             value.fetch('revision').is_a?(String) && /\A[0-9a-f]{40}\z/.match?(value.fetch('revision')) &&
-             value.fetch('language_directory') == 'ruby'
-        raise 'Import Ruby corpus first, then pin its immutable 40-character commit SHA; no moving refs or empty pins'
-      end
+      revision = File.binread(path).strip
+      raise "#{path} must contain a full reviewed corpus commit SHA" unless /\A[0-9a-f]{40}\z/.match?(revision)
 
-      value
+      revision
     end
 
     def self.check(directory)
@@ -137,12 +133,12 @@ if $PROGRAM_NAME == __FILE__
 
   case command
   when 'pin'
-    puts HistoryCorpus::Approved.pin(path).fetch('revision')
+    puts HistoryCorpus::Approved.pin(path)
   when 'check'
     puts "#{HistoryCorpus::Approved.check(path).fetch('case_count')} approved Ruby histories verified"
   when 'fetch-sources'
     HistoryCorpus::Approved.fetch_sources(path, repository: repository || HistoryCorpus::ROOT)
   else
-    abort 'Usage: ruby test/history/approved.rb pin PIN_JSON | check CORPUS | fetch-sources CORPUS [SDK_REPOSITORY]'
+    abort 'Usage: ruby test/history/approved.rb pin PIN_FILE | check CORPUS | fetch-sources CORPUS [SDK_REPOSITORY]'
   end
 end

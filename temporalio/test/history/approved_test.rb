@@ -28,17 +28,15 @@ class HistoryApprovedTest < Test
     end
   end
 
-  def test_pin_is_immutable_and_fail_closed_until_corpus_import
+  def test_pin_requires_a_full_commit_sha
     Dir.mktmpdir do |directory|
-      path = File.join(directory, 'pin.json')
-      [nil, 'main', 'v1', '0' * 39].each do |revision|
-        File.write(path, JSON.generate('repository' => 'temporalio/sdk-history-corpus',
-                                       'revision' => revision, 'language_directory' => 'ruby'))
+      path = File.join(directory, 'history-corpus-revision')
+      ['', 'main', 'v1', '0' * 39].each do |revision|
+        File.write(path, "#{revision}\n")
         assert_raises(RuntimeError) { HistoryCorpus::Approved.pin(path) }
       end
-      File.write(path, JSON.generate('repository' => 'temporalio/sdk-history-corpus',
-                                     'revision' => 'a' * 40, 'language_directory' => 'ruby'))
-      assert_equal 'a' * 40, HistoryCorpus::Approved.pin(path).fetch('revision')
+      File.write(path, "#{'a' * 40}\n")
+      assert_equal 'a' * 40, HistoryCorpus::Approved.pin(path)
     end
   end
 
