@@ -8,6 +8,13 @@ require 'rbconfig'
 module HistoryCorpus
   # Release artifacts, not checkout lib/, are the SDK under test on this path.
   module Release
+    def self.clean_revision(repository: ROOT)
+      changed = HistoryCorpus.git('status', '--porcelain', '--untracked-files=no', repository:)
+      raise "Commit checkout changes before capture:\n#{changed}" unless changed.empty?
+
+      HistoryCorpus.git('rev-parse', 'HEAD', repository:)
+    end
+
     def self.write(path, value)
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, "#{JSON.pretty_generate(value)}\n")

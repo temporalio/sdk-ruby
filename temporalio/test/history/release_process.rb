@@ -85,9 +85,7 @@ module HistoryRelease
 
   def self.run(baseline:, work:, version:, revision:, core_history:, installation:)
     raise 'Release work directory must not exist' if File.exist?(work)
-    raise 'Release SHA must be the clean checkout HEAD' unless
-      HistoryCorpus.git('rev-parse', 'HEAD', repository: ROOT) == revision &&
-      HistoryCorpus.git('status', '--porcelain', '--untracked-files=no', repository: ROOT).empty?
+    raise 'Release SHA must be the clean checkout HEAD' unless HistoryCorpus::Release.clean_revision == revision
 
     FileUtils.mkdir_p(work)
     created = true

@@ -19,6 +19,9 @@ fiber parameter instances. The PR path loads the checkout Ruby SDK and its built
 bridge; release collection loads the verified installed gem. Both verify the actual
 native runtime and preserve every fresh variant until strict replay completes.
 Checkout revision and released SDK revision remain separate identities.
+Both use the release preflight's tracked-file clean-HEAD check; the existing scoped
+source-archive check also rejects untracked test/configuration files. Untracked
+installed dependencies and build products outside those source inputs are allowed.
 
 Each selected test must run and pass without skips. Its capture report must match
 the exact set of retained histories. Empty captures, missing/duplicate reports,

@@ -40,6 +40,36 @@ class HistoryFreshTest < Test
     end
   end
 
+  def test_shared_clean_revision_allows_dependencies_but_scoped_source_guard_rejects_new_tests
+    Dir.mktmpdir do |directory|
+      _, error, status = Open3.capture3('git', 'init', '--quiet', directory)
+      assert status.success?, error
+      corpus = File.join(directory, 'temporalio/test/history/corpus.rb')
+      FileUtils.mkdir_p(File.dirname(corpus))
+      FileUtils.cp(File.join(HistoryCorpus::ROOT, 'temporalio/test/history/corpus.rb'), corpus)
+      HistoryCorpus.git('add', '.', repository: directory)
+      HistoryCorpus.git('-c', 'user.name=History Fixture', '-c', 'user.email=fixture@example.invalid',
+                        'commit', '--quiet', '-m', 'Fixture source', repository: directory)
+      revision = HistoryCorpus::Release.clean_revision(repository: directory)
+      cache = File.join(directory, 'temporalio/vendor/bundle/ruby/gems/dependency/lib')
+      source = File.join(directory, 'temporalio/test/new_history_test.rb')
+      FileUtils.mkdir_p(cache)
+      File.write(File.join(cache, 'dependency.rb'), '# Installed by setup-ruby bundler-cache')
+      assert_equal revision, HistoryCorpus::Release.clean_revision(repository: directory)
+      environment = { 'TEMPORAL_HISTORY_REPOSITORY' => directory, 'TEMPORAL_HISTORY_SOURCE_REVISION' => revision }
+      command = [RbConfig.ruby, '-r', corpus, '-e', 'HistoryCorpus.source_revision']
+      _, error, status = Open3.capture3(environment, *command)
+      assert status.success?, error
+      File.write(source, '# New source must still be committed before capture')
+      _, error, status = Open3.capture3(environment, *command)
+      refute status.success?
+      assert_includes error, 'Source archive contains unrecorded files'
+      File.write(corpus, '# Tracked source edit must also be committed')
+      error = assert_raises(RuntimeError) { HistoryCorpus::Release.clean_revision(repository: directory) }
+      assert_includes error.message, 'temporalio/test/history/corpus.rb'
+    end
+  end
+
   def test_empty_and_unexpectedly_missing_producers_fail_closed
     with_capture do |work, path, _, report|
       FileUtils.rm_rf(path)

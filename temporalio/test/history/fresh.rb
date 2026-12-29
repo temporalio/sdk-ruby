@@ -117,12 +117,9 @@ module HistoryCorpus
 
     def self.checkout(work)
       raise 'Fresh work directory must not exist' if File.exist?(work)
-      unless HistoryCorpus.git('status', '--porcelain', '--untracked-files=all', repository: ROOT).empty?
-        raise 'Commit checkout changes before fresh capture'
-      end
 
+      revision = Release.clean_revision
       require 'temporalio/version'
-      revision = HistoryCorpus.git('rev-parse', 'HEAD', repository: ROOT)
       FileUtils.mkdir_p(work)
       Release.write(File.join(work, 'source.json'),
                     { 'sdk_version' => Temporalio::VERSION, 'source_revision' => revision })

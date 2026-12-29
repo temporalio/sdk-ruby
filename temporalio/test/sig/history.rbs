@@ -104,6 +104,7 @@ module HistoryCorpus
     def self.plan: (String directory, core_history: String, receipts: String, ?against: String?, ?against_receipts: String?, ?repository: String) -> object
   end
   module Release
+    def self.clean_revision: (?repository: String) -> String
     def self.write: (String path, untyped value) -> void
     def self.seal: (String work) -> object
     def self.verify_capture: (String work, object summary) -> Array[String]
