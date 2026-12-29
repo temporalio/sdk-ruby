@@ -23,7 +23,7 @@ group :development do
   gem 'rake'
   gem 'rake-compiler'
   gem 'rbi'
-  gem 'rbs', '~> 4.2'
+  gem 'rbs', '~> 4.3'
   gem 'rb_sys', '~> 0.9'
   gem 'rdoc'
   gem 'rubocop'
@@ -31,6 +31,6 @@ group :development do
   gem 'semantic_logger'
   gem 'sorbet-runtime'
   gem 'sqlite3'
-  gem 'steep', '~> 2.1'
+  gem 'steep', '~> 2.2'
   gem 'yard'
 end
