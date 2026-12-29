@@ -1,6 +1,5 @@
 {
   "repository": "temporalio/sdk-history-corpus",
-  "revision": null,
-  "language_directory": "ruby",
-  "sequencing": "Import the reviewed Ruby corpus first, then replace null with its immutable 40-character commit SHA."
+  "revision": "f7852b2c2513eafaa719f919282be8f4fc78daef",
+  "language_directory": "ruby"
 }
