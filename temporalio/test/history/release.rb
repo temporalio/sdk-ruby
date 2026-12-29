@@ -91,9 +91,13 @@ module HistoryCorpus
         'TEMPORAL_TEST_HISTORY_DIR' => nil, 'TEMPORAL_HISTORY_REPLAY_STRICT' => '1',
         'TEMPORAL_HISTORY_REPLAY_SDK_VERSION' => version, 'TEMPORAL_HISTORY_REPLAY_REPORT' => report
       )
+      command = [RbConfig.ruby]
+      if (checkout = environment['TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT'])
+        command.push('-I', File.join(checkout, 'temporalio/lib'))
+      end
+      command.push(File.join(File.dirname(__FILE__), 'replay.rb'), directory, repository)
       File.open("#{output}.log", 'w') do |log|
-        unless system(env, RbConfig.ruby, File.join(File.dirname(__FILE__), 'replay.rb'),
-                      directory, repository, out: log, err: log)
+        unless system(env, *command, out: log, err: log)
           raise "Strict replay failed: #{output}.{json,log}; no candidate may be published"
         end
       end

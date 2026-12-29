@@ -937,7 +937,9 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  history_test :test_update_with_start_cancel, replay: :replay_update_with_start_simple do
+  history_test :test_update_with_start_cancel,
+               replay: :replay_update_with_start_simple, produces_history: false,
+               reason: 'Cancels RPC without waiting for a completed workflow task' do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -975,7 +977,9 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  history_test :test_update_with_start_start_fail, replay: :replay_update_with_start_simple do
+  history_test :test_update_with_start_start_fail,
+               replay: :replay_update_with_start_simple, produces_history: false,
+               reason: 'Asserts start rejection without awaiting task completion' do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,
@@ -1098,7 +1102,9 @@ class WorkerWorkflowHandlerTest < Test
     end
   end
 
-  history_test :test_signal_with_start_user_metadata, replay: :replay_signal_with_start do
+  history_test :test_signal_with_start_user_metadata,
+               replay: :replay_signal_with_start, produces_history: false,
+               reason: 'Describes metadata without awaiting task completion' do
     # Run worker
     worker = Temporalio::Worker.new(
       client: env.client,

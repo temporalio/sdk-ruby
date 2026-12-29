@@ -1,8 +1,8 @@
 module HistoryTests
-  type recipe = { owner: Class, name: String, replay: Symbol, file: String }
+  type recipe = { owner: Class, name: String, replay: Symbol, file: String, produces_history: bool, reason: String? }
 
   module ClassMethods : Class
-    def history_test: (String | Symbol name, replay: Symbol) ?{ () [self: top] -> untyped } -> Symbol
+    def history_test: (String | Symbol name, replay: Symbol, ?produces_history: bool, ?reason: String?) ?{ () [self: top] -> untyped } -> Symbol
     def history_recipe: (String | Symbol name) -> recipe?
   end
 
@@ -17,7 +17,7 @@ module HistoryTests
 end
 
 class Test
-  def self.history_test: (String | Symbol name, replay: Symbol) ?{ () [self: instance] -> untyped } -> Symbol
+  def self.history_test: (String | Symbol name, replay: Symbol, ?produces_history: bool, ?reason: String?) ?{ () [self: instance] -> untyped } -> Symbol
   def self.history_recipe: (String | Symbol name) -> HistoryTests::recipe?
 end
 
@@ -109,7 +109,7 @@ module HistoryCorpus
     def self.verify_capture: (String work, object summary) -> Array[String]
     def self.cases: (String directory) -> Array[String]
     def self.receipts: (String directory, String report_path) -> Array[object]
-    def self.replay: (String directory, output: String, version: String, environment: Hash[String, String?], ?repository: String) -> Array[object]
+    def self.replay: (String directory, output: String, version: String?, environment: Hash[String, String?], ?repository: String) -> Array[object]
     def self.validate_fresh: (String directory, version: String, revision: String, release_revision: String) -> Array[String]
     def self.stage: (baseline: String, fresh: String, output: String, version: String, revision: String, release_revision: String, source_ref: String, fresh_report: String?, baseline_report: String, core_history: String, ?repository: String) -> object
   end

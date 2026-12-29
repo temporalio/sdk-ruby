@@ -177,6 +177,7 @@ module HistoryCorpus
             'source_revision' => HistoryCorpus.revision,
             'runtime' => {
               'ruby' => RUBY_DESCRIPTION,
+              'sdk_checkout_revision' => ENV.fetch('TEMPORAL_HISTORY_SDK_CHECKOUT_REVISION', nil),
               'gems' => Gem.loaded_specs.sort.to_h.transform_values { |spec| spec.version.to_s },
               'sdk_path' => $LOADED_FEATURES.find { |path| path.end_with?('/temporalio/client.rb') },
               'native_path' => $LOADED_FEATURES.find { |path| path.match?(/temporalio_bridge\.(bundle|so)\z/) },

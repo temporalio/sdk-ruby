@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'fresh'
+
 require 'optparse'
 require 'rubygems/package'
 require_relative 'release'
@@ -113,58 +115,10 @@ module HistoryRelease
     HistoryCorpus::Release.write(File.join(work, 'source.json'), metadata)
     FileUtils.cp(File.join(installation, 'installation.json'), work)
     HistoryCorpus::Release.replay(baseline, output: File.join(work, 'baseline-replay'), version:, environment:)
-    go_source = File.join(ROOT, 'temporalio/test/golangworker')
-    binary = File.join(work, 'golangworker')
-    go_env = {
-      'GOTOOLCHAIN' => 'local', 'GOCACHE' => File.join(work, 'go-cache'),
-      'GOMODCACHE' => File.join(work, 'go-modcache')
-    }
-    system(go_env, 'go', 'build', '-mod=readonly', '-trimpath', '-o', binary, '.', chdir: go_source) ||
-      raise('Original Go fixture build failed')
-    toolchain, error, status = Open3.capture3('go', 'version')
-    raise error unless status.success?
-
-    fixture = {
-      'binary_sha256' => Digest::SHA256.file(binary).hexdigest,
-      'source_sha256' => %w[main.go go.mod go.sum].to_h do |name|
-        [name, Digest::SHA256.file(File.join(go_source, name)).hexdigest]
-      end,
-      'toolchain' => toolchain.strip
-    }
-    HistoryCorpus::Release.write(File.join(work, 'go-provenance.json'), fixture)
-    fresh = File.join(work, 'fresh')
-    FileUtils.mkdir_p(fresh)
-    capture_env = environment.merge(
-      'TEMPORAL_TEST_HISTORY_DIR' => fresh, 'TEMPORAL_HISTORY_REPOSITORY' => ROOT,
-      'TEMPORAL_HISTORY_SOURCE_METADATA' => File.join(work, 'source.json'),
-      'TEMPORAL_HISTORY_INVENTORY' => File.join(work, 'inventory.json'),
-      'TEMPORAL_TEST_KITCHEN_SINK_PATH' => binary,
-      'TEMPORAL_TEST_KITCHEN_SINK_PROVENANCE' => File.join(work, 'go-provenance.json')
+    capture = HistoryCorpus::Fresh.run(
+      work:, version:, revision:, environment:, package_sha256: installed.fetch('sdk_package_sha256')
     )
-    command = [RbConfig.ruby, File.join(ROOT, 'temporalio/test/history/release_test.rb'),
-               version, ROOT, '--history-only', '--verbose']
-    File.open(File.join(work, 'capture.log'), 'w') do |log|
-      system(capture_env, *command, out: log, err: log, chdir: File.join(ROOT, 'temporalio')) ||
-        raise('Full eligible capture failed; inspect capture.log; no narrowed selection or exceptions')
-    end
-    inventory = JSON.parse(File.binread(File.join(work, 'inventory.json')))
-    result = File.read(File.join(work, 'capture.log')).scan(
-      /^(\d+) runs, (\d+) assertions, 0 failures, 0 errors, 0 skips$/
-    ).last
-    unless result && result.first.to_i == inventory.fetch('selected_test_instances').size && result.first.to_i.positive?
-      raise 'Full eligible test selection did not complete cleanly'
-    end
-
-    paths = HistoryCorpus::Release.validate_fresh(fresh, version:, revision:, release_revision: revision)
-    paths.each do |path|
-      manifest = JSON.parse(File.binread(path))
-      unless manifest.fetch('runtime').fetch('sdk_package_sha256') == installed.fetch('sdk_package_sha256')
-        raise 'Capture did not use the verified release artifact'
-      end
-    end
-    unless paths.empty?
-      HistoryCorpus::Release.replay(fresh, output: File.join(work, 'fresh-replay'), version:, environment:)
-    end
+    fresh = File.join(work, 'fresh')
     staged = File.join(work, 'candidate')
     HistoryCorpus::Release.stage(
       baseline:, fresh:, output: staged, version:, revision:, release_revision: revision,
@@ -177,7 +131,7 @@ module HistoryRelease
     summary_path = File.join(staged, 'summary.json')
     summary = JSON.parse(File.binread(summary_path)).merge(
       'exact_staged_replay' => 'passed', 'release_artifact' => installed,
-      'test_instances' => result.first.to_i, 'assertions' => result.last.to_i
+      'test_instances' => capture.fetch('test_instances'), 'assertions' => capture.fetch('assertions')
     )
     HistoryCorpus::Release.write(summary_path, summary)
     HistoryCorpus::Release.seal(work)

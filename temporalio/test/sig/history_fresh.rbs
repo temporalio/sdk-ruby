@@ -1,0 +1,15 @@
+module HistoryTests::Selection
+  def self.install: (String source, history_only: bool) -> void
+end
+
+module HistoryCorpus::Fresh
+  def self.fixture: (String work) -> Hash[String, String]
+  def self.verify: (String work, version: String, revision: String, checkout: bool, ?package_sha256: String?) -> HistoryCorpus::object
+  def self.run: (work: String, version: String, revision: String, environment: Hash[String, String?], ?checkout: bool, ?package_sha256: String?) -> HistoryCorpus::object
+  def self.checkout: (String work) -> void
+end
+
+class HistoryFreshTest < Test
+  def with_capture: () { (String, String, HistoryCorpus::object, HistoryCorpus::object) -> void } -> void
+  def verify_capture: (String work) -> HistoryCorpus::object
+end

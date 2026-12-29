@@ -30,6 +30,18 @@ class HistoryEnrollmentTest < Test
     refute owner.history_recipe(:test_example).key?(:workflows)
   end
 
+  def test_non_producers_need_an_explicit_local_reason
+    owner = temporary_class
+    assert_raises(ArgumentError) do
+      owner.history_test(:test_no_reason, replay: :replay_example, produces_history: false) { nil }
+    end
+    reason = 'Client rejects the start before execution'
+    owner.history_test(:test_non_producer, replay: :replay_example, produces_history: false, reason:) { nil }
+    recipe = owner.history_recipe(:test_non_producer)
+    refute recipe.fetch(:produces_history)
+    assert_equal 'Client rejects the start before execution', recipe.fetch(:reason)
+  end
+
   def test_inheritance_and_ordinary_overrides_do_not_leak_enrollment
     base = temporary_class do
       history_test(:test_example, replay: :replay_codec) { :base }

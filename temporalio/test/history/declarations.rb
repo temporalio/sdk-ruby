@@ -129,7 +129,7 @@ module HistoryTests
           end
         end
         factory = keywords['replay']
-        unless keywords.keys == ['replay'] && factory.is_a?(Prism::SymbolNode) &&
+        unless (keywords.keys - %w[replay produces_history reason]).empty? && factory.is_a?(Prism::SymbolNode) &&
                /\Areplay_[a-z0-9_]+\z/.match?(factory.unescaped)
           raise "History tests must explicitly name a test-owned replay_ factory: #{path}:#{node.location.start_line}"
         end

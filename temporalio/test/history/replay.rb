@@ -44,6 +44,20 @@ module HistoryCorpus
       require 'minitest'
       require 'temporalio/client'
       require 'temporalio/worker/workflow_replayer'
+      if (expected_native = ENV.fetch('TEMPORAL_HISTORY_REPLAY_NATIVE_SHA256', nil))
+        native = $LOADED_FEATURES.find { |path| path.match?(/temporalio_bridge\.(bundle|so)\z/) }
+        unless native && Digest::SHA256.file(native).hexdigest == expected_native
+          raise 'Fresh replay native bridge differs from the capture runtime'
+        end
+      end
+      if (checkout = ENV.fetch('TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT', nil))
+        prefix = "#{File.expand_path(checkout)}/temporalio/lib/"
+        native = $LOADED_FEATURES.find { |path| path.match?(/temporalio_bridge\.(bundle|so)\z/) }
+        ruby_sdk = $LOADED_FEATURES.find { |path| path.end_with?('/temporalio/client.rb') }
+        unless native&.start_with?(prefix) && ruby_sdk&.start_with?(prefix)
+          raise 'Fresh replay must use the checkout Ruby SDK and its built native bridge'
+        end
+      end
       if (expected = ENV.fetch('TEMPORAL_HISTORY_REPLAY_SDK_VERSION', nil))
         spec = Gem.loaded_specs.fetch('temporalio')
         raise 'Release replay requires an installed gem specification' unless spec.is_a?(Gem::Specification)
