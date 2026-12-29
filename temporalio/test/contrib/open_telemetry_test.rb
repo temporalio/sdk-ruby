@@ -651,6 +651,49 @@ module Contrib
       assert_equal exp_root.to_s_indented, act_root.to_s_indented
     end
 
+    def test_update_with_start_headers
+      tracer, = init_tracer_and_exporter
+      # @type var captured_input: untyped
+      captured_input = nil
+      next_interceptor = Class.new(Temporalio::Client::Interceptor::Outbound) do
+        define_method(:start_update_with_start_workflow) do |input|
+          captured_input = input
+          nil
+        end
+      end.new(nil)
+
+      interceptor = Temporalio::Contrib::OpenTelemetry::TracingInterceptor.new(tracer)
+      outbound = interceptor.intercept_client(next_interceptor)
+
+      start_workflow_operation = Temporalio::Client::WithStartWorkflowOperation.new(
+        TestWorkflow, :complete,
+        id: 'wf-update-with-start',
+        task_queue: 'tq-update-with-start',
+        id_conflict_policy: Temporalio::WorkflowIDConflictPolicy::USE_EXISTING
+      )
+      input = Temporalio::Client::Interceptor::StartUpdateWithStartWorkflowInput.new(
+        update_id: 'upd-1',
+        update: 'update',
+        args: [:complete],
+        wait_for_stage: Temporalio::Client::WorkflowUpdateWaitStage::COMPLETED,
+        start_workflow_operation:,
+        arg_hints: nil,
+        result_hint: nil,
+        headers: {},
+        rpc_options: nil
+      )
+
+      tracer.in_span('root') do
+        outbound.start_update_with_start_workflow(input)
+      end
+
+      refute_nil captured_input
+      assert_kind_of Hash, captured_input.headers['_tracer-data']
+      refute_empty captured_input.headers['_tracer-data']
+      assert_equal captured_input.headers['_tracer-data'],
+                   captured_input.start_workflow_operation.options.headers['_tracer-data']
+    end
+
     def test_otel_context_cleared
       traced_wf_trace_id = nil
       traced_act = trace_workflow(:activity_success_return_trace_id) do |handle|

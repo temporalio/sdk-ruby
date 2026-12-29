@@ -148,9 +148,7 @@ module Temporalio
               outbound_input: input
             ) do
               # Also add to start headers
-              if input.headers[@header_key]
-                input.start_workflow_operation.options.headers[@header_key] = input.headers[@header_key]
-              end
+              @root._apply_context_to_headers(input.start_workflow_operation.options.headers)
               super
             end
           end
