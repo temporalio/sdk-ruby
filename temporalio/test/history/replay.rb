@@ -82,13 +82,6 @@ module HistoryCorpus
             manifest = JSON.parse(File.read(path))
             HistoryCorpus.validate_manifest!(manifest, bytes, case_directory: File.dirname(path))
             HistoryCorpus::Storage.restore!(replayer, manifest, File.dirname(path))
-            unless HistoryCorpus.replayable?(JSON.parse(bytes))
-              raise 'Strict replay refuses histories without a completed workflow task' if
-                ENV['TEMPORAL_HISTORY_REPLAY_STRICT'] == '1'
-
-              puts "SKIP no completed workflow task: #{path}"
-              next
-            end
             worker.replay_workflow(Temporalio::WorkflowHistory.from_history_json(bytes))
             puts "PASS #{path}"
           rescue StandardError => e
@@ -117,8 +110,10 @@ module HistoryCorpus
       groups = {}
       paths.each do |path|
         manifest = JSON.parse(File.read(path))
-        HistoryCorpus.validate_manifest!(manifest, File.binread(File.join(File.dirname(path), 'history.json')),
-                                         case_directory: File.dirname(path))
+        bytes = File.binread(File.join(File.dirname(path), 'history.json'))
+        HistoryCorpus.validate_manifest!(manifest, bytes, case_directory: File.dirname(path))
+        raise 'History has no completed workflow task' unless HistoryCorpus.replayable?(JSON.parse(bytes))
+
         (groups[manifest.fetch('source_revision')] ||= []) << path
       rescue StandardError => e
         success = false

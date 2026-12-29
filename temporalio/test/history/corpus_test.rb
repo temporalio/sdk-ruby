@@ -21,6 +21,18 @@ class HistoryCorpusTest < Test
     end
   end
 
+  def test_replay_rejects_a_history_without_a_completed_workflow_task
+    Dir.mktmpdir do |directory|
+      manifest = {
+        'schema_version' => 1, 'sdk_version' => 'test', 'workflow_environment' => 'local',
+        'source_revision' => 'a' * 40, 'test_id' => 'test', 'replay_factory' => 'HistoryFixture.replay_test'
+      }
+      HistoryCorpus.write_case(directory, manifest, '{"events":[{"workflowExecutionStartedEventAttributes":{}}]}')
+      _, error = capture_io { refute HistoryCorpus::Replay.run(directory) }
+      assert_includes error, 'History has no completed workflow task'
+    end
+  end
+
   def test_immutable_original_history
     Dir.mktmpdir do |directory|
       bytes = '{"events":[{"workflowTaskCompletedEventAttributes":{},"sdkMetadata":{"langUsedFlags":[3,1]}}]}'

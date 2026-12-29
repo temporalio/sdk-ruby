@@ -95,7 +95,7 @@ module HistoryCorpus
     def self.replay(directory, output:, version:, environment:, repository: ROOT)
       report = "#{output}.json"
       env = environment.merge(
-        'TEMPORAL_TEST_HISTORY_DIR' => nil, 'TEMPORAL_HISTORY_REPLAY_STRICT' => '1',
+        'TEMPORAL_TEST_HISTORY_DIR' => nil,
         'TEMPORAL_HISTORY_REPLAY_SDK_VERSION' => version, 'TEMPORAL_HISTORY_REPLAY_REPORT' => report
       )
       command = [RbConfig.ruby]

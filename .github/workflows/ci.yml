@@ -101,7 +101,6 @@ jobs:
         working-directory: ./temporalio
         timeout-minutes: 15
         env:
-          TEMPORAL_HISTORY_REPLAY_STRICT: "1"
           TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT: ${{ github.workspace }}
         run: bundle exec ruby -Ilib test/history/replay.rb "$RUNNER_TEMP/ruby-fresh-histories"
 
@@ -161,7 +160,6 @@ jobs:
         working-directory: ./temporalio
         timeout-minutes: 15
         env:
-          TEMPORAL_HISTORY_REPLAY_STRICT: "1"
           TEMPORAL_HISTORY_REPLAY_REPORT: ../history-replay-report.json
         run: |
           bundle exec ruby -Ilib test/history/replay.rb ../history-corpus/ruby

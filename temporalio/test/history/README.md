@@ -11,8 +11,7 @@ From `temporalio/`, after `bundle exec rake compile`, with committed sources:
 ```sh
 fresh="$PWD/../build/history-corpus/pr-fresh"
 TEMPORAL_TEST_HISTORY_DIR="$fresh" bundle exec rake test
-TEMPORAL_HISTORY_REPLAY_STRICT=1 TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT="$PWD/.." \
-  bundle exec ruby -Ilib test/history/replay.rb "$fresh"
+bundle exec ruby -Ilib test/history/replay.rb "$fresh"
 ```
 
 Use a new export directory for each run. CI enables export in the normal
@@ -204,8 +203,7 @@ From `temporalio/`, the local equivalent after `bundle install` and
 ```sh
 ruby test/history/approved.rb check /path/to/trusted-corpus/ruby
 ruby test/history/approved.rb fetch-sources /path/to/trusted-corpus/ruby
-TEMPORAL_HISTORY_REPLAY_STRICT=1 \
-  bundle exec ruby -Ilib test/history/replay.rb /path/to/trusted-corpus/ruby
+bundle exec ruby -Ilib test/history/replay.rb /path/to/trusted-corpus/ruby
 ```
 
 The checker verifies the exact indexed case set, histories, sidecars, checksums,
@@ -216,7 +214,7 @@ Unindexed cases in other version directories, symlinks and missing sidecars fail
 Fetching uses only recorded history-source branch refs or stable release tag
 refs in the fixed SDK repository. It rejects moved refs and requires either the
 release commit itself or a collection-only commit directly descending from it.
-Strict mode rejects nondurable histories instead of skipping them. There is no
+Replay rejects histories without a completed workflow task. There is no
 expected-failure list or broad skip policy. Replay reports bind the complete
 case-file checksum map, including payload sidecars, and fail if those bytes
 change during replay. CI rechecks the index afterwards and uploads diagnostics
