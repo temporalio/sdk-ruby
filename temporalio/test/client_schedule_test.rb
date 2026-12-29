@@ -392,6 +392,46 @@ class ClientScheduleTest < Test
     delete_schedules(handle.id) if handle
   end
 
+  def test_update_keeps_versioning_override
+    handle = env.client.create_schedule(
+      "sched-#{SecureRandom.uuid}",
+      Temporalio::Client::Schedule.new(
+        action: Temporalio::Client::Schedule::Action::StartWorkflow.new(
+          'kitchen_sink', id: "wf-#{SecureRandom.uuid}", task_queue: "tq-#{SecureRandom.uuid}"
+        ),
+        spec: Temporalio::Client::Schedule::Spec.new,
+        state: Temporalio::Client::Schedule::State.new(paused: true)
+      )
+    )
+
+    # The action has no versioning override member, so set one the way another client would
+    override = Temporalio::VersioningOverride::AutoUpgrade.new._to_proto
+    raw_schedule = handle.describe.raw_description.schedule
+    raw_schedule.action.start_workflow.versioning_override = override
+    env.client.workflow_service.update_schedule(
+      Temporalio::Api::WorkflowService::V1::UpdateScheduleRequest.new(
+        namespace: env.client.namespace,
+        schedule_id: handle.id,
+        schedule: raw_schedule,
+        request_id: SecureRandom.uuid
+      )
+    )
+    assert_equal override, handle.describe.raw_description.schedule.action.start_workflow.versioning_override
+
+    handle.update do |input|
+      schedule = input.description.schedule
+      Temporalio::Client::Schedule::Update.new(
+        schedule: schedule.with(action: schedule.action.with(task_timeout: 7.0))
+      )
+    end
+
+    raw_action = handle.describe.raw_description.schedule.action.start_workflow
+    assert_equal 7, raw_action.workflow_task_timeout.seconds
+    assert_equal override, raw_action.versioning_override
+  ensure
+    delete_schedules(handle.id) if handle
+  end
+
   def test_policy_catchup_window_proto
     default_policy = Temporalio::Client::Schedule::Policy.new
     assert_nil default_policy.catchup_window
