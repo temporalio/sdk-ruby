@@ -14,8 +14,8 @@ class HistoryFreshTest < Test
       manifest = {
         'schema_version' => 1, 'sdk_version' => 'test', 'workflow_environment' => 'local',
         'source_revision' => revision, 'test_id' => id, 'replay_factory' => 'HistoryFixture.replay_example',
-        'runtime' => identity.merge('sdk_checkout_revision' => revision, 'sdk_release_revision' => nil,
-                                    'sdk_package_sha256' => nil)
+        'runtime' => identity.merge('sdk_checkout_revision' => nil, 'sdk_release_revision' => revision,
+                                    'sdk_package_sha256' => 'c' * 64)
       }
       bytes = '{"events":[{"workflowTaskCompletedEventAttributes":{}}]}'
       path = HistoryCorpus.write_case(File.join(work, 'fresh'), manifest, bytes)
@@ -28,7 +28,7 @@ class HistoryFreshTest < Test
   end
 
   def verify_capture(work)
-    HistoryCorpus::Fresh.verify(work, version: 'test', revision: 'a' * 40, checkout: true)
+    HistoryCorpus::Fresh.verify(work, version: 'test', revision: 'a' * 40, package_sha256: 'c' * 64)
   end
 
   def test_complete_selection_counts_and_runtime

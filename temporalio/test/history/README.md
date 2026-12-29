@@ -9,34 +9,21 @@ against the SDK under test. Normal test runs do not install capture hooks.
 From `temporalio/`, after `bundle exec rake compile`, with committed sources:
 
 ```sh
-bundle exec ruby -Ilib test/history/fresh.rb ../build/history-corpus/pr-fresh
+fresh="$PWD/../build/history-corpus/pr-fresh"
+TEMPORAL_TEST_HISTORY_DIR="$fresh" bundle exec rake test
+TEMPORAL_HISTORY_REPLAY_STRICT=1 TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT="$PWD/.." \
+  bundle exec ruby -Ilib test/history/replay.rb "$fresh"
 ```
 
-The work directory must not exist. This is the same `HistoryCorpus::Fresh.run`
-capture and strict pre-dedup replay used by release collection. Both paths use
-`HistoryTests::Selection` and every available `history_test` declaration, including
-fiber parameter instances. The PR path loads the checkout Ruby SDK and its built
-bridge; release collection loads the verified installed gem. Both verify the actual
-native runtime and preserve every fresh variant until strict replay completes.
-Checkout revision and released SDK revision remain separate identities.
-Both use the release preflight's tracked-file clean-HEAD check; the existing scoped
-source-archive check also rejects untracked test/configuration files. Untracked
-installed dependencies and build products outside those source inputs are allowed.
+Use a new export directory for each run. CI enables export in the normal
+Linux/Ruby 4 non-FIPS test run, then replays those histories against the same
+checkout and native bridge. Only `history_test`-enrolled tests export, and a
+test may pass without exporting anything. An empty export or a replay failure
+fails the job. No second build or test run is needed for fresh replay.
 
-Each selected test must run and pass without skips. Its capture report must match
-the exact set of retained histories. Empty captures, missing/duplicate reports,
-missing expected producers, changed runtime identity and incomplete/failed replay
-fail the gate. A test that cannot guarantee a completed workflow task must explicitly
-declare `produces_history: false, reason: '...'` beside its `history_test`; it still
-runs, and any durable histories it produces are strictly replayed. Reasons explain
-the test's behavior, not a replay failure. New tests default to requiring histories.
-
-CI builds the PR checkout in a dedicated read-only, fork-safe job and requires
-that job's result to be `success` in Required PR Checks, including when the job is
-skipped or cancelled. Fresh replay uses no corpus/comparator pin, credentials,
-publication, deduplication or artifact upload. Raw histories, sidecars and logs stay
-in the local ignored work directory. Pinned historical replay remains a separate
-required job; passing fresh replay does not bypass its approval gate.
+Fresh replay needs no corpus pin, publishing credentials, or deduplication.
+The pinned historical replay job and capture from verified release gems are
+unchanged.
 
 ## Local collection
 

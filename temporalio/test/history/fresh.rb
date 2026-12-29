@@ -25,7 +25,7 @@ module HistoryCorpus
       { 'TEMPORAL_TEST_KITCHEN_SINK_PATH' => binary, 'TEMPORAL_TEST_KITCHEN_SINK_PROVENANCE' => provenance }
     end
 
-    def self.verify(work, version:, revision:, checkout:, package_sha256: nil)
+    def self.verify(work, version:, revision:, package_sha256:)
       inventory = JSON.parse(File.binread(File.join(work, 'inventory.json')))
       selected = inventory.fetch('selected_test_instances')
       non_producers = inventory.fetch('non_producers')
@@ -67,8 +67,8 @@ module HistoryCorpus
                                          case_directory: File.dirname(path))
         unless manifest.fetch('sdk_version') == version && manifest.fetch('source_revision') == revision &&
                runtime.fetch('native_sha256') == identity.fetch('native_sha256') &&
-               runtime.fetch('sdk_checkout_revision') == (checkout ? revision : nil) &&
-               runtime.fetch('sdk_release_revision') == (checkout ? nil : revision) &&
+               runtime.fetch('sdk_checkout_revision').nil? &&
+               runtime.fetch('sdk_release_revision') == revision &&
                runtime.fetch('sdk_package_sha256') == package_sha256
           raise "Fresh capture used a different SDK/source/native runtime: #{path}"
         end
@@ -84,7 +84,7 @@ module HistoryCorpus
         'non_producers' => non_producers, 'histories' => paths.size, 'runtime' => identity }
     end
 
-    def self.run(work:, version:, revision:, environment:, checkout: false, package_sha256: nil)
+    def self.run(work:, version:, revision:, environment:, package_sha256:)
       fresh = File.join(work, 'fresh')
       raise 'Fresh capture destination must not exist' if File.exist?(fresh)
 
@@ -96,40 +96,19 @@ module HistoryCorpus
         'TEMPORAL_HISTORY_INVENTORY' => File.join(work, 'inventory.json'),
         'TEMPORAL_HISTORY_RUNTIME_IDENTITY' => File.join(work, 'runtime-identity.json')
       )
-      command = [RbConfig.ruby]
-      command.push('-I', File.join(ROOT, 'temporalio/lib')) if checkout
-      command.push(File.join(ROOT, 'temporalio/test/history/release_test.rb'), version, ROOT,
-                   '--history-only', '--verbose')
-      command << '--checkout' if checkout
+      command = [RbConfig.ruby, File.join(ROOT, 'temporalio/test/history/release_test.rb'), version, ROOT,
+                 '--history-only', '--verbose']
       File.open(File.join(work, 'capture.log'), 'w') do |log|
         system(environment, *command, out: log, err: log, chdir: File.join(ROOT, 'temporalio')) ||
           raise('Full eligible capture failed; inspect capture.log; no narrowed selection or exceptions')
       end
-      summary = verify(work, version:, revision:, checkout:, package_sha256:)
+      summary = verify(work, version:, revision:, package_sha256:)
       environment = environment.merge(
-        'TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT' => checkout ? ROOT : nil,
         'TEMPORAL_HISTORY_REPLAY_NATIVE_SHA256' => summary.fetch('runtime').fetch('native_sha256')
       )
-      Release.replay(fresh, output: File.join(work, 'fresh-replay'), version: checkout ? nil : version, environment:)
+      Release.replay(fresh, output: File.join(work, 'fresh-replay'), version:, environment:)
       Release.write(File.join(work, 'fresh-summary.json'), summary.merge('strict_pre_dedup_replay' => 'passed'))
       summary
     end
-
-    def self.checkout(work)
-      raise 'Fresh work directory must not exist' if File.exist?(work)
-
-      revision = Release.clean_revision
-      require 'temporalio/version'
-      FileUtils.mkdir_p(work)
-      Release.write(File.join(work, 'source.json'),
-                    { 'sdk_version' => Temporalio::VERSION, 'source_revision' => revision })
-      summary = run(work:, version: Temporalio::VERSION, revision:, environment: {}, checkout: true)
-      puts JSON.pretty_generate(summary.merge('strict_pre_dedup_replay' => 'passed'))
-    end
   end
-end
-
-if $PROGRAM_NAME == __FILE__
-  abort 'Usage: bundle exec ruby -Ilib test/history/fresh.rb WORK_DIRECTORY' unless ARGV.size == 1
-  HistoryCorpus::Fresh.checkout(File.expand_path(ARGV.fetch(0)))
 end

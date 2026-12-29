@@ -91,8 +91,19 @@ jobs:
         env:
           # Selects the FIPS-mode aws-lc-rs crypto backend for the `fips: true` matrix legs.
           TEMPORALIO_FIPS: ${{ matrix.fips && '1' || '' }}
+          TEMPORAL_TEST_HISTORY_DIR: ${{ matrix.checkTarget && format('{0}/ruby-fresh-histories', runner.temp) || '' }}
+          TEMPORAL_HISTORY_SDK_CHECKOUT_REVISION: ${{ matrix.checkTarget && github.sha || '' }}
 
         run: bundle exec rake TESTOPTS="--verbose"
+
+      - name: Strictly replay fresh Ruby histories
+        if: ${{ matrix.checkTarget }}
+        working-directory: ./temporalio
+        timeout-minutes: 15
+        env:
+          TEMPORAL_HISTORY_REPLAY_STRICT: "1"
+          TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT: ${{ github.workspace }}
+        run: bundle exec ruby -Ilib test/history/replay.rb "$RUNNER_TEMP/ruby-fresh-histories"
 
       - name: Test Ruby with Sorbet runtime assertions
         if: ${{ matrix.os == 'ubuntu-latest' }}
@@ -104,33 +115,6 @@ jobs:
           TEMPORAL_SORBET_RUNTIME_CHECK: "1"
 
         run: bundle exec rake test TESTOPTS="--verbose"
-
-  fresh-history-replay:
-    name: Capture and strictly replay fresh Ruby histories
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - name: Setup Ruby and Rust
-        uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
-        with:
-          ruby-version: "4.0"
-          bundler-cache: true
-          cargo-cache: true
-          working-directory: ./temporalio
-      - uses: ./.github/actions/setup-tools
-      - name: Build SDK under test
-        working-directory: ./temporalio
-        run: |
-          bundle install
-          bundle exec rake compile
-      - name: Capture full release enrollment and strictly replay every fresh history
-        working-directory: ./temporalio
-        timeout-minutes: 20
-        run: bundle exec ruby -Ilib test/history/fresh.rb ../build/history-corpus/pr-fresh
 
   history-replay:
     name: Replay pinned trusted Ruby corpus
@@ -324,9 +308,8 @@ jobs:
       - build-lint-test
       - cloud-test
       - history-replay
-      - fresh-history-replay
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any check failed or was cancelled
-        if: ${{ needs.fresh-history-replay.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      - name: Require a successful build matrix and no failed or cancelled jobs
+        if: ${{ needs.build-lint-test.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
