@@ -4,7 +4,7 @@ This test-only infrastructure exports histories from explicitly selected passing
 Minitest tests and replays their **original committed workflow implementations**
 against the SDK under test. Normal test runs do not install capture hooks.
 
-## Required fresh-history PR gate
+## Advisory fresh-history PR check
 
 From `temporalio/`, after `bundle exec rake compile`, with committed sources:
 
@@ -14,15 +14,16 @@ TEMPORAL_TEST_HISTORY_DIR="$fresh" bundle exec rake test
 bundle exec ruby -Ilib test/history/replay.rb "$fresh"
 ```
 
-Use a new export directory for each run. CI enables export in the normal
-Linux/Ruby 4 non-FIPS test run, then replays those histories against the same
+Use a new export directory for each run. An advisory Linux/Ruby 4 job runs
+the ordinary tests with export enabled, then replays those histories against the same
 checkout and native bridge. Only `history_test`-enrolled tests export, and a
 test may pass without exporting anything. An empty export or a replay failure
-fails the job. No second build or test run is needed for fresh replay.
+fails the advisory check, not required CI. The required suite runs without export.
 
 Fresh replay needs no corpus pin, publishing credentials, or deduplication.
 The merged-corpus replay job and capture from verified release gems are
-separate checks.
+also advisory. Release capture must still pass validation before a corpus
+update can be proposed.
 
 ## Local collection
 

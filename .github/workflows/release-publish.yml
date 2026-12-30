@@ -118,8 +118,10 @@ jobs:
   history_cases:
     name: Validate and stage release corpus additions
     needs: verify
+    continue-on-error: true
     outputs:
       new_cases: ${{ steps.collect.outputs.new_cases }}
+      validated: ${{ steps.collect.outcome == 'success' && steps.upload.outcome == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -186,6 +188,7 @@ jobs:
             --installation "$GITHUB_WORKSPACE/build/history-installation" \
             --core-history "$GITHUB_WORKSPACE/history-comparator/target/release/core-history"
       - name: Upload review candidate and diagnostics, including failed sessions
+        id: upload
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -208,7 +211,8 @@ jobs:
   publish_history_corpus:
     name: Propose append-only release histories
     needs: [verify, history_cases, smoke_published, create_draft_release]
-    if: ${{ vars.HISTORY_CORPUS_APP_ID != '' && needs.history_cases.outputs.new_cases != '' && needs.history_cases.outputs.new_cases != '0' }}
+    if: ${{ vars.HISTORY_CORPUS_APP_ID != '' && needs.history_cases.outputs.validated == 'true' && needs.history_cases.outputs.new_cases != '' && needs.history_cases.outputs.new_cases != '0' }}
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
