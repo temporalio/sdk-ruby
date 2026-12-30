@@ -111,44 +111,4 @@ class HistoryEnrollmentTest < Test
     assert_raises(TypeError) { HistoryTests::Replayers.invoke(owner, :replay_wrong_type) }
     assert_raises(ArgumentError) { HistoryTests::Replayers.build('Kernel.replay_system') }
   end
-
-  def test_release_backport_uses_wrappers_without_changing_method_bodies
-    wrapped = <<~RUBY
-      module Example
-        class Suite < Test
-          def self.replay_example
-            Temporalio::Worker::WorkflowReplayer.new(workflows: [Workflow])
-          end
-          history_test :test_example, replay: :replay_example do
-            assert true
-          end
-        end
-      end
-    RUBY
-    original = <<~RUBY
-      # Non-ASCII prefix tests byte offsets: café.
-      module Example
-        class Suite < Test
-          def test_example
-            return :original
-          ensure
-            @original = true
-          end
-          def test_not_enrolled
-            :untouched
-          end
-        end
-      end
-    RUBY
-    declarations = HistoryTests::Declarations.parse(wrapped, 'suite.rb')
-    annotated = HistoryTests::Declarations.backport(original, 'suite.rb', declarations)
-    assert_includes annotated, "return :original\n"
-    assert_includes annotated, "ensure\n      @original = true"
-    assert_includes annotated, 'def test_not_enrolled'
-    assert_includes annotated, 'def self.replay_example'
-    assert_equal(['test_example'], HistoryTests::Declarations.parse(annotated, 'suite.rb').map do |entry|
-      entry['name']
-    end)
-    assert_equal annotated, HistoryTests::Declarations.backport(annotated, 'suite.rb', declarations)
-  end
 end

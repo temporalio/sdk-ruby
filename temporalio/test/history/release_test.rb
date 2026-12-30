@@ -11,27 +11,21 @@ if $PROGRAM_NAME == __FILE__
   abort 'Usage: ruby test/history/release_test.rb VERSION SOURCE_DIRECTORY [TESTOPTS]' unless version && source
   source = File.expand_path(source)
   history_only = ARGV.delete('--history-only')
-  checkout = ARGV.delete('--checkout')
   ENV['TEMPORAL_HISTORY_REPOSITORY'] ||= File.expand_path('../../..', File.dirname(__FILE__))
   metadata_path = ENV.fetch('TEMPORAL_HISTORY_SOURCE_METADATA', File.join(source, 'source.json'))
   metadata = JSON.parse(File.read(metadata_path))
-  expected_version = checkout ? metadata.fetch('sdk_version') : metadata.fetch('release').delete_prefix('v')
-  abort 'Source release/version mismatch' unless expected_version == version
+  abort 'Source release/version mismatch' unless metadata.fetch('release').delete_prefix('v') == version
   ENV['TEMPORAL_HISTORY_SOURCE_REVISION'] = metadata.fetch('source_revision')
-  ENV['TEMPORAL_HISTORY_SDK_REVISION'] = checkout ? nil : metadata.fetch('sdk_release_revision')
-  ENV['TEMPORAL_HISTORY_SDK_CHECKOUT_REVISION'] = checkout ? metadata.fetch('source_revision') : nil
-  gem 'temporalio', version unless checkout
+  ENV['TEMPORAL_HISTORY_SDK_REVISION'] = metadata.fetch('sdk_release_revision')
+  ENV.delete('TEMPORAL_HISTORY_SDK_CHECKOUT_REVISION')
+  gem 'temporalio', version
   require 'temporalio/client'
   require 'temporalio/worker/workflow_replayer'
-  if checkout
-    sdk_root = File.join(source, 'temporalio')
-  else
-    spec = Gem.loaded_specs.fetch('temporalio')
-    abort 'Release capture requires an installed gem specification' unless spec.is_a?(Gem::Specification)
+  spec = Gem.loaded_specs.fetch('temporalio')
+  abort 'Release capture requires an installed gem specification' unless spec.is_a?(Gem::Specification)
 
-    sdk_root = spec.full_gem_path
-    ENV['TEMPORAL_HISTORY_SDK_PACKAGE_SHA256'] = Digest::SHA256.file(spec.cache_file).hexdigest
-  end
+  sdk_root = spec.full_gem_path
+  ENV['TEMPORAL_HISTORY_SDK_PACKAGE_SHA256'] = Digest::SHA256.file(spec.cache_file).hexdigest
   native = $LOADED_FEATURES.find { |path| path.match?(/temporalio_bridge\.(bundle|so)\z/) }
   abort 'Wrong SDK version loaded' unless version == Temporalio::VERSION
   abort 'Wrong native runtime loaded' unless native&.start_with?("#{sdk_root}/")

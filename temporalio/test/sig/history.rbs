@@ -9,9 +9,6 @@ module HistoryTests
   module Declarations
     def self.scan: (String root) -> Array[Hash[String, untyped]]
     def self.parse: (String source, String path) -> Array[Hash[String, untyped]]
-    def self.backport: (String source, String path, Array[Hash[String, untyped]] entries) -> String
-    def self.collect_headers: (Prism::node? node, String? owner, Hash[untyped, untyped] recipes, Array[untyped] replacements) -> Array[Hash[String, untyped]]
-    def self.collect_factories: (Prism::node? node, String? owner, Hash[untyped, untyped] result) -> void
     def self.visit: (Prism::node? node, String? owner, String path, Array[Hash[String, untyped]] result) -> void
   end
 end
@@ -36,22 +33,6 @@ module HistoryCorpus
   attr_accessor self.active: Collector?
   attr_accessor self.directory: String?
   attr_accessor self.revision: String?
-
-  class Discovery
-    @root: String
-    @classes: Hash[String, object]
-    @methods: Hash[String, object]
-    @errors: Array[object]
-    def initialize: (String root) -> void
-    def scan: () -> object
-    private
-    def relative: (String path) -> String
-    def visit: (Prism::node? node, Array[String] owners, String path, inside_method: bool) -> void
-    def method_contents: (Prism::node? node, Array[object] calls, Array[object] drivers) -> void
-    def test_class?: (String owner, ?Array[String] seen) -> bool
-    def resolve: (String owner, object call) -> Array[object]
-    def reachable: (object method) -> Array[object]
-  end
 
   class Collector
     def initialize: (String test_id, String factory) -> void
@@ -162,8 +143,6 @@ end
 class HistoryApprovedTest < Test
 end
 class HistoryStorageTest < Test
-end
-class HistoryDiscoveryTest < Test
 end
 class HistoryDedupTest < Test
   def with_core: [T] (String body) { (String executable) -> T } -> T

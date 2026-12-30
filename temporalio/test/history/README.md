@@ -21,8 +21,8 @@ test may pass without exporting anything. An empty export or a replay failure
 fails the job. No second build or test run is needed for fresh replay.
 
 Fresh replay needs no corpus pin, publishing credentials, or deduplication.
-The pinned historical replay job and capture from verified release gems are
-unchanged.
+The merged-corpus replay job and capture from verified release gems are
+separate checks.
 
 ## Local collection
 
@@ -60,56 +60,6 @@ environments cannot contribute histories. No cloud credentials, S3 or GCS are
 required. Concurrent Minitest test bodies within one process are unsupported;
 separate producers can write immutable case directories concurrently.
 Each process writes its own `export-report-VERSION-PID.json`.
-
-## Released producers
-
-Never substitute current workflow bodies or a current native bridge for an older
-producer. Use a verified platform release gem in a workspace-local `GEM_HOME`,
-with that release's original tests. `prepare_release.rb` creates a local commit
-whose parent is the release commit and changes only collection plumbing and the
-test-helper require. It archives the sources within the workspace; it does not
-create another editable Git checkout, change Core, or create a Git bundle.
-
-From the repository root:
-
-```sh
-# First download and verify the platform gem's SHA-256 against RubyGems metadata,
-# then install it into build/history-corpus/gems (never a global GEM_HOME).
-GEM_HOME="$PWD/build/history-corpus/gems" gem install --local \
-  build/history-corpus/packages/temporalio-VERSION-PLATFORM.gem --no-document
-
-ruby temporalio/test/history/prepare_release.rb vVERSION \
-  build/history-corpus/sources/VERSION
-
-GEM_HOME="$PWD/build/history-corpus/gems" \
-TEMPORAL_TEST_HISTORY_DIR="$PWD/build/history-corpus/fresh" \
-ruby temporalio/test/history/release_test.rb VERSION \
-  build/history-corpus/sources/VERSION --history-only
-```
-
-The launcher activates the exact gem version and checks Ruby/native module paths.
-It never adds historical SDK `lib/` to the load path. Base64 is preloaded because
-the original test codec assumes the full suite has loaded it.
-`--history-only` selects available original test methods with declared recipes;
-otherwise ordinary Minitest options can select a subset.
-For the maximum declared selection without repeating the large fan-out test, use
-one launcher invocation with:
-
-```sh
-ruby temporalio/test/history/release_test.rb VERSION SOURCE_DIRECTORY \
-  --history-only '--exclude=/\AWorkerWorkflowChildTest#test_many_children(?:_in_fiber)?\z/'
-```
-
-Set the workspace-local `GEM_HOME` and capture destination as above. For a focused
-addition-only run, pass an anchored Minitest `--name=/.../` pattern instead of
-`--history-only`. Use a new source-archive destination when collection plumbing
-changes; do not overlay an older archived source snapshot.
-Source archives are verified against their full Git commit before capture.
-The source commit, SDK release commit, package checksum and actual runtime paths
-are distinct provenance fields. Fetch/save all recorded source commits before
-moving the corpus to another checkout. Local `history-corpus-source/*` branches
-keep these objects reachable. Plain `source.tar` archives and `source.json`
-metadata are also retained for reproducibility; they are not Git bundles.
 
 ## Replay and publication
 
@@ -157,8 +107,6 @@ bundle exec ruby test/history/dedup.rb ../build/history-corpus/fresh \
   ../build/history-corpus/core-deduplication.json \
   --core-history /absolute/path/to/prebuilt/core-history \
   --receipts ../build/history-corpus/validation/eligibility.json
-ruby test/history/report.rb ../build/history-corpus/fresh \
-  ../build/history-corpus/coverage.json
 ```
 
 Publication uses the shared, independently built Core `core-history` executable.
@@ -183,8 +131,8 @@ The shared Core normalization policy is a publication coverage comparison, not a
 proof of semantic equivalence for workflows that observe normalized values.
 Saved histories are never rewritten or pruned. Review normalization changes in
 the shared comparator, not in Ruby-specific forks.
-The plan changes neither fresh cases nor the baseline. Corpus publication and
-approved snapshot pinning are separate, reviewed operations.
+The plan changes neither fresh cases nor the baseline. Corpus proposals are
+reviewed separately from SDK changes.
 
 ## Coverage boundaries
 
@@ -222,8 +170,8 @@ even when replay fails.
 
 `release-publish.yml` has a separate `history_cases` job, depending only on
 artifact verification. No gem publication job depends on it. It has read-only
-permissions: it does not publish gems, push branches, open corpus PRs, merge or
-change pins. The output is a review artifact, not automatic approval.
+permissions: it does not publish gems, push branches, open corpus PRs or merge.
+The output is a review artifact, not automatic approval.
 
 The release job checks out the corpus at `main` once and records its commit.
 `.github/history-comparator.json` separately pins the SDK Core source that
@@ -238,10 +186,12 @@ An artifact-only Gemfile, resolved locally with every version fixed, prevents
 Bundler from loading the checkout's path gem. No checkout SDK/native build is
 substituted for the release artifact. Missing or incompatible locked dependencies
 are errors, not permission to upgrade the SDK or lockfile.
+The launcher activates that exact installed gem and checks the paths of both
+the Ruby SDK and native bridge.
 
 The release command then:
 
-1. Verifies the pinned baseline's complete index and fetches its exact public SDK
+1. Verifies the merged baseline's complete index and fetches its exact public SDK
    source refs. It strictly replays **all cohorts** with the release artifact.
 2. Runs `release_test.rb VERSION CHECKOUT --history-only --verbose` without a
    name/exclusion override. The inventory records every selected concrete/fiber
@@ -323,8 +273,8 @@ the command does not overwrite prior experiments. Review before importing:
    Verify every old indexed file remains byte-identical, run `approved.rb check`
    and `fetch-sources`, and strictly replay the exact proposed tree. Review the
    append-only corpus diff and submit it through normal corpus review.
-5. After that corpus change **merges**, separately review an SDK pin update to
-   the real merged commit. Do not use the candidate PR head as a final pin.
+5. Only the corpus change merged to `main` becomes an input to SDK CI and future
+   releases. Do not use the candidate PR head as a trusted baseline.
 
 ### Optional guarded corpus PR creation
 
@@ -347,7 +297,7 @@ Before write APIs it verifies the public SDK refs and downloads the published
 platform gem to check its producing-artifact checksum. Unpublished tags/gems,
 stale baselines, changed evidence, conflicting branches and previously closed
 proposals fail closed. Existing open proposals are reused; there is no
-force-push, merge or automatic SDK pin update.
+force-push or merge.
 
 The CLI defaults to a read-only dry run. This does not alter the corpus checkout,
 require write credentials, push, or open a PR:
@@ -363,7 +313,7 @@ ruby .github/scripts/publish_history_corpus.rb --dry-run \
 matching release SHA and corpus-only token. It creates an ordinary review PR,
 not an approved corpus snapshot. A release whose public tag is not yet available
 must wait and rerun the proposal job after publication; do not weaken the ref
-check. Pin updates remain a separate human-reviewed SDK PR after corpus merge.
+check.
 
 ### Enrolling a test
 
@@ -405,32 +355,10 @@ Manifests name the selected factory directly, for example
 `WorkerWorkflowTest.replay_payload_codec`. The generic `history/replayers.rb`
 loader only discovers declared methods and validates/invokes them. It contains
 no replayer construction, workflow list, options, profile registry or legacy
-factory adapters. The unmerged SDK/corpus changes use this one reference format.
-The syntax scanner requires Prism, as does whole-suite static discovery;
+factory adapters. The declaration scanner requires Prism;
 ordinary export-disabled tests only load the pure-Ruby enrollment helper.
 
-`prepare_release.rb` replaces matching released method headers and adds only
-their explicitly selected test-owned factory methods to a fresh source snapshot.
-Released workflow/test bodies and release tags are never replaced with current
-implementations. Missing released methods are not backported. A factory supplied
-by a shared module must have its support explicitly backported; the preparer
-rejects missing factory source rather than guessing its dependencies. Every
-snapshot carries the exact factory implementation used to collect/replay it.
-
-### Whole-suite discovery and nondefault configuration
-
-Generate a syntax-tree inventory independently of the opt-in registry:
-
-```sh
-ruby test/history/discover.rb "$PWD/.." ../build/history-corpus/discovery.json
-```
-
-Run this command from `temporalio/`. It enumerates literal Minitest
-definitions, the harness's generated fiber variants, setup/indirect helper
-paths, root RPC/schedule calls, explicit replay options, and parameter-driving
-loops. This is conservative static discovery, not proof of execution or source
-equivalence. Cross-check runtime runnable IDs without executing test bodies and
-record every excluded ID with its actual source/call/configuration reason.
+### Nondefault configuration
 
 Schedule roots are not ordinary client starts. Collection observes successful
 schedule descriptions and snapshots recent actions before deletion. The two
@@ -462,9 +390,6 @@ conditions/timers, memo/search attributes, continue-as-new, cancellation, future
 fiber yield, queues/mutexes, payload codecs, remote/local activities and failures,
 activity cancellation/backoff, children and parent-close policies, external
 signals/cancellation, queries, updates, validators and signal/update-with-start.
-Ruby's test loops remain unchanged; the coverage report distinguishes test
-definitions, Minitest instances, distinct recorded workflow start inputs,
-workflow types, histories and source revisions.
 
 Tests intentionally causing nondeterminism, deadlocks, incompatible workflow
 definitions, mutable process-global state or unreconstructed configurations
@@ -481,5 +406,4 @@ continue-as-new; workflow/activity priorities and fairness; simple build-ID
 metadata; handler/start user metadata; and workflow retries/last-failure info.
 Declaring or constructing a recipe is not integration coverage: these require
 coordinated real-local-server capture and
-clean producing/current replay receipts before publication. Historical releases
-without a suite or test method report unavailable declarations in their inventory.
+clean producing/current replay receipts before publication.

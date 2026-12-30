@@ -4,9 +4,8 @@ end
 
 module HistoryCorpus::Fresh
   def self.fixture: (String work) -> Hash[String, String]
-  def self.verify: (String work, version: String, revision: String, checkout: bool, ?package_sha256: String?) -> HistoryCorpus::object
-  def self.run: (work: String, version: String, revision: String, environment: Hash[String, String?], ?checkout: bool, ?package_sha256: String?) -> HistoryCorpus::object
-  def self.checkout: (String work) -> void
+  def self.verify: (String work, version: String, revision: String, package_sha256: String) -> HistoryCorpus::object
+  def self.run: (work: String, version: String, revision: String, environment: Hash[String, String?], package_sha256: String) -> HistoryCorpus::object
 end
 
 class HistoryFreshTest < Test
