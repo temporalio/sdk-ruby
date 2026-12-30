@@ -14,15 +14,10 @@ class Temporalio::Internal::Worker::ActivityWorker
   sig { params(worker: Temporalio::Worker, bridge_worker: Temporalio::Internal::Bridge::Worker).void }
   def initialize(worker:, bridge_worker:); end
 
-  sig do
-    params(
-      task_token: String,
-      activity: T.nilable(Temporalio::Internal::Worker::ActivityWorker::RunningActivity)
-    ).void
-  end
-  def set_running_activity(task_token, activity); end
+  sig { params(task_token: String).returns(Temporalio::Internal::Worker::ActivityWorker::CancelGate) }
+  def add_running_activity(task_token); end
 
-  sig { params(task_token: String).returns(T.nilable(Temporalio::Internal::Worker::ActivityWorker::RunningActivity)) }
+  sig { params(task_token: String).returns(T.nilable(Temporalio::Internal::Worker::ActivityWorker::CancelGate)) }
   def get_running_activity(task_token); end
 
   sig { params(task_token: String).void }
@@ -40,19 +35,27 @@ class Temporalio::Internal::Worker::ActivityWorker
   sig { params(task_token: String, cancel: Object).void }
   def handle_cancel_task(task_token, cancel); end
 
-  sig { params(task_token: String, defn: Temporalio::Activity::Definition::Info, start: Object).void }
-  def execute_activity(task_token, defn, start); end
+  sig do
+    params(
+      task_token: String,
+      defn: Temporalio::Activity::Definition::Info,
+      start: Object,
+      cancel_gate: Temporalio::Internal::Worker::ActivityWorker::CancelGate
+    ).void
+  end
+  def execute_activity(task_token, defn, start, cancel_gate); end
 
   sig do
     params(
       defn: Temporalio::Activity::Definition::Info,
       activity: Temporalio::Internal::Worker::ActivityWorker::RunningActivity,
       input: Temporalio::Worker::Interceptor::Activity::ExecuteInput,
+      cancel_gate: Temporalio::Internal::Worker::ActivityWorker::CancelGate,
       heartbeat_data_converter: Temporalio::Converters::DataConverter,
       result_data_converter: Temporalio::Converters::DataConverter
     ).void
   end
-  def run_activity(defn, activity, input, heartbeat_data_converter:, result_data_converter:); end
+  def run_activity(defn, activity, input, cancel_gate, heartbeat_data_converter:, result_data_converter:); end
 
   sig do
     params(
@@ -88,6 +91,29 @@ class Temporalio::Internal::Worker::ActivityWorker
 
   sig { params(activity: String).void }
   def assert_valid_activity(activity); end
+end
+
+class Temporalio::Internal::Worker::ActivityWorker::CancelGate
+  extend T::Sig
+
+  sig { returns(T.nilable(Temporalio::Internal::Worker::ActivityWorker::RunningActivity)) }
+  attr_reader :activity
+
+  sig { void }
+  def initialize; end
+
+  sig { params(reason: String, details: Temporalio::Activity::CancellationDetails).void }
+  def cancel(reason:, details:); end
+
+  sig do
+    type_parameters(:T)
+      .params(
+        activity: Temporalio::Internal::Worker::ActivityWorker::RunningActivity,
+        blk: T.proc.returns(T.type_parameter(:T))
+      )
+      .returns(T.type_parameter(:T))
+  end
+  def open(activity, &blk); end
 end
 
 class Temporalio::Internal::Worker::ActivityWorker::RunningActivity < Temporalio::Activity::Context
