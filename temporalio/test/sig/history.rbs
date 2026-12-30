@@ -76,7 +76,6 @@ module HistoryCorpus
   end
 
   module Approved
-    def self.pin: (String path) -> String
     def self.check: (String directory) -> object
     def self.cohorts: (object index) -> Hash[String, object]
     def self.fetch_sources: (String directory, ?repository: String, ?remote: String) -> object

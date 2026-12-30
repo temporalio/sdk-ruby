@@ -188,14 +188,12 @@ approved snapshot pinning are separate, reviewed operations.
 
 ## Coverage boundaries
 
-### Pinned corpus CI
+### Merged corpus CI
 
-The independent `history-replay` job builds the SDK checkout and replays only
-the trusted `temporalio/sdk-history-corpus` revision in
-`.github/history-corpus-revision`. It does not start a server or export histories.
-An empty or moving pin fails closed. First import the reviewed Ruby corpus and
-publish its exact recorded SDK source refs, then fill the immutable corpus SHA;
-the SDK CI change cannot become green before that sequencing is complete.
+The independent `history-replay` job builds the SDK checkout and checks out
+`main` of `temporalio/sdk-history-corpus` once. The job summary records the exact
+commit it replays. It does not start a server or export histories. To reproduce
+a run, check out that recorded commit.
 
 From `temporalio/`, the local equivalent after `bundle install` and
 `bundle exec rake compile` is:
@@ -227,17 +225,10 @@ artifact verification. No gem publication job depends on it. It has read-only
 permissions: it does not publish gems, push branches, open corpus PRs, merge or
 change pins. The output is a review artifact, not automatic approval.
 
-Two immutable pins must be configured before enabling a successful run:
-
-1. `.github/history-corpus-revision`: the actual **merged approved corpus commit**,
-   never a PR head or a local stand-in.
-2. `.github/history-comparator.json`: a real public SDK Core commit containing
-   the shared `core-history` executable and a buildable locked dependency graph.
-   The job builds that checkout with `cargo build --locked --release --bin
-   core-history`. A missing/unpublished comparator pin fails closed; there is no
-   Ruby-specific normalization fallback.
-
-Both pins remain pending until their respective prerequisites exist.
+The release job checks out the corpus at `main` once and records its commit.
+`.github/history-comparator.json` separately pins the SDK Core source that
+provides `core-history`. The job builds it with Cargo's lockfile; there is no
+Ruby-specific normalization fallback.
 
 The release job downloads the verified native gem from **this workflow run**.
 `history_release.rb install` selects exactly one compatible platform gem, records

@@ -2,44 +2,8 @@
 
 require 'history/approved'
 require 'test'
-require 'yaml'
 
 class HistoryApprovedTest < Test
-  def test_workflow_pin_steps_propagate_failure_without_emitting_a_checkout_ref
-    # @type var workflows: Hash[String, [String, String]]
-    workflows = {
-      '.github/workflows/ci.yml' => %w[history-replay corpus],
-      '.github/workflows/release-publish.yml' => %w[history_cases history]
-    }
-    Dir.mktmpdir do |directory|
-      ruby = File.join(directory, 'ruby')
-      File.write(ruby, "#!/bin/sh\nexit 23\n")
-      File.chmod(0o755, ruby)
-      workflows.each do |path, (job, step)|
-        config = YAML.load_file(File.join(HistoryCorpus::ROOT, path))
-        script = config.fetch('jobs').fetch(job).fetch('steps').find { |entry| entry['id'] == step }.fetch('run')
-        output = File.join(directory, job)
-        env = { 'GITHUB_OUTPUT' => output, 'PATH' => "#{directory}:#{ENV.fetch('PATH')}" }
-        _, _, status = Open3.capture3(env, 'bash', '-euo', 'pipefail', '-c', script,
-                                      chdir: HistoryCorpus::ROOT)
-        refute status.success?
-        assert !File.exist?(output) || File.empty?(output)
-      end
-    end
-  end
-
-  def test_pin_requires_a_full_commit_sha
-    Dir.mktmpdir do |directory|
-      path = File.join(directory, 'history-corpus-revision')
-      ['', 'main', 'v1', '0' * 39].each do |revision|
-        File.write(path, "#{revision}\n")
-        assert_raises(RuntimeError) { HistoryCorpus::Approved.pin(path) }
-      end
-      File.write(path, "#{'a' * 40}\n")
-      assert_equal 'a' * 40, HistoryCorpus::Approved.pin(path)
-    end
-  end
-
   def test_unindexed_files_and_checksum_changes_fail
     Dir.mktmpdir do |directory|
       FileUtils.mkdir_p(File.join(directory, '1.13.0'))

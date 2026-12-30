@@ -139,20 +139,20 @@ jobs:
           ruby-version: "4.0"
           bundler-cache: false
           cargo-cache: false
-      - name: Read trusted corpus and comparator pins
+      - name: Read the Core comparator revision
         id: history
         run: |
           set -euo pipefail
-          corpus="$(ruby temporalio/test/history/approved.rb pin .github/history-corpus-revision)"
           comparator="$(ruby .github/scripts/history_release.rb comparator-ref)"
-          echo "corpus=$corpus" >> "$GITHUB_OUTPUT"
           echo "comparator=$comparator" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           repository: temporalio/sdk-history-corpus
-          ref: ${{ steps.history.outputs.corpus }}
+          ref: main
           path: history-corpus
           persist-credentials: false
+      - name: Record corpus revision
+        run: git -C history-corpus log -1 --format='Corpus revision %H' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           repository: temporalio/sdk-rust
@@ -198,12 +198,12 @@ jobs:
             !build/release-histories/golangworker
           if-no-files-found: warn
           retention-days: 90
-      - name: Record review and pin sequencing
+      - name: Record corpus review instructions
         run: |
           echo 'Review candidate/summary.json, deduplication.json and staged-replay.json.' >> "$GITHUB_STEP_SUMMARY"
           echo 'No-new output requires no corpus change. Never import a failed/incomplete candidate.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Require successful gem publication/smoke checks and the exact public SDK source ref before corpus import.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Review the append-only corpus change, merge it, then separately update the SDK corpus pin.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Review and merge the append-only corpus PR. The next SDK run reads the new corpus.' >> "$GITHUB_STEP_SUMMARY"
 
   publish_history_corpus:
     name: Propose append-only release histories

@@ -219,7 +219,7 @@ module HistoryCorpus
 
       body = "Append #{result.fetch('new_cases')} strictly validated Ruby #{version} cases " \
              "from SDK `#{revision}`.\n\nVerified release run: #{run_url}\n\n" \
-             'After review and merge, update the SDK corpus pin in a separate manually reviewed SDK PR.'
+             'After review and merge, SDK replay picks up these histories on the next run.'
       url, = command(checkout, 'gh', 'pr', 'create', '--repo', REPOSITORY, '--base', 'main', '--head', branch,
                      '--title', "Add Ruby #{version} replay histories", '--body', body)
       result.merge('state' => 'opened_pr', 'url' => url)

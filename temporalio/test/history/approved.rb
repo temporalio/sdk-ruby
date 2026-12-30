@@ -6,13 +6,6 @@ module HistoryCorpus
   module Approved
     SDK_REPOSITORY = 'https://github.com/temporalio/sdk-ruby.git'
 
-    def self.pin(path)
-      revision = File.binread(path).strip
-      raise "#{path} must contain a full reviewed corpus commit SHA" unless /\A[0-9a-f]{40}\z/.match?(revision)
-
-      revision
-    end
-
     def self.check(directory)
       root = File.expand_path(directory)
       index = JSON.parse(File.binread(File.join(root, 'index.json')))
@@ -129,16 +122,14 @@ end
 
 if $PROGRAM_NAME == __FILE__
   command, path, repository = ARGV
-  abort 'Supply a pin or corpus path' unless path
+  abort 'Supply a corpus path' unless path
 
   case command
-  when 'pin'
-    puts HistoryCorpus::Approved.pin(path)
   when 'check'
     puts "#{HistoryCorpus::Approved.check(path).fetch('case_count')} approved Ruby histories verified"
   when 'fetch-sources'
     HistoryCorpus::Approved.fetch_sources(path, repository: repository || HistoryCorpus::ROOT)
   else
-    abort 'Usage: ruby test/history/approved.rb pin PIN_FILE | check CORPUS | fetch-sources CORPUS [SDK_REPOSITORY]'
+    abort 'Usage: ruby test/history/approved.rb check CORPUS | fetch-sources CORPUS [SDK_REPOSITORY]'
   end
 end
