@@ -14,11 +14,11 @@ TEMPORAL_TEST_HISTORY_DIR="$fresh" bundle exec rake test
 bundle exec ruby -Ilib test/history/replay.rb "$fresh"
 ```
 
-Use a new export directory for each run. An advisory Linux/Ruby 4 job runs
-the ordinary tests with export enabled, then replays those histories against the same
+Use a new export directory for each run. The ordinary Linux/Ruby 4 test run
+enables export, then an advisory step replays those histories against the same
 checkout and native bridge. Only `history_test`-enrolled tests export, and a
 test may pass without exporting anything. An empty export or a replay failure
-fails the advisory check, not required CI. The required suite runs without export.
+fails the advisory replay, not required CI.
 
 Fresh replay needs no corpus pin, publishing credentials, or deduplication.
 The merged-corpus replay job and capture from verified release gems are

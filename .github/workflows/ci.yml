@@ -91,8 +91,19 @@ jobs:
         env:
           # Selects the FIPS-mode aws-lc-rs crypto backend for the `fips: true` matrix legs.
           TEMPORALIO_FIPS: ${{ matrix.fips && '1' || '' }}
+          TEMPORAL_TEST_HISTORY_DIR: ${{ matrix.checkTarget && format('{0}/ruby-fresh-histories', runner.temp) || '' }}
+          TEMPORAL_HISTORY_SDK_CHECKOUT_REVISION: ${{ matrix.checkTarget && github.sha || '' }}
 
         run: bundle exec rake TESTOPTS="--verbose"
+
+      - name: Strictly replay fresh Ruby histories
+        if: matrix.checkTarget
+        continue-on-error: true
+        working-directory: ./temporalio
+        timeout-minutes: 15
+        env:
+          TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT: ${{ github.workspace }}
+        run: bundle exec ruby -Ilib test/history/replay.rb "$RUNNER_TEMP/ruby-fresh-histories"
 
       - name: Test Ruby with Sorbet runtime assertions
         if: ${{ matrix.os == 'ubuntu-latest' }}
@@ -106,16 +117,8 @@ jobs:
         run: bundle exec rake test TESTOPTS="--verbose"
 
   history-replay:
-    name: ${{ matrix.name }}
+    name: Replay approved Ruby history corpus
     continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Export and strictly replay fresh Ruby histories
-            source: fresh
-          - name: Replay approved Ruby history corpus
-            source: approved
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -136,23 +139,7 @@ jobs:
         run: |
           bundle install
           bundle exec rake compile
-      - name: Run Ruby tests with history export enabled
-        if: matrix.source == 'fresh'
-        working-directory: ./temporalio
-        timeout-minutes: 20
-        env:
-          TEMPORAL_TEST_HISTORY_DIR: ${{ runner.temp }}/ruby-fresh-histories
-          TEMPORAL_HISTORY_SDK_CHECKOUT_REVISION: ${{ github.sha }}
-        run: bundle exec rake test TESTOPTS="--verbose"
-      - name: Strictly replay fresh Ruby histories
-        if: matrix.source == 'fresh'
-        working-directory: ./temporalio
-        timeout-minutes: 15
-        env:
-          TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT: ${{ github.workspace }}
-        run: bundle exec ruby -Ilib test/history/replay.rb "$RUNNER_TEMP/ruby-fresh-histories"
       - name: Check out trusted corpus
-        if: matrix.source == 'approved'
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           repository: temporalio/sdk-history-corpus
@@ -160,16 +147,13 @@ jobs:
           path: history-corpus
           persist-credentials: false
       - name: Record corpus revision
-        if: matrix.source == 'approved'
         run: git -C history-corpus log -1 --format='Corpus revision %H' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify corpus and fetch exact recorded sources
-        if: matrix.source == 'approved'
         working-directory: ./temporalio
         run: |
           ruby test/history/approved.rb check ../history-corpus/ruby
           ruby test/history/approved.rb fetch-sources ../history-corpus/ruby
       - name: Strictly replay with current checkout
-        if: matrix.source == 'approved'
         working-directory: ./temporalio
         timeout-minutes: 15
         env:
@@ -178,7 +162,7 @@ jobs:
           bundle exec ruby -Ilib test/history/replay.rb ../history-corpus/ruby
           ruby test/history/approved.rb check ../history-corpus/ruby
       - name: Upload replay diagnostics
-        if: ${{ always() && matrix.source == 'approved' }}
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ruby-history-replay
