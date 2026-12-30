@@ -1,0 +1,67 @@
+name: Test CI bridges
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        # Earliest and latest supported
+        rubyVersion: ["3.3", "4.0"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          submodules: recursive
+
+      - name: Setup Ruby and Rust
+        uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: ${{ matrix.rubyVersion }}
+          bundler-cache: true
+          cargo-cache: false
+          working-directory: ./temporalio
+
+      - name: Setup development tools
+        uses: ./.github/actions/setup-tools
+
+      - name: Download Ruby bridges
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: bridge-${{ inputs.os }}
+          path: temporalio/lib/temporalio/internal/bridge
+
+      - name: Verify Ruby bridge
+        working-directory: ./temporalio
+        run: |
+          bundle exec ruby -Ilib -rtemporalio/internal/bridge -e \
+            'abort "Unexpected FIPS bridge" if Temporalio::Internal::Bridge::FIPS'
+
+      - name: Check generated protos
+        if: ${{ inputs.os == 'ubuntu-latest' && matrix.rubyVersion == '4.0' }}
+        working-directory: ./temporalio
+        run: bundle exec rake proto:check_generated
+
+      - name: Lint and test Ruby
+        working-directory: ./temporalio
+        timeout-minutes: 15
+        run: bundle exec rake rubocop yard rbs:install_collection steep test TESTOPTS="--verbose"
+
+      - name: Test Ruby with Sorbet runtime assertions
+        if: ${{ inputs.os == 'ubuntu-latest' }}
+        working-directory: ./temporalio
+        timeout-minutes: 10
+        env:
+          TEMPORAL_SORBET_RUNTIME_CHECK: "1"
+        run: bundle exec rake test TESTOPTS="--verbose"
