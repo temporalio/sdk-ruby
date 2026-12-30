@@ -203,6 +203,8 @@ The release command then:
    checksum and local-server topology. New release sources already contain the
    wrapper declarations: their source revision is the release SHA, not a
    synthetic source commit or a historical release label.
+   As in fresh PR CI, individual passing tests can export nothing, but the
+   aggregate export must be nonempty. Capture errors still fail the test.
 4. Strictly replays every fresh case **before** structural comparison. A single
    replay error, timeout or incomplete shutdown blocks a publishable candidate.
    Logs and session statuses remain intact. There is no clean-case filtering,
@@ -233,9 +235,8 @@ The uploaded `ruby-history-review-VERSION` artifact contains:
   candidate index/eligibility, counts, original source and release-artifact identity.
 
 No-new output is explicit: `state: no_new_cases` requires no corpus PR.
-`empty_fresh: true` separately distinguishes a completed eligible test selection
-that produced no histories; it does not bypass baseline/staged replay or the
-full-selection check. Never import an artifact containing `failure.json`, a
+A successful release can have zero new cases after deduplication, not an
+empty export. Never import an artifact containing `failure.json`, a
 pending exact-staged replay, or missing reports, even if a partial candidate
 directory exists. Workflow failure diagnostics are uploaded for inspection,
 not acceptance.

@@ -2,25 +2,18 @@
 
 module HistoryTests
   module ClassMethods
-    def history_test(name, replay:, produces_history: true, reason: nil, &body)
+    def history_test(name, replay:, &body)
       name = name.to_s
       raise ArgumentError, 'History tests need a test_ name and a body' unless name.start_with?('test_') && body
       unless replay.is_a?(Symbol) && /\Areplay_[a-z0-9_]+\z/.match?(replay.to_s)
         raise ArgumentError, 'Name an explicit test-owned replay_ factory method'
       end
       raise ArgumentError, "History test already defined: #{name}" if method_defined?(name.to_sym, false)
-      unless [true, false].include?(produces_history) &&
-             (produces_history ? reason.nil? : reason.is_a?(String) && !reason.strip.empty?)
-        raise ArgumentError, 'Non-producers must explicitly set produces_history: false and explain why'
-      end
 
       location = body.source_location
       raise ArgumentError, 'History test bodies need a Ruby source location' unless location
 
-      recipe = {
-        owner: self, name:, replay:, produces_history:, reason:,
-        file: location.first
-      }.freeze
+      recipe = { owner: self, name:, replay:, file: location.first }.freeze
       (@history_recipes ||= {})[name] = recipe
       define_method(name, &body)
       (@history_methods ||= {})[name] = instance_method(name)

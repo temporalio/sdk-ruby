@@ -58,8 +58,7 @@ class PluginTest < Test
     )
   end
 
-  history_test :test_client_plugin, replay: :replay_client_plugin, produces_history: false,
-                                    reason: 'Starts on an unpolled task queue; no workflow task can complete' do
+  history_test :test_client_plugin, replay: :replay_client_plugin do
     # Connect with a plugin that fails on connect
     err = assert_raises do
       env.reconnect_client(

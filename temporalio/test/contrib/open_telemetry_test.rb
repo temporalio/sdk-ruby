@@ -413,8 +413,7 @@ module Contrib
       assert_in_delta Time.now, Time.at(0, custom_span.start_timestamp, :nanosecond), 5 * 60.0
     end
 
-    history_test :test_client_fail, replay: :replay_simple_successes, produces_history: false,
-                                    reason: 'Exercises rejected client operations, not an executing workflow' do
+    history_test :test_client_fail, replay: :replay_simple_successes do
       # Workflow start fail
       exp_root = ExpectedSpan.new(name: 'root')
       act_root = trace do |client|

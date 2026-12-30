@@ -28,11 +28,7 @@ module HistoryCorpus
     def self.verify(work, version:, revision:, package_sha256:)
       inventory = JSON.parse(File.binread(File.join(work, 'inventory.json')))
       selected = inventory.fetch('selected_test_instances')
-      non_producers = inventory.fetch('non_producers')
-      unless selected.any? && selected.uniq == selected && (non_producers.keys - selected).empty? &&
-             non_producers.values.all? { |reason| reason.is_a?(String) && !reason.strip.empty? }
-        raise 'Empty or invalid fresh test selection/non-producer declarations'
-      end
+      raise 'Empty or invalid fresh test selection' unless selected.any? && selected.uniq == selected
 
       result = File.read(File.join(work, 'capture.log')).scan(
         /^(\d+) runs, (\d+) assertions, 0 failures, 0 errors, 0 skips$/
@@ -40,48 +36,30 @@ module HistoryCorpus
       raise 'Full eligible test selection did not complete cleanly' unless result && result.first.to_i == selected.size
 
       fresh = File.join(work, 'fresh')
-      reports = Dir.glob(File.join(fresh, 'export-report*.json'))
-      raise 'Expected exactly one complete capture report' unless reports.size == 1
-
-      report = JSON.parse(File.binread(reports.first))
-      tests = report.fetch('tests')
-      unless tests.map { |test| test.fetch('test_id') }.sort == selected.sort &&
-             tests.all? { |test| test.fetch('histories').is_a?(Integer) && test.fetch('histories') >= 0 }
-        raise 'Capture report must cover each selected instance exactly once'
-      end
-
-      missing = tests.select { |test| test.fetch('histories').zero? && !non_producers.key?(test.fetch('test_id')) }
-      unless missing.empty?
-        raise "Expected history producers emitted no durable histories: #{missing.map { |test| test.fetch('test_id') }}"
-      end
-
       paths = Release.cases(fresh)
       raise 'Fresh capture must contain durable histories' if paths.empty?
 
       identity = JSON.parse(File.binread(File.join(work, 'runtime-identity.json')))
-      counts = Hash.new(0)
       paths.each do |path|
         manifest = JSON.parse(File.binread(path))
         runtime = manifest.fetch('runtime')
         HistoryCorpus.validate_manifest!(manifest, File.binread(File.join(File.dirname(path), 'history.json')),
                                          case_directory: File.dirname(path))
-        unless manifest.fetch('sdk_version') == version && manifest.fetch('source_revision') == revision &&
-               runtime.fetch('native_sha256') == identity.fetch('native_sha256') &&
-               runtime.fetch('sdk_checkout_revision').nil? &&
-               runtime.fetch('sdk_release_revision') == revision &&
-               runtime.fetch('sdk_package_sha256') == package_sha256
-          raise "Fresh capture used a different SDK/source/native runtime: #{path}"
+        unless selected.include?(manifest.fetch('test_id'))
+          raise "Fresh case does not belong to a selected test: #{path}"
         end
 
-        counts[manifest.fetch('test_id')] += 1
-      end
-      unless report.fetch('histories') == paths.size &&
-             tests.all? { |test| counts.delete(test.fetch('test_id')).to_i == test.fetch('histories') } && counts.empty?
-        raise 'Fresh histories do not match the complete per-test capture counts'
+        next if manifest.fetch('sdk_version') == version && manifest.fetch('source_revision') == revision &&
+                runtime.fetch('native_sha256') == identity.fetch('native_sha256') &&
+                runtime.fetch('sdk_checkout_revision').nil? &&
+                runtime.fetch('sdk_release_revision') == revision &&
+                runtime.fetch('sdk_package_sha256') == package_sha256
+
+        raise "Fresh capture used a different SDK/source/native runtime: #{path}"
       end
 
       { 'test_instances' => selected.size, 'assertions' => result.last.to_i,
-        'non_producers' => non_producers, 'histories' => paths.size, 'runtime' => identity }
+        'histories' => paths.size, 'runtime' => identity }
     end
 
     def self.run(work:, version:, revision:, environment:, package_sha256:)

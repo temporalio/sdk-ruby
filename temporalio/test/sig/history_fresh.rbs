@@ -9,6 +9,6 @@ module HistoryCorpus::Fresh
 end
 
 class HistoryFreshTest < Test
-  def with_capture: () { (String, String, HistoryCorpus::object, HistoryCorpus::object) -> void } -> void
+  def with_capture: () { (String, String, HistoryCorpus::object) -> void } -> void
   def verify_capture: (String work) -> HistoryCorpus::object
 end

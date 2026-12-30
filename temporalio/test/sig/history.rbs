@@ -1,8 +1,8 @@
 module HistoryTests
-  type recipe = { owner: Class, name: String, replay: Symbol, file: String, produces_history: bool, reason: String? }
+  type recipe = { owner: Class, name: String, replay: Symbol, file: String }
 
   module ClassMethods : Class
-    def history_test: (String | Symbol name, replay: Symbol, ?produces_history: bool, ?reason: String?) ?{ () [self: top] -> untyped } -> Symbol
+    def history_test: (String | Symbol name, replay: Symbol) ?{ () [self: top] -> untyped } -> Symbol
     def history_recipe: (String | Symbol name) -> recipe?
   end
 
@@ -14,7 +14,7 @@ module HistoryTests
 end
 
 class Test
-  def self.history_test: (String | Symbol name, replay: Symbol, ?produces_history: bool, ?reason: String?) ?{ () [self: instance] -> untyped } -> Symbol
+  def self.history_test: (String | Symbol name, replay: Symbol) ?{ () [self: instance] -> untyped } -> Symbol
   def self.history_recipe: (String | Symbol name) -> HistoryTests::recipe?
 end
 
