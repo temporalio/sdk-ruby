@@ -1,0 +1,2 @@
+Fixed an activity cancellation that arrived during the encoding or storage of the activity result or failure. The cancellation no longer interrupts that work, and the worker reports the original result or failure.
+Fixed an activity cancellation that arrived during the retrieval or decoding of the activity input. The worker no longer loses the cancellation, and delivers it when the activity code starts.

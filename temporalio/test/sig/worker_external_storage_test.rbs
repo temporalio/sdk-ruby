@@ -162,6 +162,32 @@ class WorkerExternalStorageTest < Test
     def execute: () -> untyped
   end
 
+  CANCEL_DETAILS: Hash[Symbol, Hash[Symbol, bool]]
+
+  class PausingStorageDriver < InMemoryStorageDriver
+    @resume: Queue
+
+    attr_reader pause_on: (:store | :retrieve)?
+    attr_reader paused: Queue
+
+    def initialize: (pause_on: :store | :retrieve) -> void
+    def resume: -> void
+    private def pause: (:store | :retrieve operation) -> void
+  end
+
+  class CancelTimingActivity < Temporalio::Activity::Definition
+    attr_accessor self.cancel_task_sender: Proc?
+
+    def execute: (String outcome) -> String
+  end
+
+  class CancelTimingFiberActivity < CancelTimingActivity
+  end
+
+  class CancelTimingNoRaiseActivity < Temporalio::Activity::Definition
+    def execute: (String _input) -> String
+  end
+
   class FailingWorkflow < Temporalio::Workflow::Definition
     def execute: () -> untyped
   end
@@ -293,6 +319,18 @@ class WorkerExternalStorageTest < Test
   def first_failed_result: (
     Array[Temporalio::Internal::Bridge::Api::CoreInterface::ActivityTaskCompletion] activity_completions
   ) -> untyped
+  def with_directly_driven_activity_worker: [T] (
+    Temporalio::Converters::StorageDriver driver,
+    singleton(Temporalio::Activity::Definition) activity
+  ) { (Temporalio::Internal::Worker::ActivityWorker, Queue, Temporalio::Client) -> T } -> T
+  def activity_result_when_canceled_while_paused: (
+    PausingStorageDriver driver,
+    String input,
+    ?activity: singleton(Temporalio::Activity::Definition),
+    ?details: Hash[Symbol, bool]
+  ) -> untyped
+  def start_task: (String input, ?converter: Temporalio::Converters::DataConverter) -> untyped
+  def cancel_task: (Hash[Symbol, bool] details) -> untyped
   def first_canceled_result: (
     Array[Temporalio::Internal::Bridge::Api::CoreInterface::ActivityTaskCompletion] activity_completions
   ) -> untyped

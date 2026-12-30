@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'async'
 require 'base64'
 require 'base64_codec'
 require 'in_memory_storage_driver'
@@ -30,6 +31,10 @@ class WorkerExternalStorageTest < Test
   NexusTarget = Temporalio::Converters::StorageDriverNexusInfo
   NexusContext = Temporalio::Api::Nexus::V1::PropagatedSerializationContext
   GATED_TEXT = 'gated-'
+  CANCEL_DETAILS = {
+    cancel: { is_cancelled: true }, pause: { is_paused: true }, reset: { is_reset: true },
+    worker_shutdown: { is_worker_shutdown: true }
+  }.freeze
 
   class StorageActivity < Temporalio::Activity::Definition
     def execute(input)
@@ -834,6 +839,155 @@ class WorkerExternalStorageTest < Test
     refute completions.any? { |completion| completion.result.failed }, 'Expected no failed completion'
     canceled_result = first_canceled_result(completions)
     assert_equal 'Activity canceled', canceled_result.failure.message
+  end
+
+  # Holds the first call of the given operation until {resume}
+  class PausingStorageDriver < InMemoryStorageDriver
+    attr_reader :pause_on, :paused
+
+    def initialize(pause_on:)
+      super()
+      @pause_on = pause_on
+      @paused = Queue.new
+      @resume = Queue.new
+    end
+
+    def resume
+      @resume << true
+    end
+
+    def store(context, payloads)
+      pause(:store)
+      super
+    end
+
+    def retrieve(context, claims)
+      pause(:retrieve)
+      super
+    end
+
+    private
+
+    def pause(operation)
+      return unless @pause_on == operation
+
+      @pause_on = nil
+      @paused << true
+      @resume.pop(timeout: 10)
+    end
+  end
+
+  class CancelTimingActivity < Temporalio::Activity::Definition
+    class << self
+      attr_accessor :cancel_task_sender
+    end
+
+    def execute(outcome)
+      case outcome
+      when 'fail'
+        raise Temporalio::Error::ApplicationError.new('Activity failed', 'failure-detail')
+      when 'cancel-while-returning'
+        CancelTimingActivity.cancel_task_sender&.call
+      end
+      'activity-result'
+    end
+  end
+
+  class CancelTimingFiberActivity < CancelTimingActivity
+    activity_name 'CancelTimingActivity'
+    activity_executor :fiber
+  end
+
+  class CancelTimingNoRaiseActivity < Temporalio::Activity::Definition
+    activity_name 'CancelTimingActivity'
+    activity_cancel_raise false
+
+    def execute(_input)
+      Temporalio::Activity::Context.current.cancellation.canceled? ? 'saw cancel' : 'did not see cancel'
+    end
+  end
+
+  def test_cancel_while_storing_an_activity_result_does_not_change_the_result
+    CANCEL_DETAILS.each_value do |details|
+      driver = PausingStorageDriver.new(pause_on: :store)
+      result = activity_result_when_canceled_while_paused(driver, 'complete', details:)
+
+      refute_nil result.completed, "Expected completion with #{details}, got #{result}"
+      assert_reference result.completed.result
+      assert_equal 1, targets_of(driver, 'activity-result').size
+    end
+  end
+
+  def test_cancel_while_storing_an_activity_failure_does_not_change_the_failure
+    result = activity_result_when_canceled_while_paused(PausingStorageDriver.new(pause_on: :store), 'fail')
+
+    assert_equal 'Activity failed', result.failed&.failure&.message
+    assert_reference result.failed.failure.application_failure_info.details.payloads.first
+  end
+
+  def test_cancel_while_storing_from_a_fiber_activity_does_not_change_the_outcome
+    skip_if_fibers_not_supported!
+    Async do
+      result = activity_result_when_canceled_while_paused(
+        PausingStorageDriver.new(pause_on: :store), 'complete', activity: CancelTimingFiberActivity
+      )
+      refute_nil result.completed, "Expected completion, got #{result}"
+
+      result = activity_result_when_canceled_while_paused(
+        PausingStorageDriver.new(pause_on: :store), 'fail', activity: CancelTimingFiberActivity
+      )
+      assert_equal 'Activity failed', result.failed&.failure&.message
+    end.wait
+  end
+
+  def test_cancel_while_retrieving_activity_input_is_delivered_to_the_activity
+    result = activity_result_when_canceled_while_paused(PausingStorageDriver.new(pause_on: :retrieve), 'complete')
+    assert_equal 'Activity canceled', result.cancelled&.failure&.message
+
+    { pause: 'ActivityPause', reset: 'ActivityReset' }.each do |kind, type|
+      result = activity_result_when_canceled_while_paused(
+        PausingStorageDriver.new(pause_on: :retrieve), 'complete', details: CANCEL_DETAILS.fetch(kind)
+      )
+      refute_nil result.failed, "Expected failure, got #{result}"
+      assert_equal type, result.failed.failure.application_failure_info.type
+    end
+  end
+
+  def test_cancel_while_retrieving_fiber_activity_input_is_delivered_to_the_activity
+    skip_if_fibers_not_supported!
+    Async do
+      result = activity_result_when_canceled_while_paused(
+        PausingStorageDriver.new(pause_on: :retrieve), 'complete', activity: CancelTimingFiberActivity
+      )
+      assert_equal 'Activity canceled', result.cancelled&.failure&.message
+    end.wait
+  end
+
+  def test_cancel_while_retrieving_input_is_visible_to_an_activity_that_disables_the_raise
+    driver = PausingStorageDriver.new(pause_on: :retrieve)
+    result = activity_result_when_canceled_while_paused(driver, 'input', activity: CancelTimingNoRaiseActivity)
+
+    refute_nil result.completed, "Expected completion, got #{result}"
+    assert_equal 1, targets_of(driver, 'saw cancel').size
+  end
+
+  def test_cancel_sent_as_activity_code_returns_does_not_interrupt_storage
+    skip_if_fibers_not_supported!
+    Async do
+      driver = InMemoryStorageDriver.new
+      with_directly_driven_activity_worker(driver, CancelTimingFiberActivity) do |activity_worker, completions|
+        # The scheduled fiber runs at once, but the raise it causes only arrives when the activity fiber next yields
+        CancelTimingActivity.cancel_task_sender = proc do
+          Fiber.schedule { activity_worker.handle_task(cancel_task(CANCEL_DETAILS.fetch(:cancel))) }
+        end
+        activity_worker.handle_task(start_task('cancel-while-returning'))
+        result = completions.pop(timeout: 10)&.result or flunk('No completion')
+        assert_equal 'Activity canceled', result.cancelled&.failure&.message
+        assert_empty targets_of(driver, 'activity-result')
+      end
+    ensure
+      CancelTimingActivity.cancel_task_sender = nil
+    end.wait
   end
 
   class FailingWorkflow < Temporalio::Workflow::Definition
@@ -2129,6 +2283,58 @@ class WorkerExternalStorageTest < Test
       result = handle.result
     end
     [result, Array.new(completions.size) { completions.pop }]
+  end
+
+  # Hands tasks to an activity worker directly, and catches its completions before they reach core, so that a test
+  # controls exactly when a cancel arrives
+  def with_directly_driven_activity_worker(driver, activity)
+    client = client_with_storage(driver)
+    worker = Temporalio::Worker.new(client:, task_queue: "tq-#{SecureRandom.uuid}", activities: [activity])
+    bridge_worker = worker._bridge_worker
+    completions = Queue.new
+    %i[complete_activity_task complete_activity_task_in_background].each do |name|
+      bridge_worker.define_singleton_method(name) { |completion| completions << completion }
+    end
+    yield Temporalio::Internal::Worker::ActivityWorker.new(worker:, bridge_worker:), completions, client
+  end
+
+  def activity_result_when_canceled_while_paused(
+    driver, input, activity: CancelTimingActivity, details: CANCEL_DETAILS.fetch(:cancel)
+  )
+    with_directly_driven_activity_worker(driver, activity) do |activity_worker, completions, client|
+      # Storing the input must not be what pauses
+      converter = driver.pause_on == :retrieve ? client.data_converter : Temporalio::Converters::DataConverter.default
+      activity_worker.handle_task(start_task(input, converter:))
+      driver.paused.pop(timeout: 10) or flunk('Storage never started')
+      activity_worker.handle_task(cancel_task(details))
+      driver.resume
+      completion = completions.pop(timeout: 10) or flunk('No completion')
+      activity_worker.wait_all_complete
+      assert_empty completions
+      completion.result
+    end
+  end
+
+  def start_task(input, converter: Temporalio::Converters::DataConverter.default)
+    now = Google::Protobuf::Timestamp.from_time(Time.now)
+    Temporalio::Internal::Bridge::Api::ActivityTask::ActivityTask.new(
+      task_token: 'token',
+      start: Temporalio::Internal::Bridge::Api::ActivityTask::Start.new(
+        workflow_execution: Temporalio::Api::Common::V1::WorkflowExecution.new,
+        activity_id: 'act-id', run_id: 'act-run', activity_type: 'CancelTimingActivity',
+        scheduled_time: now, current_attempt_scheduled_time: now, started_time: now,
+        input: [converter.to_payload(input)]
+      )
+    )
+  end
+
+  def cancel_task(details)
+    Temporalio::Internal::Bridge::Api::ActivityTask::ActivityTask.new(
+      task_token: 'token',
+      cancel: Temporalio::Internal::Bridge::Api::ActivityTask::Cancel.new(
+        details: Temporalio::Internal::Bridge::Api::ActivityTask::ActivityCancellationDetails.new(**details)
+      )
+    )
   end
 
   def assert_storage_failure_retried(driver, failure_message)

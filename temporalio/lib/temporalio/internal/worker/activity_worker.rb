@@ -60,9 +60,9 @@ module Temporalio
           @running_activities_empty_condvar = ConditionVariable.new
         end
 
-        def set_running_activity(task_token, activity)
+        def add_running_activity(task_token)
           @running_activities_mutex.synchronize do
-            @running_activities[task_token] = activity
+            @running_activities[task_token] = CancelGate.new
           end
         end
 
@@ -97,7 +97,7 @@ module Temporalio
         end
 
         def handle_start_task(task_token, start)
-          set_running_activity(task_token, nil)
+          cancel_gate = add_running_activity(task_token)
 
           # Find activity definition, falling back to dynamic if not found and not reserved name
           defn = @activities[start.activity_type]
@@ -117,7 +117,7 @@ module Temporalio
             # Set current executor
             Activity::Context._current_executor = executor
             # Execute with error handling
-            execute_activity(task_token, defn, start)
+            execute_activity(task_token, defn, start, cancel_gate)
           ensure
             # Unset at the end
             Activity::Context._current_executor = nil
@@ -149,13 +149,13 @@ module Temporalio
         end
 
         def handle_cancel_task(task_token, cancel)
-          activity = get_running_activity(task_token)
-          if activity.nil?
+          cancel_gate = get_running_activity(task_token)
+          if cancel_gate.nil?
             @scoped_logger.warn("Cannot find activity to cancel for token #{task_token}")
             return
           end
           begin
-            activity._cancel(
+            cancel_gate.cancel(
               reason: cancel.reason.to_s,
               details: Activity::CancellationDetails.new(
                 gone_from_server: cancel.details.is_not_found,
@@ -167,13 +167,13 @@ module Temporalio
               )
             )
           rescue StandardError => e
-            @scoped_logger.warn("Failed cancelling activity #{activity.info.activity_type} \
-              with ID #{activity.info.activity_id}")
+            info = cancel_gate.activity&.info
+            @scoped_logger.warn("Failed cancelling activity #{info&.activity_type} with ID #{info&.activity_id}")
             @scoped_logger.warn(e)
           end
         end
 
-        def execute_activity(task_token, defn, start)
+        def execute_activity(task_token, defn, start, cancel_gate)
           # Build info. Standalone activities have some empty fields on the wire; translate
           # empty strings to nil for the user-facing Info fields.
           workflow_id = Internal::ProtoUtils.string_or(start.workflow_execution&.workflow_id, nil)
@@ -259,9 +259,8 @@ module Temporalio
             runtime_metric_meter: @runtime_metric_meter
           )
           Activity::Context._current_executor&.set_activity_context(defn, activity)
-          set_running_activity(task_token, activity)
           run_activity(
-            defn, activity, input,
+            defn, activity, input, cancel_gate,
             heartbeat_data_converter: storage_data_converter(storage_target_for_task(start)),
             result_data_converter: storage_data_converter(result_storage_target(start))
           )
@@ -286,7 +285,7 @@ module Temporalio
           remove_running_activity(task_token)
         end
 
-        def run_activity(defn, activity, input, heartbeat_data_converter:, result_data_converter:)
+        def run_activity(defn, activity, input, cancel_gate, heartbeat_data_converter:, result_data_converter:)
           result = begin
             # Create the instance. We choose to do this before interceptors so that it is available in the interceptor.
             activity.instance = defn.instance.is_a?(Proc) ? defn.instance.call : defn.instance # steep:ignore
@@ -300,7 +299,7 @@ module Temporalio
             impl.init(OutboundImplementation.new(self, activity.info.task_token, heartbeat_data_converter))
 
             # Execute
-            result = impl.execute(input)
+            result = cancel_gate.open(activity) { impl.execute(input) }
 
             # Success
             Bridge::Api::ActivityResult::ActivityExecutionResult.new(
@@ -423,6 +422,46 @@ module Temporalio
           raise ArgumentError,
                 "Activity #{activity} " \
                 "is not registered on this worker, available activities: #{@activities.keys.sort.join(', ')}"
+        end
+
+        # Lets a cancel through to an activity only while its code runs. The worker retrieves input before that and
+        # stores the outcome after it, and neither may lose the cancel or be interrupted by it.
+        class CancelGate
+          attr_reader :activity
+
+          def initialize
+            @mutex = Mutex.new
+            @activity = nil
+            @pending_cancel = nil
+            @closed = false
+          end
+
+          def cancel(reason:, details:)
+            @mutex.synchronize do
+              next if @closed
+
+              activity = @activity
+              if activity
+                activity._cancel(reason:, details:)
+              else
+                @pending_cancel ||= [reason, details]
+              end
+            end
+          end
+
+          def open(activity)
+            @mutex.synchronize do
+              @activity = activity
+              reason, details = @pending_cancel
+              activity._cancel(reason:, details:) if reason && details
+            end
+            yield
+          ensure
+            @mutex.synchronize { @closed = true }
+            # Executors raise asynchronously, so yield for a raise that was sent but has not arrived. Otherwise it would
+            # interrupt whatever runs next.
+            sleep(0) if activity.cancellation_details
+          end
         end
 
         class RunningActivity < Activity::Context

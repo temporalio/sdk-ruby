@@ -12,8 +12,8 @@ module Temporalio
           bridge_worker: Bridge::Worker,
         ) -> void
 
-        def set_running_activity: (String task_token, RunningActivity? activity) -> void
-        def get_running_activity: (String task_token) -> RunningActivity?
+        def add_running_activity: (String task_token) -> CancelGate
+        def get_running_activity: (String task_token) -> CancelGate?
         def remove_running_activity: (String task_token) -> void
         def wait_all_complete: -> void
 
@@ -21,11 +21,17 @@ module Temporalio
         def handle_start_task: (String task_token, untyped start) -> void
         def handle_cancel_task: (String task_token, untyped cancel) -> void
 
-        def execute_activity: (String task_token, Activity::Definition::Info defn, untyped start) -> void
+        def execute_activity: (
+          String task_token,
+          Activity::Definition::Info defn,
+          untyped start,
+          CancelGate cancel_gate
+        ) -> void
         def run_activity: (
           Activity::Definition::Info defn,
           RunningActivity activity,
           Temporalio::Worker::Interceptor::Activity::ExecuteInput input,
+          CancelGate cancel_gate,
           heartbeat_data_converter: Converters::DataConverter,
           result_data_converter: Converters::DataConverter
         ) -> void
@@ -40,6 +46,18 @@ module Temporalio
         ) -> Bridge::Api::ActivityResult::ActivityExecutionResult
 
         def assert_valid_activity: (String activity) -> void
+
+        class CancelGate
+          @mutex: Mutex
+          @pending_cancel: [String, Activity::CancellationDetails]?
+          @closed: bool
+
+          attr_reader activity: RunningActivity?
+
+          def initialize: -> void
+          def cancel: (reason: String, details: Activity::CancellationDetails) -> void
+          def open: [T] (RunningActivity activity) { -> T } -> T
+        end
 
         class RunningActivity < Activity::Context
           attr_reader _server_requested_cancel: bool
