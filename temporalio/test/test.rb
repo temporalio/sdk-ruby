@@ -53,7 +53,10 @@ module TemporalioTestMode
   end
 end
 
+require 'history/enrollment'
+
 class Test < Minitest::Test
+  extend HistoryTests::ClassMethods
   include ExtraAssertions
   include WorkflowUtils
 
@@ -371,4 +374,9 @@ class Test < Minitest::Test
       raise 'Missing keys' unless keys.all? { |key| list_resp.custom_attributes.has_key?(key.name) } # rubocop:disable Style/PreferredHashMethods
     end
   end
+end
+
+if !ENV.fetch('TEMPORAL_TEST_HISTORY_DIR', '').empty? || ARGV.any? { |arg| arg.start_with?('--export-histories=') }
+  require 'history/plugin'
+  HistoryCorpus.install!
 end

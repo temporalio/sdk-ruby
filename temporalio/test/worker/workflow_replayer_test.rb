@@ -42,7 +42,13 @@ module Worker
       end
     end
 
-    def test_simple
+    def self.replay_simple
+      Temporalio::Worker::WorkflowReplayer.new(
+        workflows: [SayHelloWorkflow]
+      )
+    end
+
+    history_test :test_simple, replay: :replay_simple do
       # Run simple workflow to completion and get history
       history = execute_workflow(SayHelloWorkflow, { name: 'Temporal' }, activities: [SayHelloActivity]) do |handle|
         assert_equal 'Hello, Temporal!', handle.result
@@ -80,7 +86,7 @@ module Worker
                                                      .replay_failure
     end
 
-    def test_incomplete_run
+    history_test :test_incomplete_run, replay: :replay_simple do
       # Start simple workflow and get history
       history = execute_workflow(
         SayHelloWorkflow, { name: 'Temporal', should_hang: true }, activities: [SayHelloActivity]
@@ -95,7 +101,7 @@ module Worker
                                                      .replay_failure
     end
 
-    def test_failed_run
+    history_test :test_failed_run, replay: :replay_simple do
       # Run to failure and get history
       history = execute_workflow(
         SayHelloWorkflow, { name: 'Temporal', should_error: true }, activities: [SayHelloActivity]
@@ -130,7 +136,7 @@ module Worker
                                                              .replay_failure
     end
 
-    def test_task_failure
+    history_test :test_task_failure, replay: :replay_simple do
       # Run to failure and get history
       history = execute_workflow(
         SayHelloWorkflow, { name: 'Temporal', should_fail_task: true }, activities: [SayHelloActivity]

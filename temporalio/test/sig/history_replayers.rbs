@@ -1,0 +1,205 @@
+class ActivityInfoStandaloneTest < Test
+  def self.replay_info_workflow_scheduled_fields_set_correctly: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class ClientTest < Test
+  def self.replay_result_retries_when_history_long_poll_returns_no_events: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_last_completion_result: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_has_last_completion_result: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class ClientWorkflowInterceptorChainTest < Test
+  def self.replay_two_workflow_interceptors_called_in_order_on_start: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class Contrib::OpenTelemetryTest < Test
+  def self.replay_simple_successes: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class PluginTest < Test
+  def self.replay_client_plugin: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_worker_plugin: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_simple_plugin: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class Worker::WorkflowReplayerTest < Test
+  def self.replay_simple: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerExternalStorageTest < Test
+  def self.replay_workflow_payloads_are_stored_as_references_in_history: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_codec_encodes_payloads_before_they_are_stored: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_activity_reads_stored_raw_args_and_heartbeat_details: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_workflow_worker_stores_carry_the_worker_namespace: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_worker_reads_encoded_reference: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_async_activity_completion_is_stored: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_async_activity_cancellation_by_id_is_stored_for_the_workflow: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_child_workflow_input_and_result_are_stored: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_local_activity_result_is_stored: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_activity_failure_details_are_stored: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_workflow_failure_details_are_stored: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_input_is_stored_for_the_operation: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_workflow_result_is_stored_for_the_workflow: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_workflow_activity_payloads_are_stored_for_the_workflow: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_child_input_is_stored_for_the_child_and_its_result_for_the_parent: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_external_signal_is_stored_for_the_signaled_workflow: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_continue_as_new_input_is_stored_for_the_next_run: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_child_signal_is_stored_for_the_child: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_result_of_a_child_that_continued_as_new_is_stored_for_the_child: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_client_workflow_payloads_are_stored_for_the_workflow: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerTest < Test
+  def self.replay_can_run_with_autoscaling_poller_behavior: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_custom_slot_supplier_simple: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_custom_slot_supplier_blocking: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_custom_slot_supplier_raising: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowActivityTest < Test
+  def self.replay_simple: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_activity_without_result_from_go_sdk: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_failure: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_cancellation: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_local_backoff: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_cancellation_pause: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowChildTest < Test
+  def self.replay_simple: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_cancel: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_signal: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_parent_close_policy: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_search_attributes: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_many_children: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowEventGroupsTest < Test
+  def self.replay_user_provided_label_ids: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_label_payload_is_json_plain: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_label_payload_uses_default_converter_not_worker_converter: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_label_payload_is_codec_encoded_but_ids_are_not: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_commands_in_a_scope_carry_its_marker: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nesting_scopes_composes: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_reentering_a_group_nests_correctly: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_a_group_can_be_scoped_from_two_concurrent_branches: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_a_task_started_inside_a_scope_keeps_it_after_exit: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_a_task_created_outside_a_scope_does_not_inherit_it: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_a_scope_unwinds_cleanly_when_its_body_throws: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_static_signal_handler_implicit_group: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_runtime_signal_handler_implicit_group: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_buffered_signal_keeps_its_original_implicit_marker: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_catch_all_signal_handler_implicit_group: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_static_update_handler_implicit_group: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_runtime_update_handler_implicit_group: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_catch_all_update_handler_implicit_group: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_markers_dedupe_by_id: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_timer_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_stdlib_timeout_and_sleep_carry_ambient_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_activity_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_local_activity_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_local_activity_backoff_rebuilds_label_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_child_workflow_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_external_workflow_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_child_workflow_signal_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_metadata_commands_carry_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_continue_as_new_carries_markers: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_event_group_rejects_empty_id_and_label: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_outbound_interceptor_can_add_event_groups: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowExternalTest < Test
+  def self.replay_signal: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowHandlerTest < Test
+  def self.replay_simple: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_manual_definition: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_custom_name: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_arguments: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_dynamic: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_update_validator: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_rejected_update_does_not_evaluate_conditions: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_unfinished_handlers_warn: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_update_and_workflow_completion: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_update_info: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_retry_start_update: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_update_with_start_simple: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_signal_with_start: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_handler_name_reuse: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowNexusTest < Test
+  def self.replay_nexus_sync_operation_success: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_sync_operation_handler_error: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_async_operation_success: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_async_operation_failure: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_handle_async_has_token: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_cancellation_try_cancel: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_multiple_operations_in_sequence: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_concurrent_operations: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_with_timeout: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_timeout: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_error_attributes: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_with_symbol_names: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_handler_error: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_summary_in_history: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_schedule_to_start_timeout: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_start_to_close_timeout: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_nexus_operation_open_telemetry_tracing: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowPriorityTest < Test
+  def self.replay_workflow_priority: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowTest < Test
+  def self.replay_simple: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_workflow_init: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_raw_value: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_arg_count: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_info: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_history_info: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_wait_condition: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_timer: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_search_attributes_memo: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_upsert_memo_accepts_hash_or_keywords: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_continue_as_new: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_stack_trace: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_logger: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_cancel: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_future: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_fiber_yield: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_payload_codec: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_dynamic: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_context_frozen: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_initializer_failure: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_queue: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_sized_queue: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_mutex: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_mutex_sleep: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_utilities: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_patch_activation_callback: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_patch_activation_callback_not_called_for_deprecate_patch: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_activated_patch_replays_on_unactivated_new_worker: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_custom_metrics: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_fail_workflow_payload_converter: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_context_instance: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_worker_client_replacement: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_reserved_names: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_user_metadata: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_workflow_metadata: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_dynamic_local_activity: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_hints: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_non_durable_timer: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_last_failure: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_leftover_wait: () -> Temporalio::Worker::WorkflowReplayer
+end
+
+class WorkerWorkflowVersioningTest < Test
+  def self.replay_workflows_can_use_default_versioning_behavior: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_workflows_can_use_versioning_override: () -> Temporalio::Worker::WorkflowReplayer
+  def self.replay_child_workflow_without_versioning_override: () -> Temporalio::Worker::WorkflowReplayer
+end
+

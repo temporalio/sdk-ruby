@@ -52,7 +52,13 @@ class PluginTest < Test
     end
   end
 
-  def test_client_plugin
+  def self.replay_client_plugin
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SimpleWorkflow]
+    )
+  end
+
+  history_test :test_client_plugin, replay: :replay_client_plugin do
     # Connect with a plugin that fails on connect
     err = assert_raises do
       env.reconnect_client(
@@ -144,7 +150,14 @@ class PluginTest < Test
     end
   end
 
-  def test_worker_plugin
+  def self.replay_worker_plugin
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SimpleWorkflow],
+      plugins: [WorkerPluginForTest.new, SecondWorkerPluginForTest.new]
+    )
+  end
+
+  history_test :test_worker_plugin, replay: :replay_worker_plugin do
     # Fail run
     err = assert_raises do
       Temporalio::Worker.new(client: env.client,
@@ -186,6 +199,24 @@ class PluginTest < Test
     include Temporalio::Worker::Plugin
   end
 
+  def self.replay_simple_plugin
+    values = []
+    converter = ToPayloadTrackingPayloadConverter.new(Temporalio::Converters::PayloadConverter.default)
+    plugin = Temporalio::SimplePlugin.new(
+      name: 'simple-plugin',
+      data_converter: Temporalio::Converters::DataConverter.new(payload_converter: converter),
+      workflows: [SimpleWorkflow],
+      run_context: lambda { |worker_options, next_call|
+        values << worker_options
+        next_call.call(worker_options)
+      }
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [],
+      plugins: [plugin]
+    )
+  end
+
   def test_plugin_methods_not_implemented
     err = assert_raises(ArgumentError) do
       Temporalio::Client.connect('does-not-matter', 'does-not-matter', plugins: [MethodsNotImplementedPlugin.new])
@@ -212,7 +243,7 @@ class PluginTest < Test
     end
   end
 
-  def test_simple_plugin
+  history_test :test_simple_plugin, replay: :replay_simple_plugin do
     # Create a simple plugin that just confirms some things are properly set
     payload_converter = ToPayloadTrackingPayloadConverter.new(Temporalio::Converters::PayloadConverter.default)
     run_context_calls = []

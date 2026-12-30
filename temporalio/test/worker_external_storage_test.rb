@@ -60,7 +60,23 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_payloads_are_stored_as_references_in_history
+  def self.replay_workflow_payloads_are_stored_as_references_in_history
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [StorageWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  history_test :test_workflow_payloads_are_stored_as_references_in_history,
+               replay: :replay_workflow_payloads_are_stored_as_references_in_history do
     client = client_with_storage(InMemoryStorageDriver.new)
     execute_workflow(
       StorageWorkflow, 'start-input',
@@ -88,6 +104,291 @@ class WorkerExternalStorageTest < Test
         .outcome.success.payloads.first
       assert_reference first_attrs(events, :workflow_execution_completed_event_attributes).result.payloads.first
     end
+  end
+
+  def self.replay_codec_encodes_payloads_before_they_are_stored
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: Base64Codec.new,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [StorageWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_worker_reads_encoded_reference
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: Base64Codec.new,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [EchoWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_async_activity_completion_is_stored
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [AsyncCompletionWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_child_workflow_input_and_result_are_stored
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ParentWorkflow, ChildWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_workflow_failure_details_are_stored
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [FailingWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_workflow_result_is_stored_for_the_workflow
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [EchoWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_child_input_is_stored_for_the_child_and_its_result_for_the_parent
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [TargetParentWorkflow, ChildWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_child_signal_is_stored_for_the_child
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [SignalChildWorkflow, HandlerWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_client_workflow_payloads_are_stored_for_the_workflow
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ClientTargetWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_activity_reads_stored_raw_args_and_heartbeat_details
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [HeartbeatRetryWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_async_activity_cancellation_by_id_is_stored_for_the_workflow
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [AsyncCancellationWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_local_activity_result_is_stored
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [LocalActivityWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_nexus_operation_input_is_stored_for_the_operation
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_workflow_activity_payloads_are_stored_for_the_workflow
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ScheduleActivityWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_external_signal_is_stored_for_the_signaled_workflow
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [HandlerWorkflow, SignalExternalWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_result_of_a_child_that_continued_as_new_is_stored_for_the_child
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ContinuingChildParentWorkflow, ContinuingChildWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_workflow_worker_stores_carry_the_worker_namespace
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NoInputWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_activity_failure_details_are_stored
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ActivityFailureWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
+  end
+
+  def self.replay_continue_as_new_input_is_stored_for_the_next_run
+    converter = Temporalio::Converters::DataConverter.new(
+      payload_codec: nil,
+      external_storage: Temporalio::Converters::ExternalStorage.new(
+        drivers: [InMemoryStorageDriver.new], payload_size_threshold: 0
+      )
+    )
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [ContinueAsNewWorkflow, EchoWorkflow],
+      namespace: 'default',
+      data_converter: converter,
+      workflow_payload_codec_thread_pool: Temporalio::Worker::ThreadPool.default
+    )
   end
 
   def test_workflow_payloads_are_stored_as_encoded_references
@@ -190,7 +491,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_client_without_storage_cannot_read_stored_result
+  history_test :test_client_without_storage_cannot_read_stored_result,
+               replay: :replay_workflow_payloads_are_stored_as_references_in_history do
     execute_workflow(
       StorageWorkflow, 'start-input',
       activities: [StorageActivity],
@@ -206,7 +508,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_codec_encodes_payloads_before_they_are_stored
+  history_test :test_codec_encodes_payloads_before_they_are_stored,
+               replay: :replay_codec_encodes_payloads_before_they_are_stored do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver, payload_codec: Base64Codec.new)
     execute_workflow(
@@ -255,7 +558,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_activity_reads_stored_raw_args_and_heartbeat_details
+  history_test :test_activity_reads_stored_raw_args_and_heartbeat_details,
+               replay: :replay_activity_reads_stored_raw_args_and_heartbeat_details do
     driver = InMemoryStorageDriver.new
     execute_workflow(
       HeartbeatRetryWorkflow, 'activity-input',
@@ -306,7 +610,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_worker_stores_carry_the_worker_namespace
+  history_test :test_workflow_worker_stores_carry_the_worker_namespace,
+               replay: :replay_workflow_worker_stores_carry_the_worker_namespace do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -348,7 +653,7 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_worker_reads_encoded_reference
+  history_test :test_worker_reads_encoded_reference, replay: :replay_worker_reads_encoded_reference do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver, payload_codec: Base64Codec.new)
     # Written as another SDK would, so reading does not depend on how this SDK writes references
@@ -468,7 +773,7 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_completion_is_stored
+  history_test :test_async_activity_completion_is_stored, replay: :replay_async_activity_completion_is_stored do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -489,7 +794,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_completion_by_id_is_stored_for_the_workflow
+  history_test :test_async_activity_completion_by_id_is_stored_for_the_workflow,
+               replay: :replay_async_activity_completion_is_stored do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -510,7 +816,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_failure_by_id_is_stored_for_the_workflow
+  history_test :test_async_activity_failure_by_id_is_stored_for_the_workflow,
+               replay: :replay_async_activity_completion_is_stored do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -532,7 +839,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_async_activity_cancellation_by_id_is_stored_for_the_workflow
+  history_test :test_async_activity_cancellation_by_id_is_stored_for_the_workflow,
+               replay: :replay_async_activity_cancellation_by_id_is_stored_for_the_workflow do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     activity = AsyncCompletionActivity.new
@@ -620,7 +928,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_child_workflow_input_and_result_are_stored
+  history_test :test_child_workflow_input_and_result_are_stored,
+               replay: :replay_child_workflow_input_and_result_are_stored do
     execute_workflow(
       ParentWorkflow, 'child-input',
       more_workflows: [ChildWorkflow],
@@ -643,7 +952,7 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_local_activity_result_is_stored
+  history_test :test_local_activity_result_is_stored, replay: :replay_local_activity_result_is_stored do
     execute_workflow(
       LocalActivityWorkflow, 'local-input',
       activities: [StorageActivity],
@@ -673,7 +982,7 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_activity_failure_details_are_stored
+  history_test :test_activity_failure_details_are_stored, replay: :replay_activity_failure_details_are_stored do
     execute_workflow(
       ActivityFailureWorkflow,
       activities: [FailingActivity],
@@ -842,7 +1151,7 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_failure_details_are_stored
+  history_test :test_workflow_failure_details_are_stored, replay: :replay_workflow_failure_details_are_stored do
     execute_workflow(
       FailingWorkflow,
       client: client_with_storage(InMemoryStorageDriver.new),
@@ -869,7 +1178,9 @@ class WorkerExternalStorageTest < Test
 
   exclude_from_cloud :needs_cloud_adaptation,
                      'Requires Cloud Nexus endpoint setup and a Go worker with Cloud TLS configuration.'
-  def test_nexus_operation_input_is_stored_for_the_operation
+
+  history_test :test_nexus_operation_input_is_stored_for_the_operation,
+               replay: :replay_nexus_operation_input_is_stored_for_the_operation do
     driver = InMemoryStorageDriver.new
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
@@ -1250,7 +1561,8 @@ class WorkerExternalStorageTest < Test
     assert_nil failed.payload_upload_metrics
   end
 
-  def test_workflow_result_is_stored_for_the_workflow
+  history_test :test_workflow_result_is_stored_for_the_workflow,
+               replay: :replay_workflow_result_is_stored_for_the_workflow do
     driver = InMemoryStorageDriver.new
     execute_workflow(
       EchoWorkflow, 'start-input',
@@ -1269,7 +1581,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_workflow_activity_payloads_are_stored_for_the_workflow
+  history_test :test_workflow_activity_payloads_are_stored_for_the_workflow,
+               replay: :replay_workflow_activity_payloads_are_stored_for_the_workflow do
     driver = InMemoryStorageDriver.new
     execute_workflow(
       ScheduleActivityWorkflow,
@@ -1315,7 +1628,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_child_input_is_stored_for_the_child_and_its_result_for_the_parent
+  history_test :test_child_input_is_stored_for_the_child_and_its_result_for_the_parent,
+               replay: :replay_child_input_is_stored_for_the_child_and_its_result_for_the_parent do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1343,7 +1657,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_external_signal_is_stored_for_the_signaled_workflow
+  history_test :test_external_signal_is_stored_for_the_signaled_workflow,
+               replay: :replay_external_signal_is_stored_for_the_signaled_workflow do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1373,7 +1688,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_continue_as_new_input_is_stored_for_the_next_run
+  history_test :test_continue_as_new_input_is_stored_for_the_next_run,
+               replay: :replay_continue_as_new_input_is_stored_for_the_next_run do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1454,7 +1770,7 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_child_signal_is_stored_for_the_child
+  history_test :test_child_signal_is_stored_for_the_child, replay: :replay_child_signal_is_stored_for_the_child do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1487,7 +1803,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_result_of_a_child_that_continued_as_new_is_stored_for_the_child
+  history_test :test_result_of_a_child_that_continued_as_new_is_stored_for_the_child,
+               replay: :replay_result_of_a_child_that_continued_as_new_is_stored_for_the_child do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1710,7 +2027,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_client_workflow_payloads_are_stored_for_the_workflow
+  history_test :test_client_workflow_payloads_are_stored_for_the_workflow,
+               replay: :replay_client_workflow_payloads_are_stored_for_the_workflow do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     execute_workflow(
@@ -1739,7 +2057,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_with_start_payloads_are_stored_for_the_workflow
+  history_test :test_with_start_payloads_are_stored_for_the_workflow,
+               replay: :replay_client_workflow_payloads_are_stored_for_the_workflow do
     driver = InMemoryStorageDriver.new
     client = client_with_storage(driver)
     worker = Temporalio::Worker.new(
@@ -1804,7 +2123,8 @@ class WorkerExternalStorageTest < Test
     end
   end
 
-  def test_client_headers_are_stored_for_the_call
+  history_test :test_client_headers_are_stored_for_the_call,
+               replay: :replay_client_workflow_payloads_are_stored_for_the_workflow do
     driver = InMemoryStorageDriver.new
     client = Temporalio::Client.new(
       **client_with_storage(driver).options.with(interceptors: [HeaderInterceptor.new]).to_h

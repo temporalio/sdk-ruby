@@ -114,6 +114,170 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Corpus collection is independent of gem publication. This job never pushes or opens a PR.
+  history_cases:
+    name: Validate and stage release corpus additions
+    needs: verify
+    continue-on-error: true
+    outputs:
+      new_cases: ${{ steps.collect.outputs.new_cases }}
+      validated: ${{ steps.collect.outcome == 'success' && steps.upload.outcome == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      RELEASE_SHA: ${{ needs.verify.outputs.head_sha }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ needs.verify.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: false
+          cargo-cache: false
+      - name: Read the Core comparator revision
+        id: history
+        run: |
+          set -euo pipefail
+          comparator="$(ruby .github/scripts/history_release.rb comparator-ref)"
+          echo "comparator=$comparator" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: temporalio/sdk-history-corpus
+          ref: main
+          path: history-corpus
+          persist-credentials: false
+      - name: Record corpus revision
+        run: git -C history-corpus log -1 --format='Corpus revision %H' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: temporalio/sdk-rust
+          ref: ${{ steps.history.outputs.comparator }}
+          path: history-comparator
+          persist-credentials: false
+      - name: Build the pinned shared comparator, not the Ruby SDK
+        working-directory: history-comparator
+        run: cargo build --locked --release --bin core-history
+      - uses: ./.github/actions/setup-tools
+      - name: Download verified release gems
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "release-dist-$VERSION" --dir release-dist
+      - name: Install exact locked dependencies and the native release artifact
+        run: |
+          ruby .github/scripts/history_release.rb install \
+            --dist "$GITHUB_WORKSPACE/release-dist" --version "$VERSION" \
+            --revision "$RELEASE_SHA" \
+            --gem-home "$GITHUB_WORKSPACE/build/history-gems" \
+            --output "$GITHUB_WORKSPACE/build/history-installation"
+      - name: Replay approved cases, collect all eligible tests, deduplicate and replay staged files
+        id: collect
+        run: |
+          ruby .github/scripts/history_release.rb run \
+            --baseline "$GITHUB_WORKSPACE/history-corpus/ruby" \
+            --work "$GITHUB_WORKSPACE/build/release-histories" \
+            --version "$VERSION" --revision "$RELEASE_SHA" \
+            --installation "$GITHUB_WORKSPACE/build/history-installation" \
+            --core-history "$GITHUB_WORKSPACE/history-comparator/target/release/core-history"
+      - name: Upload review candidate and diagnostics, including failed sessions
+        id: upload
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ruby-history-review-${{ needs.verify.outputs.version }}
+          path: |
+            build/release-histories
+            build/history-installation
+            !build/release-histories/go-cache
+            !build/release-histories/go-modcache
+            !build/release-histories/golangworker
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Record corpus review instructions
+        run: |
+          echo 'Review candidate/summary.json, deduplication.json and staged-replay.json.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'No-new output requires no corpus change. Never import a failed/incomplete candidate.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Require successful gem publication/smoke checks and the exact public SDK source ref before corpus import.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Review and merge the append-only corpus PR. The next SDK run reads the new corpus.' >> "$GITHUB_STEP_SUMMARY"
+
+  publish_history_corpus:
+    name: Propose append-only release histories
+    needs: [verify, history_cases, smoke_published, create_draft_release]
+    if: ${{ vars.HISTORY_CORPUS_APP_ID != '' && needs.history_cases.outputs.validated == 'true' && needs.history_cases.outputs.new_cases != '' && needs.history_cases.outputs.new_cases != '0' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: ruby-history-corpus-${{ needs.verify.outputs.version }}
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ needs.verify.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: false
+          cargo-cache: false
+      - name: Download this run's successful review artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "ruby-history-review-$VERSION" --dir validated-histories
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: temporalio/sdk-history-corpus
+          ref: main
+          path: corpus-proposal
+          persist-credentials: false
+      - name: Preflight without changing the corpus or contacting write APIs
+        id: proposal
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          RELEASE_SHA: ${{ needs.verify.outputs.head_sha }}
+        run: |
+          ruby .github/scripts/publish_history_corpus.rb --dry-run \
+            --source "$PWD/validated-histories/release-histories" --checkout "$PWD/corpus-proposal" \
+            --version "$VERSION" --revision "$RELEASE_SHA" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Mint a corpus-repository-only proposal token
+        if: ${{ steps.proposal.outputs.new_cases != '0' }}
+        id: corpus-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.HISTORY_CORPUS_APP_ID }}
+          private-key: ${{ secrets.HISTORY_CORPUS_APP_PRIVATE_KEY }}
+          owner: temporalio
+          repositories: sdk-history-corpus
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Verify published inputs and open or reuse the append-only proposal
+        if: ${{ steps.proposal.outputs.new_cases != '0' }}
+        env:
+          GH_TOKEN: ${{ steps.corpus-token.outputs.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          RELEASE_SHA: ${{ needs.verify.outputs.head_sha }}
+        run: |
+          ruby .github/scripts/publish_history_corpus.rb --publish \
+            --source "$PWD/validated-histories/release-histories" --checkout "$PWD/corpus-proposal" \
+            --version "$VERSION" --revision "$RELEASE_SHA" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
   publish:
     name: Publish to rubygems.org
     needs: verify

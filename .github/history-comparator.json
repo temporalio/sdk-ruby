@@ -1,0 +1,5 @@
+{
+  "repository": "temporalio/sdk-rust",
+  "revision": null,
+  "status": "Pending publication of the shared core-history CLI; never pin a local stand-in"
+}

@@ -21,7 +21,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_sync_operation_success
+  def self.replay_nexus_sync_operation_success
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusSyncOperationSuccessWorkflow]
+    )
+  end
+
+  history_test :test_nexus_sync_operation_success, replay: :replay_nexus_sync_operation_success do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
       result = execute_workflow(NexusSyncOperationSuccessWorkflow, endpoint)
@@ -37,7 +43,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_sync_operation_handler_error
+  def self.replay_nexus_sync_operation_handler_error
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusSyncOperationHandlerErrorWorkflow]
+    )
+  end
+
+  history_test :test_nexus_sync_operation_handler_error, replay: :replay_nexus_sync_operation_handler_error do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
       err = assert_raises(Temporalio::Error::WorkflowFailedError) do
@@ -56,7 +68,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_async_operation_success
+  def self.replay_nexus_async_operation_success
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusAsyncOperationSuccessWorkflow]
+    )
+  end
+
+  history_test :test_nexus_async_operation_success, replay: :replay_nexus_async_operation_success do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
       result = execute_workflow(NexusAsyncOperationSuccessWorkflow, endpoint)
@@ -72,7 +90,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_async_operation_failure
+  def self.replay_nexus_async_operation_failure
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusAsyncOperationFailureWorkflow]
+    )
+  end
+
+  history_test :test_nexus_async_operation_failure, replay: :replay_nexus_async_operation_failure do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
       err = assert_raises(Temporalio::Error::WorkflowFailedError) do
@@ -120,7 +144,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_handle_async_has_token
+  def self.replay_nexus_operation_handle_async_has_token
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusOperationHandleWorkflow]
+    )
+  end
+
+  history_test :test_nexus_operation_handle_async_has_token, replay: :replay_nexus_operation_handle_async_has_token do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -145,7 +175,7 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_handle_sync_has_no_token
+  history_test :test_nexus_operation_handle_sync_has_no_token, replay: :replay_nexus_operation_handle_async_has_token do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -203,7 +233,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_cancellation_try_cancel
+  def self.replay_nexus_operation_cancellation_try_cancel
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusCancellationWorkflow]
+    )
+  end
+
+  history_test :test_nexus_operation_cancellation_try_cancel, replay: :replay_nexus_operation_cancellation_try_cancel do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -221,7 +257,7 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_cancellation_abandon
+  history_test :test_nexus_operation_cancellation_abandon, replay: :replay_nexus_operation_cancellation_try_cancel do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -257,7 +293,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_multiple_operations_in_sequence
+  def self.replay_nexus_multiple_operations_in_sequence
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusMultipleOperationsWorkflow]
+    )
+  end
+
+  history_test :test_nexus_multiple_operations_in_sequence, replay: :replay_nexus_multiple_operations_in_sequence do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -283,7 +325,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_concurrent_operations
+  def self.replay_nexus_concurrent_operations
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusConcurrentOperationsWorkflow]
+    )
+  end
+
+  history_test :test_nexus_concurrent_operations, replay: :replay_nexus_concurrent_operations do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -304,7 +352,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_with_timeout
+  def self.replay_nexus_operation_with_timeout
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusOperationWithTimeoutSuccessWorkflow]
+    )
+  end
+
+  history_test :test_nexus_operation_with_timeout, replay: :replay_nexus_operation_with_timeout do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -326,7 +380,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_timeout
+  def self.replay_nexus_operation_timeout
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusOperationTimeoutWorkflow]
+    )
+  end
+
+  history_test :test_nexus_operation_timeout, replay: :replay_nexus_operation_timeout do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -359,7 +419,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_error_attributes
+  def self.replay_nexus_operation_error_attributes
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusOperationErrorCheckWorkflow]
+    )
+  end
+
+  history_test :test_nexus_operation_error_attributes, replay: :replay_nexus_operation_error_attributes do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -381,7 +447,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_with_symbol_names
+  def self.replay_nexus_operation_with_symbol_names
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusSymbolNamesWorkflow]
+    )
+  end
+
+  history_test :test_nexus_operation_with_symbol_names, replay: :replay_nexus_operation_with_symbol_names do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -413,7 +485,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_handler_error
+  def self.replay_nexus_handler_error
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusHandlerErrorWorkflow]
+    )
+  end
+
+  history_test :test_nexus_handler_error, replay: :replay_nexus_handler_error do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -434,7 +512,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_summary_in_history
+  def self.replay_nexus_operation_summary_in_history
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusOperationSummaryWorkflow]
+    )
+  end
+
+  history_test :test_nexus_operation_summary_in_history, replay: :replay_nexus_operation_summary_in_history do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -462,7 +546,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_schedule_to_start_timeout
+  def self.replay_nexus_schedule_to_start_timeout
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusScheduleToStartTimeoutWorkflow]
+    )
+  end
+
+  history_test :test_nexus_schedule_to_start_timeout, replay: :replay_nexus_schedule_to_start_timeout do
     # Create a nexus endpoint pointing to a task queue with no worker so no one
     # picks up the nexus task, triggering a SCHEDULE_TO_START timeout.
     nexus_task_queue = "tq-#{SecureRandom.uuid}"
@@ -495,7 +585,13 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_start_to_close_timeout
+  def self.replay_nexus_start_to_close_timeout
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusStartToCloseTimeoutWorkflow]
+    )
+  end
+
+  history_test :test_nexus_start_to_close_timeout, replay: :replay_nexus_start_to_close_timeout do
     env.with_kitchen_sink_worker(nexus: true) do |task_queue|
       endpoint = "nexus-endpoint-#{task_queue}"
 
@@ -516,7 +612,17 @@ class WorkerWorkflowNexusTest < Test
     end
   end
 
-  def test_nexus_operation_open_telemetry_tracing
+  def self.replay_nexus_operation_open_telemetry_tracing
+    provider = OpenTelemetry::SDK::Trace::TracerProvider.new
+    exporter = OpenTelemetry::SDK::Trace::Export::InMemorySpanExporter.new
+    provider.add_span_processor(OpenTelemetry::SDK::Trace::Export::SimpleSpanProcessor.new(exporter))
+    Temporalio::Worker::WorkflowReplayer.new(
+      workflows: [NexusOperationTracingWorkflow],
+      interceptors: [Temporalio::Contrib::OpenTelemetry::TracingInterceptor.new(provider.tracer('nexus-test-tracer'))]
+    )
+  end
+
+  history_test :test_nexus_operation_open_telemetry_tracing, replay: :replay_nexus_operation_open_telemetry_tracing do
     # Set up in-memory span exporter
     exporter = OpenTelemetry::SDK::Trace::Export::InMemorySpanExporter.new
     tracer_provider = OpenTelemetry::SDK::Trace::TracerProvider.new

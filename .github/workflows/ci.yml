@@ -91,8 +91,19 @@ jobs:
         env:
           # Selects the FIPS-mode aws-lc-rs crypto backend for the `fips: true` matrix legs.
           TEMPORALIO_FIPS: ${{ matrix.fips && '1' || '' }}
+          TEMPORAL_TEST_HISTORY_DIR: ${{ matrix.checkTarget && format('{0}/ruby-fresh-histories', runner.temp) || '' }}
+          TEMPORAL_HISTORY_SDK_CHECKOUT_REVISION: ${{ matrix.checkTarget && github.sha || '' }}
 
         run: bundle exec rake TESTOPTS="--verbose"
+
+      - name: Strictly replay fresh Ruby histories
+        if: matrix.checkTarget
+        continue-on-error: true
+        working-directory: ./temporalio
+        timeout-minutes: 15
+        env:
+          TEMPORAL_HISTORY_REPLAY_CHECKOUT_ROOT: ${{ github.workspace }}
+        run: bundle exec ruby -Ilib test/history/replay.rb "$RUNNER_TEMP/ruby-fresh-histories"
 
       - name: Test Ruby with Sorbet runtime assertions
         if: ${{ matrix.os == 'ubuntu-latest' }}
@@ -104,6 +115,59 @@ jobs:
           TEMPORAL_SORBET_RUNTIME_CHECK: "1"
 
         run: bundle exec rake test TESTOPTS="--verbose"
+
+  history-replay:
+    name: Replay approved Ruby history corpus
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Setup Ruby and Rust
+        uses: oxidize-rb/actions/setup-ruby-and-rust@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+          cargo-cache: true
+          working-directory: ./temporalio
+      - uses: ./.github/actions/setup-tools
+      - name: Build SDK under test
+        working-directory: ./temporalio
+        run: |
+          bundle install
+          bundle exec rake compile
+      - name: Check out trusted corpus
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: temporalio/sdk-history-corpus
+          ref: main
+          path: history-corpus
+          persist-credentials: false
+      - name: Record corpus revision
+        run: git -C history-corpus log -1 --format='Corpus revision %H' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify corpus and fetch exact recorded sources
+        working-directory: ./temporalio
+        run: |
+          ruby test/history/approved.rb check ../history-corpus/ruby
+          ruby test/history/approved.rb fetch-sources ../history-corpus/ruby
+      - name: Strictly replay with current checkout
+        working-directory: ./temporalio
+        timeout-minutes: 15
+        env:
+          TEMPORAL_HISTORY_REPLAY_REPORT: ../history-replay-report.json
+        run: |
+          bundle exec ruby -Ilib test/history/replay.rb ../history-corpus/ruby
+          ruby test/history/approved.rb check ../history-corpus/ruby
+      - name: Upload replay diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ruby-history-replay
+          path: history-replay-report.json
+          if-no-files-found: warn
 
   cloud-test:
     # Secrets are unavailable to workflows from forks.
@@ -240,6 +304,6 @@ jobs:
       - cloud-test
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any check failed or was cancelled
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      - name: Require a successful build matrix and no failed or cancelled jobs
+        if: ${{ needs.build-lint-test.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1

@@ -473,7 +473,7 @@ class EnvConfigTest < Test
   end
 
   def test_load_profile_tls_from_paths
-    Dir.mktmpdir do |tmpdir| # steep:ignore
+    Dir.mktmpdir do |tmpdir|
       # Create dummy cert files
       ca_pem_path = File.join(tmpdir, 'ca.pem')
       client_crt_path = File.join(tmpdir, 'client.crt')
@@ -1230,7 +1230,7 @@ class EnvConfigTest < Test
   end
 
   def test_example_extension
-    Dir.mktmpdir do |tmpdir| # steep:ignore
+    Dir.mktmpdir do |tmpdir|
       key_path = File.join(tmpdir, 'api-key')
       File.write(key_path, "my-api-key\n")
 
@@ -1271,7 +1271,7 @@ class EnvConfigTest < Test
   private
 
   def with_temp_config_file(content)
-    Dir.mktmpdir do |tmpdir| # steep:ignore
+    Dir.mktmpdir do |tmpdir|
       config_file = File.join(tmpdir, 'config.toml')
       File.write(config_file, content)
       yield config_file
